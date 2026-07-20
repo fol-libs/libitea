@@ -1,0 +1,28 @@
+use std: pkg = {"std"};
+use icetea: loc = {"../../../lib"};
+
+// The smallest icetea program: draw one styled frame, then read keys until a
+// quit key arrives. Mirrors bubbletea's hello-world shape.
+
+fun[] draw(): int = {
+    var frame: str = icetea::clear()
+        + icetea::bold("Hello, icetea!") + icetea::nl() + icetea::nl()
+        + icetea::dim("press q to quit") + icetea::nl();
+    var shown: str = std::io::write(frame);
+    return 0;
+};
+
+fun[] main(): int = {
+    var raw: bol = std::term::raw_mode(true);
+    draw();
+    var[mut] running: bol = true;
+    loop (running) {
+        var key: int = std::io::read_key();
+        if (icetea::is_quit_key(key)) {
+            running = false;
+        }
+    }
+    var cooked: bol = std::term::raw_mode(false);
+    var bye: str = std::io::write(icetea::nl());
+    return 0;
+};

@@ -1,0 +1,45 @@
+use std: pkg = {"std"};
+use icetea: loc = {"../../../lib"};
+
+// The classic counter: j/k (or +/-) change the value, q quits. The model is
+// one integer; every key press runs an update and a fresh frame render.
+
+fun[] draw(count: int): int = {
+    var frame: str = icetea::clear()
+        + icetea::bold("counter") + icetea::nl() + icetea::nl()
+        + "  value: " + icetea::cyan(std::fmt::int_to_str(count)) + icetea::nl() + icetea::nl()
+        + icetea::dim("j/k or +/- to change, q to quit") + icetea::nl();
+    var shown: str = std::io::write(frame);
+    return 0;
+};
+
+fun[] main(): int = {
+    var raw: bol = std::term::raw_mode(true);
+    var[mut] count: int = 0;
+    var[mut] running: bol = true;
+    draw(count);
+    loop (running) {
+        var key: int = std::io::read_key();
+        if (icetea::is_quit_key(key)) {
+            running = false;
+        }
+        if (running) {
+            if (key == icetea::KEY_K) {
+                count = count + 1;
+            }
+            if (key == icetea::KEY_PLUS) {
+                count = count + 1;
+            }
+            if (key == icetea::KEY_J) {
+                count = count - 1;
+            }
+            if (key == icetea::KEY_MINUS) {
+                count = count - 1;
+            }
+            draw(count);
+        }
+    }
+    var cooked: bol = std::term::raw_mode(false);
+    var bye: str = std::io::write(icetea::nl());
+    return 0;
+};

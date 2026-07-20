@@ -1,0 +1,119 @@
+// icetea -- a tiny terminal UI kit for FOL, in the spirit of bubbletea.
+//
+// The kit provides the three layers a terminal program needs:
+//   - screen control (alt screen, clear, cursor) as ANSI strings,
+//   - styling (colors, bold) as string decorators,
+//   - the message vocabulary of an update loop (Msg records + key codes).
+//
+// A program follows the Elm shape by hand in V3: own a model record, read
+// messages, update the model, render a frame with std::io::write.
+
+// ---------------------------------------------------------------- messages
+
+// A message delivered to an update loop: a key press or a timer tick.
+typ[exp] Msg: rec = { kind: int, key: int };
+
+con[exp] MSG_NONE: int = 0;
+con[exp] MSG_KEY: int = 1;
+con[exp] MSG_TICK: int = 2;
+
+// What an update step asks the runner to do next.
+con[exp] CMD_NONE: int = 0;
+con[exp] CMD_QUIT: int = 1;
+
+// ---------------------------------------------------------------- keys
+
+con[exp] KEY_CTRL_C: int = 3;
+con[exp] KEY_ENTER: int = 13;
+con[exp] KEY_ESC: int = 27;
+con[exp] KEY_SPACE: int = 32;
+con[exp] KEY_PLUS: int = 43;
+con[exp] KEY_MINUS: int = 45;
+con[exp] KEY_J: int = 106;
+con[exp] KEY_K: int = 107;
+con[exp] KEY_Q: int = 113;
+
+// ---------------------------------------------------------------- screen
+
+fun[exp] alt_screen(): str = {
+    return "\e[?1049h";
+};
+
+fun[exp] main_screen(): str = {
+    return "\e[?1049l";
+};
+
+fun[exp] clear(): str = {
+    return "\e[2J\e[H";
+};
+
+fun[exp] home(): str = {
+    return "\e[H";
+};
+
+fun[exp] hide_cursor(): str = {
+    return "\e[?25l";
+};
+
+fun[exp] show_cursor(): str = {
+    return "\e[?25h";
+};
+
+// ---------------------------------------------------------------- style
+
+fun[exp] bold(text: str): str = {
+    return "\e[1m" + text + "\e[0m";
+};
+
+fun[exp] dim(text: str): str = {
+    return "\e[2m" + text + "\e[0m";
+};
+
+fun[exp] red(text: str): str = {
+    return "\e[31m" + text + "\e[0m";
+};
+
+fun[exp] green(text: str): str = {
+    return "\e[32m" + text + "\e[0m";
+};
+
+fun[exp] yellow(text: str): str = {
+    return "\e[33m" + text + "\e[0m";
+};
+
+fun[exp] blue(text: str): str = {
+    return "\e[34m" + text + "\e[0m";
+};
+
+fun[exp] magenta(text: str): str = {
+    return "\e[35m" + text + "\e[0m";
+};
+
+fun[exp] cyan(text: str): str = {
+    return "\e[36m" + text + "\e[0m";
+};
+
+// ---------------------------------------------------------------- helpers
+
+// Whether a key ends a program by convention: q, escape, ctrl-c, or end of
+// input.
+fun[exp] is_quit_key(key: int): bol = {
+    if (key == 113) {
+        return true;
+    }
+    if (key == 27) {
+        return true;
+    }
+    if (key == 3) {
+        return true;
+    }
+    if (key < 0) {
+        return true;
+    }
+    return false;
+};
+
+// A raw-mode-safe line break (carriage return + newline).
+fun[exp] nl(): str = {
+    return "\r\n";
+};

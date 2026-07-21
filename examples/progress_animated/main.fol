@@ -1,0 +1,54 @@
+use std: pkg = {"std"};
+use icetea: loc = {"../../lib"};
+
+// Animated progress: eased motion toward a target that jumps on ticks.
+
+fun[] frame(shownpct: int, target: int): int = {
+    var body: str = icetea::style::bold("animated progress") + "\r\n\r\n"
+        + icetea::progress::bar(shownpct, 30) + "\r\n"
+        + icetea::style::dim("target " + std::fmt::int_to_str(target) + "%  q quits");
+    var out: str = std::io::write(icetea::clear()
+        + icetea::layout::border(body, icetea::layout::NORMAL) + icetea::nl());
+    return 0;
+};
+
+fun[] main(): int = {
+    var raw: bol = std::term::raw_mode(true);
+    var keys: chn[int];
+    var ticks: chn[int];
+    [>]icetea::key::feed(keys);
+    [>]icetea::key::feed_ticks(ticks, 80, 40);
+    var[mut] pct: int = 0;
+    var[mut] target: int = 30;
+    var[mut] running: bol = true;
+    var[mut] beats: int = 0;
+    frame(pct, target);
+    loop (running) {
+        select {
+            when keys as pressed {
+                if (icetea::key::is_quit(pressed)) {
+                    running = false;
+                }
+            }
+            when ticks as beat {
+                beats = beat;
+                if (beat % 25 == 0) {
+                    target = target + 30;
+                    if (target > 100) {
+                        target = 100;
+                    }
+                }
+                if (pct < target) {
+                    pct = pct + (target - pct + 3) / 4;
+                }
+                frame(pct, target);
+            }
+        };
+        if (beats >= 80) {
+            running = false;
+        }
+    }
+    var cooked: bol = std::term::raw_mode(false);
+    var bye: str = std::io::write(icetea::nl());
+    return 0;
+};

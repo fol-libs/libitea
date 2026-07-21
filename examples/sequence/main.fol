@@ -1,0 +1,41 @@
+use std: pkg = {"std"};
+use icetea: loc = {"../../lib"};
+
+// Sequenced commands: three steps run strictly one after another, each
+// reporting when it finishes (the Sequence pattern).
+
+fun[] pipelinework(stages: chn[int]): int = {
+    var[mut] stage: int = 1;
+    loop (stage <= 3) {
+        var slept: int = std::time::sleep_ms(120);
+        var sent: err[int] = stage | stages[tx];
+        stage = stage + 1;
+    }
+    return 0;
+};
+
+fun[] main(): int = {
+    var raw: bol = std::term::raw_mode(true);
+    var stages: chn[int];
+    [>]pipelinework(stages);
+    var head: str = std::io::write(icetea::clear()
+        + icetea::style::bold("sequence: brew -> pour -> serve") + icetea::nl());
+    var[mut] running: bol = true;
+    var[mut] notice: str = "";
+    loop (running) {
+        var done: opt[int] = stages[rx];
+        var stage: int = done[];
+        if (stage == 1) {
+            notice = std::io::write("1. brewed" + icetea::nl());
+        }
+        if (stage == 2) {
+            notice = std::io::write("2. poured" + icetea::nl());
+        }
+        if (stage == 3) {
+            notice = std::io::write("3. served" + icetea::nl());
+            running = false;
+        }
+    }
+    var cooked: bol = std::term::raw_mode(false);
+    return 0;
+};

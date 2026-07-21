@@ -1,0 +1,54 @@
+use std: pkg = {"std"};
+use icetea: loc = {"../../lib"};
+
+// Two editors side by side; tab switches focus, esc finishes.
+
+fun[] frame(left[bor]: icetea::textarea::TextArea, right[bor]: icetea::textarea::TextArea, focus: int): int = {
+    var[mut] left_pane: str = icetea::layout::border(icetea::textarea::view(left), icetea::layout::NORMAL);
+    var[mut] right_pane: str = icetea::layout::border(icetea::textarea::view(right), icetea::layout::NORMAL);
+    if (focus == 0) {
+        left_pane = icetea::layout::border(icetea::textarea::view(left), icetea::layout::THICK);
+    } else {
+        right_pane = icetea::layout::border(icetea::textarea::view(right), icetea::layout::THICK);
+    }
+    var body: str = icetea::layout::join_horizontal(left_pane, right_pane, 2)
+        + "\r\n" + icetea::style::dim("tab switches, esc quits");
+    var shown: str = std::io::write(icetea::clear() + body + icetea::nl());
+    return 0;
+};
+
+fun[] main(): int = {
+    var raw: bol = std::term::raw_mode(true);
+    var[mut] left: icetea::textarea::TextArea = icetea::textarea::new();
+    var[mut] right: icetea::textarea::TextArea = icetea::textarea::new();
+    var[mut] focus: int = 0;
+    var[mut] running: bol = true;
+    frame([bor]left, [bor]right, focus);
+    loop (running) {
+        var pressed: int = icetea::key::next();
+        if (pressed == icetea::key::ESC) {
+            running = false;
+        }
+        if (pressed == 3) {
+            running = false;
+        }
+        if (pressed < 0) {
+            running = false;
+        }
+        if (running) {
+            if (pressed == icetea::key::TAB) {
+                focus = (focus + 1) % 2;
+            } else {
+                if (focus == 0) {
+                    left = icetea::textarea::update([mov]left, pressed);
+                } else {
+                    right = icetea::textarea::update([mov]right, pressed);
+                }
+            }
+            frame([bor]left, [bor]right, focus);
+        }
+    }
+    var cooked: bol = std::term::raw_mode(false);
+    var bye: str = std::io::write(icetea::nl());
+    return 0;
+};

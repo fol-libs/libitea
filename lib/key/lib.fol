@@ -136,6 +136,11 @@ fun[] decode_csi(): int = {
     if (third == 60) {
         return decode_mouse();
     }
+    if (third >= 49) {
+        if (third <= 57) {
+            return decode_numeric(third);
+        }
+    }
     if (third == 65) {
         return UP;
     }
@@ -160,47 +165,91 @@ fun[] decode_csi(): int = {
     if (third == 79) {
         return BLUR;
     }
-    if (third == 49) {
-        var tilde: int = std::io::read_key_ms(30);
-        return HOME;
-    }
-    if (third == 51) {
-        var tilde: int = std::io::read_key_ms(30);
-        return DELETE;
-    }
-    if (third == 50) {
-        var digit2: int = std::io::read_key_ms(30);
-        if (digit2 == 126) {
-            return INSERT;
-        }
-        if (digit2 == 48) {
-            var digit3: int = std::io::read_key_ms(30);
-            var closer: int = std::io::read_key_ms(30);
-            if (digit3 == 48) {
-                return PASTE_START;
-            }
-            if (digit3 == 49) {
-                return PASTE_END;
-            }
-        }
-        return INSERT;
-    }
-    if (third == 52) {
-        var tilde: int = std::io::read_key_ms(30);
-        return END;
-    }
-    if (third == 53) {
-        var tilde: int = std::io::read_key_ms(30);
-        return PGUP;
-    }
-    if (third == 54) {
-        var tilde: int = std::io::read_key_ms(30);
-        return PGDN;
-    }
+
+
+
+
+
+
     return ESC;
 };
 
 // ESC O ... sequences: F1-F4 on most terminals.
+// CSI sequences that start with a digit: legacy tilde codes (1~ home, 3~
+// delete, 200~ paste ...) and kitty CSI-u keys (<unicode>;<mods>u).
+fun[] decode_numeric(first: int): int = {
+    var[mut] value: int = first - 48;
+    var[mut] mods: int = 0;
+    var[mut] in_mods: bol = false;
+    var[mut] scanning: bol = true;
+    var[mut] terminator: int = 0;
+    loop (scanning) {
+        var byte: int = std::io::read_key_ms(30);
+        if (byte == 59) {
+            in_mods = true;
+        } else {
+            if (byte >= 48) {
+                if (byte <= 57) {
+                    if (in_mods) {
+                        mods = mods * 10 + byte - 48;
+                    } else {
+                        value = value * 10 + byte - 48;
+                    }
+                } else {
+                    terminator = byte;
+                    scanning = false;
+                }
+            } else {
+                terminator = byte;
+                scanning = false;
+            }
+        }
+    }
+    if (terminator == 117) {
+        if (value == 27) {
+            return ESC;
+        }
+        if (value == 13) {
+            return ENTER;
+        }
+        if (mods >= 3) {
+            if (value >= 32) {
+                if (value <= 126) {
+                    return 3000 + value;
+                }
+            }
+        }
+        return value;
+    }
+    if (terminator == 126) {
+        if (value == 1) {
+            return HOME;
+        }
+        if (value == 2) {
+            return INSERT;
+        }
+        if (value == 3) {
+            return DELETE;
+        }
+        if (value == 4) {
+            return END;
+        }
+        if (value == 5) {
+            return PGUP;
+        }
+        if (value == 6) {
+            return PGDN;
+        }
+        if (value == 200) {
+            return PASTE_START;
+        }
+        if (value == 201) {
+            return PASTE_END;
+        }
+    }
+    return ESC;
+};
+
 fun[] decode_ss3(): int = {
     var third: int = std::io::read_key_ms(30);
     if (third == 80) {
@@ -301,4 +350,14 @@ fun[exp] feed_resize(sizes: chn[int], count: int, every_ms: int): int = {
         }
     }
     return 0;
+};
+
+// Kitty keyboard-enhancement protocol: keys arrive as CSI <unicode>;<mods> u
+// with distinct release events and modifier bits.
+fun[exp] kitty_on(): str = {
+    return "\e[>1u";
+};
+
+fun[exp] kitty_off(): str = {
+    return "\e[<u";
 };

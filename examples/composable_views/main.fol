@@ -1,0 +1,66 @@
+use std: pkg = {"std"};
+use icetea: loc = {"../../lib"};
+
+// Two independent widgets composed into one view: a spinner pane and a
+// counter pane, tab moves focus, each keeps its own state.
+
+fun[] frame(sp[bor]: icetea::spin::Spinner, count: int, focus: int): int = {
+    var[mut] left: str = icetea::layout::border(" " + icetea::spin::view(sp) + " spinning ", icetea::layout::NORMAL);
+    var[mut] right: str = icetea::layout::border(" count: " + std::fmt::int_to_str(count) + " ", icetea::layout::NORMAL);
+    if (focus == 0) {
+        left = icetea::layout::border(" " + icetea::spin::view(sp) + " spinning ", icetea::layout::THICK);
+    } else {
+        right = icetea::layout::border(" count: " + std::fmt::int_to_str(count) + " ", icetea::layout::THICK);
+    }
+    var body: str = icetea::layout::join_horizontal(left, right, 2) + "\r\n"
+        + icetea::style::dim("tab switches focus, +/- counts, q quits");
+    var shown: str = std::io::write(icetea::clear() + body + icetea::nl());
+    return 0;
+};
+
+fun[] main(): int = {
+    var raw: bol = std::term::raw_mode(true);
+    var keys: chn[int];
+    var ticks: chn[int];
+    [>]icetea::key::feed(keys);
+    [>]icetea::key::feed_ticks(ticks, 80, 70);
+    var[mut] sp: icetea::spin::Spinner = icetea::spin::new(icetea::spin::DOTS);
+    var[mut] count: int = 0;
+    var[mut] focus: int = 0;
+    var[mut] running: bol = true;
+    var[mut] beats: int = 0;
+    frame([bor]sp, count, focus);
+    loop (running) {
+        select {
+            when keys as pressed {
+                if (icetea::key::is_quit(pressed)) {
+                    running = false;
+                }
+                if (pressed == icetea::key::TAB) {
+                    focus = (focus + 1) % 2;
+                }
+                if (focus == 1) {
+                    if (pressed == 43) {
+                        count = count + 1;
+                    }
+                    if (pressed == 45) {
+                        count = count - 1;
+                    }
+                }
+            }
+            when ticks as beat {
+                beats = beat;
+                sp = icetea::spin::tick([mov]sp);
+            }
+        };
+        if (running) {
+            frame([bor]sp, count, focus);
+        }
+        if (beats >= 80) {
+            running = false;
+        }
+    }
+    var cooked: bol = std::term::raw_mode(false);
+    var bye: str = std::io::write(icetea::nl());
+    return 0;
+};

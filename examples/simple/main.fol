@@ -1,0 +1,13 @@
+use std: pkg = {"std"};
+use icetea: loc = {"../../lib"};
+
+// The smallest possible program: a message, any key exits.
+
+fun[] main(): int = {
+    var raw: bol = std::term::raw_mode(true);
+    var shown: str = std::io::write(icetea::clear()
+        + "This program will exit on any key press." + icetea::nl());
+    var pressed: int = std::io::read_key();
+    var cooked: bol = std::term::raw_mode(false);
+    return 0;
+};

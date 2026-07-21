@@ -1,0 +1,16 @@
+use std: pkg = {"std"};
+use icetea: loc = {"../../lib"};
+
+// Canvas: compose shapes onto a backdrop with place(); non-interactive.
+
+fun[] main(): int = {
+    var backdrop: str = icetea::compose::fill(icetea::style::dim("."), 34, 11);
+    var boxa: str = icetea::layout::border("sun", icetea::layout::ROUNDED);
+    var boxb: str = icetea::layout::border("cloud", icetea::layout::NORMAL);
+    var boxc: str = icetea::layout::border("sea", icetea::layout::DOUBLE);
+    var[mut] scene: str = icetea::compose::place(backdrop, boxa, 2, 1);
+    scene = icetea::compose::place(scene, boxb, 16, 3);
+    scene = icetea::compose::place(scene, boxc, 7, 7);
+    var shown: str = std::io::write(scene + icetea::nl());
+    return 0;
+};

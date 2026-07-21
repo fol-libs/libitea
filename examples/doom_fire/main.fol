@@ -1,0 +1,71 @@
+use std: pkg = {"std"};
+use icetea: loc = {"../../lib"};
+
+// Doom fire: a rising flame gradient in 256-color, animated on ticks.
+
+fun[] flame(step: int): str = {
+    var[mut] built: str = "";
+    var[mut] row: int = 0;
+    loop (row < 8) {
+        var[mut] rowtext: str = "";
+        var[mut] col: int = 0;
+        loop (col < 30) {
+            var heat: int = (7 - row) * 3 + (col * 7 + step * 5 + row * row * col) % 6;
+            var[mut] shade: int = 232 + heat;
+            if (heat > 18) {
+                shade = 226;
+            } else {
+                if (heat > 14) {
+                    shade = 208;
+                } else {
+                    if (heat > 10) {
+                        shade = 202;
+                    } else {
+                        if (heat > 6) {
+                            shade = 160;
+                        } else {
+                            shade = 52 + heat;
+                        }
+                    }
+                }
+            }
+            rowtext = rowtext + icetea::style::fg256("█", shade);
+            col = col + 1;
+        }
+        built = built + rowtext + "\r\n";
+        row = row + 1;
+    }
+    return built + icetea::style::dim("q quits");
+};
+
+fun[] main(): int = {
+    var raw: bol = std::term::raw_mode(true);
+    var enter: str = std::io::write(icetea::alt_screen() + icetea::hide_cursor());
+    var keys: chn[int];
+    var ticks: chn[int];
+    [>]icetea::key::feed(keys);
+    [>]icetea::key::feed_ticks(ticks, 60, 70);
+    var[mut] running: bol = true;
+    var[mut] beats: int = 0;
+    var[mut] sink: str = "";
+    var cls: str = std::io::write(icetea::clear() + flame(0));
+    loop (running) {
+        select {
+            when keys as pressed {
+                if (icetea::key::is_quit(pressed)) {
+                    running = false;
+                }
+            }
+            when ticks as beat {
+                beats = beat;
+                sink = std::io::write(icetea::home() + flame(beat));
+            }
+        };
+        if (beats >= 60) {
+            running = false;
+        }
+    }
+    var leave: str = std::io::write(icetea::show_cursor() + icetea::main_screen());
+    var cooked: bol = std::term::raw_mode(false);
+    return 0;
+};

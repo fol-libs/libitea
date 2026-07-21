@@ -1,0 +1,47 @@
+use std: pkg = {"std"};
+use icetea: loc = {"../../lib"};
+
+// Toggle between inline and alt-screen rendering with the space key; q quits.
+
+fun[] frame(alt: bol): int = {
+    var[mut] mode: str = "inline";
+    if (alt) {
+        mode = "altscreen";
+    }
+    var body: str = "  You're in " + icetea::style::bold(mode) + " mode  "
+        + icetea::nl() + icetea::nl()
+        + icetea::style::dim("  space switches, q quits") + icetea::nl();
+    var shown: str = std::io::write(icetea::clear() + body);
+    return 0;
+};
+
+fun[] main(): int = {
+    var raw: bol = std::term::raw_mode(true);
+    var[mut] alt: bol = false;
+    var[mut] running: bol = true;
+    var[mut] sink: str = "";
+    frame(alt);
+    loop (running) {
+        var pressed: int = icetea::key::next();
+        if (icetea::key::is_quit(pressed)) {
+            running = false;
+        }
+        if (running) {
+            if (pressed == icetea::key::SPACE) {
+                if (alt) {
+                    alt = false;
+                    sink = std::io::write(icetea::main_screen());
+                } else {
+                    alt = true;
+                    sink = std::io::write(icetea::alt_screen());
+                }
+                frame(alt);
+            }
+        }
+    }
+    if (alt) {
+        sink = std::io::write(icetea::main_screen());
+    }
+    var cooked: bol = std::term::raw_mode(false);
+    return 0;
+};

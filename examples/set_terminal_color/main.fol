@@ -1,0 +1,15 @@
+use std: pkg = {"std"};
+use icetea: loc = {"../../lib"};
+
+// Change the terminal's default background, then restore it on exit.
+
+fun[] main(): int = {
+    var raw: bol = std::term::raw_mode(true);
+    var tint: str = std::io::write(icetea::set_bg_color("#1a1a2e") + icetea::clear()
+        + icetea::style::bold("tinted background") + icetea::nl()
+        + icetea::style::dim("any key restores and exits") + icetea::nl());
+    var pressed: int = std::io::read_key();
+    var restore: str = std::io::write(icetea::reset_colors());
+    var cooked: bol = std::term::raw_mode(false);
+    return 0;
+};

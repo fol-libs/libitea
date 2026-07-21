@@ -52,12 +52,17 @@ loop (running) {
 | `icetea::filepicker` | directory browser |
 | `icetea::md` | compact Markdown styler |
 
+`icetea::render` diffs at cell granularity (changed spans repaint in place);
+`icetea::key` decodes legacy CSI, kitty CSI-u (keyboard-enhancement
+protocol), SGR mouse, bracketed paste, and focus reporting; the core adds
+cursor shapes (DECSCUSR) and OSC default-color control.
+
 ## Examples
 
-`hello` `keys` `counter` `spinner` `progress` `input` `list` `viewport`
-`stopwatch` `timer` `demo` `tabs` `help` `table` `textarea` `mouse` `title`
-`spinners` `textinputs` `pager` `splash` `fullscreen` `window_size`
-`altkeys` `paste` `list_fancy` `filepicker` `glamour` — run one with:
+Seventy of them — every example in bobabrew's suite has a counterpart here
+(same name or a direct equivalent), from `simple` and `helloworld` through
+`doom_fire`, `split_editors`, `package_manager`, `chat`, `exec`, `http`,
+and `tui_daemon_combo`. Run one with:
 
 ```sh
 make run E=counter FOL=/path/to/fol/target/debug/fol STORE=/path/to/fol/lang/library
@@ -76,7 +81,7 @@ compositing; styling through truecolor with color-profile detection;
 thirteen widgets including table, textarea, filtered lists, and a file
 picker; a compact Markdown styler; and `std::env`/`std::shell`/
 `std::dir_list`/`std::read_file` underneath — across twenty-eight
-examples. The one architectural gap is the generic `Program` runner,
-blocked on FOL cross-package generics; each program owns its small
-explicit loop instead. `PLAN.md` tracks that and the cell-level diff
-renderer.
+examples. The `program` example shows the Model-Update-View pattern with the runner
+loop delimited; a generic library `Program` awaits FOL cross-package
+generics, tracked in `PLAN.md` alongside SIGWINCH (polling covers resize
+today, by the runtime's zero-dependency design).

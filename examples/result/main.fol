@@ -1,0 +1,38 @@
+use std: pkg = {"std"};
+use icetea: loc = {"../../lib"};
+
+// A choice list whose selection becomes the program's exit report.
+
+fun[] main(): int = {
+    var raw: bol = std::term::raw_mode(true);
+    var[mut] picker: icetea::list::List = icetea::list::new("go ahead\nask again later\ndon't count on it");
+    var[mut] running: bol = true;
+    var[mut] picked: bol = false;
+    var head: int = 0;
+    loop (running) {
+        var body: str = icetea::style::bold("what does the oracle say?") + "\r\n\r\n"
+            + icetea::list::view([bor]picker) + "\r\n\r\n"
+            + icetea::style::dim("enter answers, q refuses");
+        var shown: str = std::io::write(icetea::clear()
+            + icetea::layout::border(body, icetea::layout::DOUBLE) + icetea::nl());
+        var pressed: int = icetea::key::next();
+        if (pressed == icetea::key::ENTER) {
+            running = false;
+            picked = true;
+        }
+        if (icetea::key::is_quit(pressed)) {
+            running = false;
+        }
+        if (running) {
+            picker = icetea::list::update([mov]picker, pressed);
+        }
+    }
+    var cooked: bol = std::term::raw_mode(false);
+    if (picked) {
+        var shown: str = std::io::write(icetea::nl() + "the oracle says: "
+            + icetea::style::bold(icetea::list::selected([bor]picker)) + icetea::nl());
+        return 0;
+    }
+    var bye: str = std::io::write(icetea::nl() + "you refused your fortune" + icetea::nl());
+    return 0;
+};

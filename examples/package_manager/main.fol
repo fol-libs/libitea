@@ -1,0 +1,67 @@
+use std: pkg = {"std"};
+use icetea: loc = {"../../lib"};
+
+// Package-manager theater: per-package progress lines as installs finish.
+
+fun[] install(done: chn[int]): int = {
+    var[mut] item: int = 0;
+    loop (item < 6) {
+        var slept: int = std::time::sleep_ms(90);
+        item = item + 1;
+        var sent: err[int] = item | done[tx];
+    }
+    return 0;
+};
+
+fun[] label(item: int): str = {
+    if (item == 1) {
+        return "fol-runtime";
+    }
+    if (item == 2) {
+        return "icetea";
+    }
+    if (item == 3) {
+        return "boba-compat";
+    }
+    if (item == 4) {
+        return "tapioca";
+    }
+    if (item == 5) {
+        return "oolong-sys";
+    }
+    return "matcha-utils";
+};
+
+fun[] main(): int = {
+    var raw: bol = std::term::raw_mode(true);
+    var keys: chn[int];
+    var done: chn[int];
+    [>]icetea::key::feed(keys);
+    [>]install(done);
+    var head: str = std::io::write(icetea::clear()
+        + icetea::style::bold("installing 6 packages") + icetea::nl());
+    var[mut] running: bol = true;
+    var[mut] finished: int = 0;
+    var[mut] notice: str = "";
+    loop (running) {
+        select {
+            when keys as pressed {
+                if (icetea::key::is_quit(pressed)) {
+                    running = false;
+                }
+            }
+            when done as item {
+                finished = item;
+                notice = std::io::write(icetea::style::fg("* ", icetea::style::GREEN)
+                    + label(item) + " " + icetea::progress::bar(item * 100 / 6, 14)
+                    + icetea::nl());
+            }
+        };
+        if (finished >= 6) {
+            running = false;
+        }
+    }
+    var cooked: bol = std::term::raw_mode(false);
+    var bye: str = std::io::write("done." + icetea::nl());
+    return 0;
+};

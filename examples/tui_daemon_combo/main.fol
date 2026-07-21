@@ -1,0 +1,40 @@
+use std: pkg = {"std"};
+use icetea: loc = {"../../lib"};
+
+// TUI when attached to a terminal, plain line output when piped (daemon
+// mode) -- decided by probing the environment.
+
+fun[] work(events: chn[int]): int = {
+    var[mut] step: int = 0;
+    loop (step < 5) {
+        var slept: int = std::time::sleep_ms(80);
+        step = step + 1;
+        var sent: err[int] = step | events[tx];
+    }
+    return 0;
+};
+
+fun[] main(): int = {
+    var tui: bol = icetea::profile::detect() > 0;
+    var events: chn[int];
+    [>]work(events);
+    if (tui) {
+        var raw: bol = std::term::raw_mode(true);
+        var head: str = std::io::write(icetea::clear()
+            + icetea::style::bold("tui mode") + icetea::nl());
+    } else {
+        var head: str = std::io::write("daemon mode" + icetea::nl());
+    }
+    var[mut] seen: int = 0;
+    var[mut] notice: str = "";
+    loop (seen < 5) {
+        var got: opt[int] = events[rx];
+        seen = got[];
+        notice = std::io::write("work item " + std::fmt::int_to_str(seen)
+            + " done" + icetea::nl());
+    }
+    if (tui) {
+        var cooked: bol = std::term::raw_mode(false);
+    }
+    return 0;
+};

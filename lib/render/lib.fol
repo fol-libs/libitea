@@ -37,11 +37,86 @@ fun[exp] flip(painter: Renderer, frame: str): Renderer = {
             now = text::line_at(fresh, index);
         }
         if (before != now) {
-            painted = painted + "\e[" + std::fmt::int_to_str(index + 1)
-                + ";1H\e[2K" + now;
+            painted = painted + repaint_span(before, now, index + 1);
         }
         index = index + 1;
     }
     var shown: str = std::io::write(painted);
     return { last = fresh };
+};
+
+// Cell-granular repaint: find the common plain prefix and suffix of the old
+// and new line and rewrite only the changed span, positioned by display
+// width. Falls back to a full-line rewrite when the line carries ANSI codes
+// before the change (column arithmetic must stay exact).
+fun[] repaint_span(before: str, now: str, row: int): str = {
+    var before_len: int = .len(before);
+    var now_len: int = .len(now);
+    var[mut] prefix: int = 0;
+    var[mut] scanning: bol = true;
+    loop (scanning) {
+        if (prefix >= before_len) {
+            scanning = false;
+        } else {
+            if (prefix >= now_len) {
+                scanning = false;
+            } else {
+                if (std::strn::byte_at(before, prefix) == std::strn::byte_at(now, prefix)) {
+                    prefix = prefix + 1;
+                } else {
+                    scanning = false;
+                }
+            }
+        }
+    }
+    var head: str = std::strn::sub(now, 0, prefix);
+    if (has_ansi(head)) {
+        return "\e[" + std::fmt::int_to_str(row) + ";1H\e[2K" + now;
+    }
+    var[mut] before_tail: int = before_len;
+    var[mut] now_tail: int = now_len;
+    var[mut] trimming: bol = true;
+    loop (trimming) {
+        if (before_tail <= prefix) {
+            trimming = false;
+        } else {
+            if (now_tail <= prefix) {
+                trimming = false;
+            } else {
+                if (std::strn::byte_at(before, before_tail - 1) == std::strn::byte_at(now, now_tail - 1)) {
+                    before_tail = before_tail - 1;
+                    now_tail = now_tail - 1;
+                } else {
+                    trimming = false;
+                }
+            }
+        }
+    }
+    var span: str = std::strn::sub(now, prefix, now_tail - prefix);
+    if (has_ansi(span)) {
+        return "\e[" + std::fmt::int_to_str(row) + ";1H\e[2K" + now;
+    }
+    var column: int = text::width(head) + 1;
+    var[mut] painted: str = "\e[" + std::fmt::int_to_str(row) + ";"
+        + std::fmt::int_to_str(column) + "H" + span;
+    if (before_len - before_tail != now_len - now_tail) {
+        painted = painted + "\e[0K" + std::strn::sub(now, now_tail, now_len - now_tail);
+    } else {
+        if (before_tail - prefix > now_tail - prefix) {
+            painted = painted + "\e[0K" + std::strn::sub(now, now_tail, now_len - now_tail);
+        }
+    }
+    return painted;
+};
+
+fun[] has_ansi(piece: str): bol = {
+    var total: int = .len(piece);
+    var[mut] index: int = 0;
+    loop (index < total) {
+        if (std::strn::byte_at(piece, index) == 27) {
+            return true;
+        }
+        index = index + 1;
+    }
+    return false;
 };

@@ -117,3 +117,22 @@ fun[exp] focus_on(): str = {
 fun[exp] focus_off(): str = {
     return "\e[?1004l";
 };
+
+// Cursor shapes (DECSCUSR): 1 blinking block, 2 steady block, 3 blinking
+// underline, 4 steady underline, 5 blinking bar, 6 steady bar.
+fun[exp] cursor_style(shape: int): str = {
+    return "\e[" + std::fmt::int_to_str(shape) + " q";
+};
+
+// Set the terminal's default foreground / background colors (OSC 10/11).
+fun[exp] set_fg_color(spec: str): str = {
+    return "\e]10;" + spec + "\e\\";
+};
+
+fun[exp] set_bg_color(spec: str): str = {
+    return "\e]11;" + spec + "\e\\";
+};
+
+fun[exp] reset_colors(): str = {
+    return "\e]110;\e\\\e]111;\e\\";
+};

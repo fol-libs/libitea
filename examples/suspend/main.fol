@@ -1,0 +1,33 @@
+use std: pkg = {"std"};
+use icetea: loc = {"../../lib"};
+
+// Drop to an interactive shell (like ctrl-z + fg), then resume the TUI.
+
+fun[] main(): int = {
+    var raw: bol = std::term::raw_mode(true);
+    var head: str = std::io::write(icetea::clear()
+        + icetea::style::bold("s suspends to a shell, q quits") + icetea::nl());
+    var[mut] running: bol = true;
+    var[mut] tty: bol = false;
+    var[mut] sink: str = "";
+    var[mut] code: int = 0;
+    loop (running) {
+        var pressed: int = icetea::key::next();
+        if (icetea::key::is_quit(pressed)) {
+            running = false;
+        }
+        if (running) {
+            if (pressed == 115) {
+                tty = std::term::raw_mode(false);
+                sink = std::io::write(icetea::clear()
+                    + "suspended; `exit` resumes the program" + icetea::nl());
+                code = std::shell("${SHELL:-sh}");
+                tty = std::term::raw_mode(true);
+                sink = std::io::write(icetea::clear()
+                    + icetea::style::bold("resumed; s suspends, q quits") + icetea::nl());
+            }
+        }
+    }
+    var done: bol = std::term::raw_mode(false);
+    return 0;
+};

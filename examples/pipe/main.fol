@@ -1,0 +1,30 @@
+use std: pkg = {"std"};
+use icetea: loc = {"../../lib"};
+
+// Read piped standard input whole, then show it styled (the pipe pattern:
+// `echo hello | pipe`).
+
+fun[] main(): int = {
+    var[mut] captured: str = "";
+    var[mut] reading: bol = true;
+    loop (reading) {
+        var byte: int = std::io::read_key_ms(150);
+        if (byte < 0) {
+            reading = false;
+        } else {
+            if (byte >= 32) {
+                if (byte <= 126) {
+                    captured = captured + std::strn::from_byte(byte);
+                }
+            }
+        }
+    }
+    if (.len(captured) == 0) {
+        var shown: str = std::io::write("pipe something in: echo hi | pipe" + icetea::nl());
+        return 0;
+    }
+    var shown: str = std::io::write(
+        icetea::layout::border("you piped: " + icetea::style::bold(captured),
+            icetea::layout::ROUNDED) + icetea::nl());
+    return 0;
+};

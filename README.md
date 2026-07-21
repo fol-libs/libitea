@@ -62,7 +62,8 @@ cursor shapes (DECSCUSR) and OSC default-color control.
 Seventy of them — every example in bobabrew's suite has a counterpart here
 (same name or a direct equivalent), from `simple` and `helloworld` through
 `doom_fire`, `split_editors`, `package_manager`, `chat`, `exec`, `http`,
-and `tui_daemon_combo`. Run one with:
+and `tui_daemon_combo`. Build everything at once with plain `fol code
+build` (all 70 binaries land in `.fol/install/bin/`), or run one with:
 
 ```sh
 make run E=counter FOL=/path/to/fol/target/debug/fol STORE=/path/to/fol/lang/library

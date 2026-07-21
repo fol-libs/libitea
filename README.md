@@ -48,12 +48,16 @@ loop (running) {
 | `icetea::textarea` | multi-line editor |
 | `icetea::compose` | block compositing (`place`, `fill`) |
 | `icetea::profile` | color-profile detection (none/16/256/truecolor) |
+| `icetea::render` | line-diff renderer (repaint only changed lines) |
+| `icetea::filepicker` | directory browser |
+| `icetea::md` | compact Markdown styler |
 
 ## Examples
 
 `hello` `keys` `counter` `spinner` `progress` `input` `list` `viewport`
 `stopwatch` `timer` `demo` `tabs` `help` `table` `textarea` `mouse` `title`
-`spinners` `textinputs` `pager` `splash` — run one with:
+`spinners` `textinputs` `pager` `splash` `fullscreen` `window_size`
+`altkeys` `paste` `list_fancy` `filepicker` `glamour` — run one with:
 
 ```sh
 make run E=counter FOL=/path/to/fol/target/debug/fol STORE=/path/to/fol/lang/library
@@ -64,11 +68,15 @@ Built binaries install to `.fol/install/bin/<name>`.
 
 ## Status
 
-The full vertical works: raw mode, escape-sequence key decoding, SGR mouse
-reporting, flicker-free frame rendering, tick + input event loop over
-`select`, wide-character-aware text shaping and word wrap, styling through
-truecolor, borders, layout joins, block compositing, color-profile
-detection, terminal titles, and eleven widgets across twenty-one examples.
-`icetea::key` also carries the event tasks; `std::env` and `std::shell`
-cover environment probes and suspend-and-exec flows. See `PLAN.md` for the
-remaining parity items against bubbletea.
+Everything bobabrew's feature surface covers that FOL can express today:
+raw mode and alt screen; a line-diff renderer; key decoding through
+escape sequences, alt-combos, SGR mouse, bracketed paste, and focus
+reporting; resize watching; wide-character text shaping, word wrap, and
+compositing; styling through truecolor with color-profile detection;
+thirteen widgets including table, textarea, filtered lists, and a file
+picker; a compact Markdown styler; and `std::env`/`std::shell`/
+`std::dir_list`/`std::read_file` underneath — across twenty-eight
+examples. The one architectural gap is the generic `Program` runner,
+blocked on FOL cross-package generics; each program owns its small
+explicit loop instead. `PLAN.md` tracks that and the cell-level diff
+renderer.

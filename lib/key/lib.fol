@@ -27,6 +27,15 @@ con[exp] F2: int = 1012;
 con[exp] F3: int = 1013;
 con[exp] F4: int = 1014;
 
+// Alt-combos are packed as ALT_BASE + byte; focus and paste markers are
+// dedicated codes.
+con[exp] ALT_BASE: int = 3000;
+con[exp] FOCUS: int = 1020;
+con[exp] BLUR: int = 1021;
+con[exp] PASTE_START: int = 1022;
+con[exp] PASTE_END: int = 1023;
+con[exp] RESIZE_BASE: int = 4000000;
+
 // Decode one key press (blocking). -1 means end of input.
 fun[exp] next(): int = {
     var first: int = std::io::read_key();
@@ -39,6 +48,11 @@ fun[exp] next(): int = {
     }
     if (second == 79) {
         return decode_ss3();
+    }
+    if (second >= 32) {
+        if (second <= 126) {
+            return 3000 + second;
+        }
     }
     return 27;
 };
@@ -140,6 +154,12 @@ fun[] decode_csi(): int = {
     if (third == 70) {
         return END;
     }
+    if (third == 73) {
+        return FOCUS;
+    }
+    if (third == 79) {
+        return BLUR;
+    }
     if (third == 49) {
         var tilde: int = std::io::read_key_ms(30);
         return HOME;
@@ -149,7 +169,20 @@ fun[] decode_csi(): int = {
         return DELETE;
     }
     if (third == 50) {
-        var tilde: int = std::io::read_key_ms(30);
+        var digit2: int = std::io::read_key_ms(30);
+        if (digit2 == 126) {
+            return INSERT;
+        }
+        if (digit2 == 48) {
+            var digit3: int = std::io::read_key_ms(30);
+            var closer: int = std::io::read_key_ms(30);
+            if (digit3 == 48) {
+                return PASTE_START;
+            }
+            if (digit3 == 49) {
+                return PASTE_END;
+            }
+        }
         return INSERT;
     }
     if (third == 52) {
@@ -225,6 +258,47 @@ fun[exp] feed_ticks(ticks: chn[int], count: int, every_ms: int): int = {
         var slept: int = std::time::sleep_ms(every_ms);
         beat = beat + 1;
         var sent: err[int] = beat | ticks[tx];
+    }
+    return 0;
+};
+
+fun[exp] is_alt(code: int): bol = {
+    if (code >= 3000) {
+        return code < 4000;
+    }
+    return false;
+};
+
+fun[exp] alt_key(code: int): int = {
+    return code - 3000;
+};
+
+// Resize events pack columns and rows: RESIZE_BASE + cols*1000 + rows.
+fun[exp] is_resize(code: int): bol = {
+    return code >= 4000000;
+};
+
+fun[exp] resize_cols(code: int): int = {
+    return (code - 4000000) / 1000;
+};
+
+fun[exp] resize_rows(code: int): int = {
+    return (code - 4000000) % 1000;
+};
+
+// Poll the terminal size and send a packed resize event when it changes.
+// Spawn it: `[>]icetea::key::feed_resize(sizes, 100, 200);`
+fun[exp] feed_resize(sizes: chn[int], count: int, every_ms: int): int = {
+    var[mut] beat: int = 0;
+    var[mut] last: int = 0;
+    loop (beat < count) {
+        var slept: int = std::time::sleep_ms(every_ms);
+        beat = beat + 1;
+        var packed: int = 4000000 + std::term::cols() * 1000 + std::term::rows();
+        if (packed != last) {
+            var sent: err[int] = packed | sizes[tx];
+            last = packed;
+        }
     }
     return 0;
 };

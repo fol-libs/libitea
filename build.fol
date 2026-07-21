@@ -1,6 +1,6 @@
 pro[] build(): non = {
     var build = .build();
-    build.meta({ name = "icetea", version = "0.3.0" });
+    build.meta({ name = "icetea", version = "0.4.0" });
     build.add_dep({ alias = "std", source = "internal", target = "standard" });
     var graph = build.graph();
     var lib = graph.add_static_lib({
@@ -29,6 +29,13 @@ pro[] build(): non = {
     var textinputs = graph.add_exe({ name = "textinputs", root = "examples/textinputs/main.fol", fol_model = "memo" });
     var pager = graph.add_exe({ name = "pager", root = "examples/pager/main.fol", fol_model = "memo" });
     var splash = graph.add_exe({ name = "splash", root = "examples/splash/main.fol", fol_model = "memo" });
+    var fullscreen = graph.add_exe({ name = "fullscreen", root = "examples/fullscreen/main.fol", fol_model = "memo" });
+    var window_size = graph.add_exe({ name = "window_size", root = "examples/window_size/main.fol", fol_model = "memo" });
+    var altkeys = graph.add_exe({ name = "altkeys", root = "examples/altkeys/main.fol", fol_model = "memo" });
+    var paste = graph.add_exe({ name = "paste", root = "examples/paste/main.fol", fol_model = "memo" });
+    var list_fancy = graph.add_exe({ name = "list_fancy", root = "examples/list_fancy/main.fol", fol_model = "memo" });
+    var filepicker = graph.add_exe({ name = "filepicker", root = "examples/filepicker/main.fol", fol_model = "memo" });
+    var glamour = graph.add_exe({ name = "glamour", root = "examples/glamour/main.fol", fol_model = "memo" });
     graph.install(lib);
     graph.install(hello);
     graph.install(keys);
@@ -51,6 +58,13 @@ pro[] build(): non = {
     graph.install(textinputs);
     graph.install(pager);
     graph.install(splash);
+    graph.install(fullscreen);
+    graph.install(window_size);
+    graph.install(altkeys);
+    graph.install(paste);
+    graph.install(list_fancy);
+    graph.install(filepicker);
+    graph.install(glamour);
     graph.add_run("hello", hello);
     graph.add_run("keys", keys);
     graph.add_run("counter", counter);
@@ -72,5 +86,12 @@ pro[] build(): non = {
     graph.add_run("textinputs", textinputs);
     graph.add_run("pager", pager);
     graph.add_run("splash", splash);
+    graph.add_run("fullscreen", fullscreen);
+    graph.add_run("window_size", window_size);
+    graph.add_run("altkeys", altkeys);
+    graph.add_run("paste", paste);
+    graph.add_run("list_fancy", list_fancy);
+    graph.add_run("filepicker", filepicker);
+    graph.add_run("glamour", glamour);
     return;
 };

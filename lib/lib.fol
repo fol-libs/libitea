@@ -98,3 +98,22 @@ fun[exp] mouse_off(): str = {
     return "\e[?1006l\e[?1000l";
 };
 
+
+// Enable / disable bracketed paste (paste arrives between PASTE_START and
+// PASTE_END keys).
+fun[exp] paste_on(): str = {
+    return "\e[?2004h";
+};
+
+fun[exp] paste_off(): str = {
+    return "\e[?2004l";
+};
+
+// Enable / disable focus reporting (FOCUS / BLUR keys).
+fun[exp] focus_on(): str = {
+    return "\e[?1004h";
+};
+
+fun[exp] focus_off(): str = {
+    return "\e[?1004l";
+};

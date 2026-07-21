@@ -1,0 +1,24 @@
+use std: pkg = {"std"};
+use icetea: loc = {"../../lib"};
+
+// Alt-combo playground: press alt+letter to see it decoded; q quits.
+
+fun[] main(): int = {
+    var raw: bol = std::term::raw_mode(true);
+    var head: str = std::io::write(icetea::clear()
+        + icetea::style::bold("press alt+key; q quits") + icetea::nl());
+    var[mut] running: bol = true;
+    loop (running) {
+        var pressed: int = icetea::key::next();
+        if (icetea::key::is_alt(pressed)) {
+            var shown_line: str = std::io::write("alt+"
+                + std::strn::from_byte(icetea::key::alt_key(pressed)) + icetea::nl());
+        } else {
+            if (icetea::key::is_quit(pressed)) {
+                running = false;
+            }
+        }
+    }
+    var cooked: bol = std::term::raw_mode(false);
+    return 0;
+};

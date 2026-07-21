@@ -1,0 +1,47 @@
+// Line-diff renderer, like tea/renderer's line-granular mode: keep the last
+// frame and repaint only the lines that changed, cutting flicker and
+// bandwidth. Enter the alt screen for full-screen programs.
+
+use std: pkg = {"std"};
+use text: loc = {"../text"};
+
+typ[exp] Renderer: rec = { last: str };
+
+fun[exp] new(): Renderer = {
+    return { last = "" };
+};
+
+// Paint a frame: rewrite only changed lines (cursor-addressed), clear the
+// tail if the frame shrank, and remember the frame.
+fun[exp] flip(painter: Renderer, frame: str): Renderer = {
+    var last: str = [cln]painter.last;
+    var fresh: str = [cln]frame;
+    var old_lines: int = text::count_lines(last);
+    var new_lines: int = text::count_lines(fresh);
+    if (.len(last) == 0) {
+        old_lines = 0;
+    }
+    var[mut] rows: int = old_lines;
+    if (new_lines > rows) {
+        rows = new_lines;
+    }
+    var[mut] painted: str = "";
+    var[mut] index: int = 0;
+    loop (index < rows) {
+        var[mut] before: str = "";
+        if (index < old_lines) {
+            before = text::line_at(last, index);
+        }
+        var[mut] now: str = "";
+        if (index < new_lines) {
+            now = text::line_at(fresh, index);
+        }
+        if (before != now) {
+            painted = painted + "\e[" + std::fmt::int_to_str(index + 1)
+                + ";1H\e[2K" + now;
+        }
+        index = index + 1;
+    }
+    var shown: str = std::io::write(painted);
+    return { last = fresh };
+};

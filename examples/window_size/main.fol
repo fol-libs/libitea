@@ -1,0 +1,39 @@
+use std: pkg = {"std"};
+use icetea: loc = {"../../lib"};
+
+// Resize watcher: polls the terminal size and reports every change; ends
+// after 25 polls or q.
+
+fun[] main(): int = {
+    var raw: bol = std::term::raw_mode(true);
+    var keys: chn[int];
+    var sizes: chn[int];
+    [>]icetea::key::feed(keys);
+    [>]icetea::key::feed_resize(sizes, 25, 100);
+    var head: str = std::io::write(icetea::clear()
+        + icetea::style::bold("resize the window; q quits") + icetea::nl());
+    var[mut] running: bol = true;
+    var[mut] polls: int = 0;
+    var[mut] notice: str = "";
+    loop (running) {
+        select {
+            when keys as pressed {
+                if (icetea::key::is_quit(pressed)) {
+                    running = false;
+                }
+            }
+            when sizes as packed {
+                polls = polls + 1;
+                notice = std::io::write("size: "
+                    + std::fmt::int_to_str(icetea::key::resize_cols(packed))
+                    + "x" + std::fmt::int_to_str(icetea::key::resize_rows(packed))
+                    + icetea::nl());
+            }
+        };
+        if (polls >= 25) {
+            running = false;
+        }
+    }
+    var cooked: bol = std::term::raw_mode(false);
+    return 0;
+};

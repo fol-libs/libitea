@@ -61,3 +61,39 @@ fun[exp] view(picker[bor]: List): str = {
     }
     return built;
 };
+
+// Case-sensitive substring filter: the items whose text contains `query`,
+// as a new newline-joined block (fancy-list filtering).
+fun[exp] filtered(items: str, query: str): str = {
+    var count: int = text::count_lines(items);
+    var query_len: int = .len(query);
+    var[mut] built: str = "";
+    var[mut] index: int = 0;
+    loop (index < count) {
+        var candidate: str = text::line_at(items, index);
+        if (line_contains(candidate, query)) {
+            if (.len(built) > 0) {
+                built = built + "\n";
+            }
+            built = built + candidate;
+        }
+        index = index + 1;
+    }
+    return built;
+};
+
+fun[] line_contains(line: str, query: str): bol = {
+    var line_len: int = .len(line);
+    var query_len: int = .len(query);
+    if (query_len == 0) {
+        return true;
+    }
+    var[mut] index: int = 0;
+    loop (index + query_len <= line_len) {
+        if (std::strn::sub(line, index, query_len) == query) {
+            return true;
+        }
+        index = index + 1;
+    }
+    return false;
+};

@@ -1,0 +1,64 @@
+use std: pkg = {"std"};
+use icetea: loc = {"../../lib"};
+
+// Alt-screen + line-diff renderer: only changed lines repaint each tick.
+// Runs a bouncing marker for 50 ticks or until q.
+
+fun[] scene(pos: int): str = {
+    var lane: int = pos % 16;
+    var[mut] built: str = icetea::style::bold(" fullscreen (diff renderer) ") + "\r\n";
+    var[mut] row: int = 0;
+    loop (row < 8) {
+        var[mut] rowtext: str = " ";
+        var[mut] col: int = 0;
+        loop (col < 16) {
+            var[mut] here: bol = false;
+            if (col == lane) {
+                if (row == pos / 16 % 8) {
+                    here = true;
+                }
+            }
+            if (here) {
+                rowtext = rowtext + icetea::style::fg("●", icetea::style::CYAN);
+            } else {
+                rowtext = rowtext + icetea::style::dim("·");
+            }
+            col = col + 1;
+        }
+        built = built + rowtext + "\r\n";
+        row = row + 1;
+    }
+    return built + icetea::style::dim(" q quits");
+};
+
+fun[] main(): int = {
+    var raw: bol = std::term::raw_mode(true);
+    var enter: str = std::io::write(icetea::alt_screen() + icetea::hide_cursor() + icetea::clear());
+    var keys: chn[int];
+    var ticks: chn[int];
+    [>]icetea::key::feed(keys);
+    [>]icetea::key::feed_ticks(ticks, 50, 60);
+    var[mut] painter: icetea::render::Renderer = icetea::render::new();
+    var[mut] running: bol = true;
+    var[mut] beats: int = 0;
+    painter = icetea::render::flip([mov]painter, scene(0));
+    loop (running) {
+        select {
+            when keys as pressed {
+                if (icetea::key::is_quit(pressed)) {
+                    running = false;
+                }
+            }
+            when ticks as beat {
+                beats = beat;
+                painter = icetea::render::flip([mov]painter, scene(beat));
+            }
+        };
+        if (beats >= 50) {
+            running = false;
+        }
+    }
+    var leave: str = std::io::write(icetea::show_cursor() + icetea::main_screen());
+    var cooked: bol = std::term::raw_mode(false);
+    return 0;
+};

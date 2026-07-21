@@ -1,0 +1,44 @@
+use std: pkg = {"std"};
+use icetea: loc = {"../../lib"};
+
+// Bracketed paste: pasted text arrives between PASTE_START and PASTE_END
+// and is captured whole instead of being replayed as keystrokes.
+
+fun[] main(): int = {
+    var raw: bol = std::term::raw_mode(true);
+    var head: str = std::io::write(icetea::clear() + icetea::paste_on()
+        + icetea::style::bold("paste something; q quits") + icetea::nl());
+    var[mut] running: bol = true;
+    var[mut] pasting: bol = false;
+    var[mut] captured: str = "";
+    var[mut] notice: str = "";
+    loop (running) {
+        var pressed: int = icetea::key::next();
+        if (pressed == icetea::key::PASTE_START) {
+            pasting = true;
+            captured = "";
+        } else {
+            if (pressed == icetea::key::PASTE_END) {
+                pasting = false;
+                notice = std::io::write("pasted "
+                    + std::fmt::int_to_str(.len(captured)) + " bytes: "
+                    + captured + icetea::nl());
+            } else {
+                if (pasting) {
+                    if (pressed >= 32) {
+                        if (pressed <= 126) {
+                            captured = captured + std::strn::from_byte(pressed);
+                        }
+                    }
+                } else {
+                    if (icetea::key::is_quit(pressed)) {
+                        running = false;
+                    }
+                }
+            }
+        }
+    }
+    var tail: str = std::io::write(icetea::paste_off());
+    var cooked: bol = std::term::raw_mode(false);
+    return 0;
+};

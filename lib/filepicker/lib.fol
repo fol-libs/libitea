@@ -1,0 +1,98 @@
+// File picker: browse a directory tree with j/k, enter descends into
+// directories or picks a file, backspace goes up.
+
+use std: pkg = {"std"};
+use text: loc = {"../text"};
+use key: loc = {"../key"};
+
+typ[exp] Picker: rec = { cwd: str, entries: str, cursor: int };
+
+fun[exp] new(cwd: str): Picker = {
+    return { cwd = [cln]cwd, entries = std::dir_list(cwd), cursor = 0 };
+};
+
+fun[exp] update(browser: Picker, pressed: int): Picker = {
+    var cwd: str = [cln]browser.cwd;
+    var entries: str = [cln]browser.entries;
+    var cursor: int = [cpy]browser.cursor;
+    var count: int = text::count_lines(entries);
+    if (pressed == key::UP) {
+        if (cursor > 0) {
+            return { cwd = cwd, entries = entries, cursor = cursor - 1 };
+        }
+    }
+    if (pressed == 107) {
+        if (cursor > 0) {
+            return { cwd = cwd, entries = entries, cursor = cursor - 1 };
+        }
+    }
+    if (pressed == key::DOWN) {
+        if (cursor < count - 1) {
+            return { cwd = cwd, entries = entries, cursor = cursor + 1 };
+        }
+    }
+    if (pressed == 106) {
+        if (cursor < count - 1) {
+            return { cwd = cwd, entries = entries, cursor = cursor + 1 };
+        }
+    }
+    if (pressed == key::BACKSPACE) {
+        return new(cwd + "/..");
+    }
+    if (pressed == key::ENTER) {
+        var chosen: str = text::line_at(entries, cursor);
+        var chosen_len: int = .len(chosen);
+        if (chosen_len > 0) {
+            if (std::strn::byte_at(chosen, chosen_len - 1) == 47) {
+                var into: str = cwd + "/" + std::strn::sub(chosen, 0, chosen_len - 1);
+                return new(into);
+            }
+        }
+    }
+    return { cwd = cwd, entries = entries, cursor = cursor };
+};
+
+// The selected entry name ("" when the directory is empty).
+fun[exp] selected(browser[bor]: Picker): str = {
+    return text::line_at([cln]browser.entries, browser.cursor);
+};
+
+// Whether the selection is a file (not a directory).
+fun[exp] picked_file(browser[bor]: Picker): bol = {
+    var chosen: str = selected(browser);
+    var chosen_len: int = .len(chosen);
+    if (chosen_len == 0) {
+        return false;
+    }
+    return std::strn::byte_at(chosen, chosen_len - 1) != 47;
+};
+
+fun[exp] path(browser[bor]: Picker): str = {
+    return [cln]browser.cwd + "/" + selected(browser);
+};
+
+fun[exp] view(browser[bor]: Picker): str = {
+    var entries: str = [cln]browser.entries;
+    var cursor: int = browser.cursor;
+    var count: int = text::count_lines(entries);
+    var[mut] built: str = "\e[2m" + [cln]browser.cwd + "\e[0m\r\n";
+    var[mut] index: int = 0;
+    var[mut] shown: int = 0;
+    var from: int = cursor - 5;
+    loop (index < count) {
+        if (index >= from) {
+            if (shown < 12) {
+                var line: str = text::line_at(entries, index);
+                if (index == cursor) {
+                    built = built + "\e[7m> " + line + "\e[0m";
+                } else {
+                    built = built + "  " + line;
+                }
+                built = built + "\r\n";
+                shown = shown + 1;
+            }
+        }
+        index = index + 1;
+    }
+    return built;
+};

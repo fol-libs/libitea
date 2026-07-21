@@ -1,0 +1,49 @@
+use std: pkg = {"std"};
+use icetea: loc = {"../../lib"};
+
+// File picker: j/k moves, enter descends or picks, backspace goes up,
+// q quits. Prints the picked path.
+
+fun[] frame(browser[bor]: icetea::filepicker::Picker): int = {
+    var body: str = icetea::filepicker::view(browser)
+        + icetea::style::dim("enter opens, backspace up, q quits");
+    var shown: str = std::io::write(icetea::clear()
+        + icetea::layout::border(body, icetea::layout::NORMAL) + icetea::nl());
+    return 0;
+};
+
+fun[] main(): int = {
+    var raw: bol = std::term::raw_mode(true);
+    var[mut] browser: icetea::filepicker::Picker = icetea::filepicker::new(".");
+    var[mut] running: bol = true;
+    var[mut] chosen: bol = false;
+    frame([bor]browser);
+    loop (running) {
+        var pressed: int = icetea::key::next();
+        if (pressed == icetea::key::ENTER) {
+            if (icetea::filepicker::picked_file([bor]browser)) {
+                running = false;
+                chosen = true;
+            } else {
+                browser = icetea::filepicker::update([mov]browser, pressed);
+            }
+        } else {
+            if (icetea::key::is_quit(pressed)) {
+                running = false;
+            } else {
+                browser = icetea::filepicker::update([mov]browser, pressed);
+            }
+        }
+        if (running) {
+            frame([bor]browser);
+        }
+    }
+    var cooked: bol = std::term::raw_mode(false);
+    if (chosen) {
+        var shown: str = std::io::write(icetea::nl() + "picked "
+            + icetea::filepicker::path([bor]browser) + icetea::nl());
+        return 0;
+    }
+    var bye: str = std::io::write(icetea::nl());
+    return 0;
+};

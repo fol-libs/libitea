@@ -1,0 +1,98 @@
+use std: pkg = {"std"};
+use icetea: loc = {"../../lib"};
+
+// Fancy list: press / to filter, type the query, enter applies, esc clears;
+// j/k moves, enter picks, q quits.
+
+fun[] catalog(): str = {
+    return "sencha\ngyokuro\nmatcha\ngenmaicha\nhojicha\nkukicha\nbancha\noolong\npu-erh\nassam\nceylon\ndarjeeling";
+};
+
+fun[] frame(picker[bor]: icetea::list::List, query: str, filtering: bol): int = {
+    var[mut] footer: str = "/ filters, j/k moves, enter picks, q quits";
+    if (filtering) {
+        footer = "filter: " + query + "_";
+    } else {
+        if (.len(query) > 0) {
+            footer = "filter '" + query + "' (esc clears) " + footer;
+        }
+    }
+    var body: str = icetea::style::bold("tea catalog") + "\r\n\r\n"
+        + icetea::list::view(picker) + "\r\n\r\n" + icetea::style::dim(footer);
+    var shown: str = std::io::write(icetea::clear()
+        + icetea::layout::border(body, icetea::layout::ROUNDED) + icetea::nl());
+    return 0;
+};
+
+fun[] main(): int = {
+    var raw: bol = std::term::raw_mode(true);
+    var[mut] picker: icetea::list::List = icetea::list::new(catalog());
+    var[mut] query: str = "";
+    var[mut] filtering: bol = false;
+    var[mut] running: bol = true;
+    var[mut] picked: bol = false;
+    frame([bor]picker, query, filtering);
+    loop (running) {
+        var pressed: int = icetea::key::next();
+        if (filtering) {
+            if (pressed == icetea::key::ENTER) {
+                filtering = false;
+                picker = icetea::list::new(icetea::list::filtered(catalog(), query));
+            } else {
+                if (pressed == icetea::key::ESC) {
+                    filtering = false;
+                    query = "";
+                    picker = icetea::list::new(catalog());
+                } else {
+                    if (pressed == icetea::key::BACKSPACE) {
+                        var query_len: int = .len(query);
+                        if (query_len > 0) {
+                            query = std::strn::sub(query, 0, query_len - 1);
+                        }
+                    } else {
+                        if (pressed >= 32) {
+                            if (pressed <= 126) {
+                                query = query + std::strn::from_byte(pressed);
+                            }
+                        }
+                    }
+                }
+            }
+            if (pressed < 0) {
+                running = false;
+            }
+        } else {
+            if (pressed == 47) {
+                filtering = true;
+                query = "";
+            } else {
+                if (pressed == icetea::key::ENTER) {
+                    running = false;
+                    picked = true;
+                } else {
+                    if (pressed == icetea::key::ESC) {
+                        query = "";
+                        picker = icetea::list::new(catalog());
+                    } else {
+                        if (icetea::key::is_quit(pressed)) {
+                            running = false;
+                        } else {
+                            picker = icetea::list::update([mov]picker, pressed);
+                        }
+                    }
+                }
+            }
+        }
+        if (running) {
+            frame([bor]picker, query, filtering);
+        }
+    }
+    var cooked: bol = std::term::raw_mode(false);
+    if (picked) {
+        var shown: str = std::io::write(icetea::nl() + "steeping "
+            + icetea::list::selected([bor]picker) + icetea::nl());
+        return 0;
+    }
+    var bye: str = std::io::write(icetea::nl());
+    return 0;
+};

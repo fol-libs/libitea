@@ -1,0 +1,83 @@
+// Spinner widget: advance on every tick, render the current frame.
+
+use std: pkg = {"std"};
+
+con[exp] DOTS: int = 0;
+con[exp] LINE: int = 1;
+con[exp] ARC: int = 2;
+
+typ[exp] Spinner: rec = { style: int, frame: int };
+
+fun[exp] new(style: int): Spinner = {
+    return { style = style, frame = 0 };
+};
+
+fun[exp] tick(sp: Spinner): Spinner = {
+    return { style = [cpy]sp.style, frame = [cpy]sp.frame + 1 };
+};
+
+fun[exp] view(sp[bor]: Spinner): str = {
+    var style: int = sp.style;
+    var step: int = sp.frame;
+    if (style == 1) {
+        var pos: int = step % 4;
+        if (pos == 0) {
+            return "|";
+        }
+        if (pos == 1) {
+            return "/";
+        }
+        if (pos == 2) {
+            return "-";
+        }
+        return "\\";
+    }
+    if (style == 2) {
+        var pos: int = step % 6;
+        if (pos == 0) {
+            return "◜";
+        }
+        if (pos == 1) {
+            return "◠";
+        }
+        if (pos == 2) {
+            return "◝";
+        }
+        if (pos == 3) {
+            return "◞";
+        }
+        if (pos == 4) {
+            return "◡";
+        }
+        return "◟";
+    }
+    var pos: int = step % 10;
+    if (pos == 0) {
+        return "⠋";
+    }
+    if (pos == 1) {
+        return "⠙";
+    }
+    if (pos == 2) {
+        return "⠹";
+    }
+    if (pos == 3) {
+        return "⠸";
+    }
+    if (pos == 4) {
+        return "⠼";
+    }
+    if (pos == 5) {
+        return "⠴";
+    }
+    if (pos == 6) {
+        return "⠦";
+    }
+    if (pos == 7) {
+        return "⠧";
+    }
+    if (pos == 8) {
+        return "⠇";
+    }
+    return "⠏";
+};

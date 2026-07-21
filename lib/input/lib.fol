@@ -1,0 +1,70 @@
+// Single-line text input: printable bytes insert at the cursor, backspace
+// deletes, and the arrow keys move.
+
+use std: pkg = {"std"};
+use key: loc = {"../key"};
+
+typ[exp] TextInput: rec = { value: str, cursor: int, prompt: str };
+
+fun[exp] new(prompt: str): TextInput = {
+    return { value = "", cursor = 0, prompt = prompt };
+};
+
+fun[exp] update(field: TextInput, pressed: int): TextInput = {
+    var value: str = [cln]field.value;
+    var cursor: int = [cpy]field.cursor;
+    var prompt: str = [cln]field.prompt;
+    var total: int = .len(value);
+    if (pressed == key::LEFT) {
+        if (cursor > 0) {
+            return { value = value, cursor = cursor - 1, prompt = prompt };
+        }
+        return { value = value, cursor = cursor, prompt = prompt };
+    }
+    if (pressed == key::RIGHT) {
+        if (cursor < total) {
+            return { value = value, cursor = cursor + 1, prompt = prompt };
+        }
+        return { value = value, cursor = cursor, prompt = prompt };
+    }
+    if (pressed == key::HOME) {
+        return { value = value, cursor = 0, prompt = prompt };
+    }
+    if (pressed == key::END) {
+        return { value = value, cursor = total, prompt = prompt };
+    }
+    if (pressed == key::BACKSPACE) {
+        if (cursor > 0) {
+            var kept: str = std::strn::sub(value, 0, cursor - 1)
+                + std::strn::sub(value, cursor, total - cursor);
+            return { value = kept, cursor = cursor - 1, prompt = prompt };
+        }
+        return { value = value, cursor = cursor, prompt = prompt };
+    }
+    if (pressed >= 32) {
+        if (pressed <= 126) {
+            var grown: str = std::strn::sub(value, 0, cursor)
+                + std::strn::from_byte(pressed)
+                + std::strn::sub(value, cursor, total - cursor);
+            return { value = grown, cursor = cursor + 1, prompt = prompt };
+        }
+    }
+    return { value = value, cursor = cursor, prompt = prompt };
+};
+
+// Render prompt + value with a block cursor.
+fun[exp] view(field[bor]: TextInput): str = {
+    var value: str = [cln]field.value;
+    var cursor: int = field.cursor;
+    var total: int = .len(value);
+    var before: str = std::strn::sub(value, 0, cursor);
+    var glyph: str = std::strn::sub(value, cursor, 1);
+    var after: str = "";
+    if (cursor < total) {
+        after = std::strn::sub(value, cursor + 1, total - cursor - 1);
+    }
+    if (cursor >= total) {
+        return [cln]field.prompt + before + "\e[7m \e[0m";
+    }
+    return [cln]field.prompt + before + "\e[7m" + glyph + "\e[0m" + after;
+};

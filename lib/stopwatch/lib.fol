@@ -1,0 +1,52 @@
+// Stopwatch: elapsed wall-clock time, start/stop/reset.
+
+use std: pkg = {"std"};
+
+typ[exp] Stopwatch: rec = { started_ms: int, banked_ms: int, running: bol };
+
+fun[exp] new(): Stopwatch = {
+    return { started_ms = 0, banked_ms = 0, running = false };
+};
+
+fun[exp] start(watch: Stopwatch): Stopwatch = {
+    if ([cpy]watch.running) {
+        return [mov]watch;
+    }
+    return { started_ms = std::time::now_ms(), banked_ms = [cpy]watch.banked_ms, running = true };
+};
+
+fun[exp] stop(watch: Stopwatch): Stopwatch = {
+    if ([cpy]watch.running) {
+        var grown: int = [cpy]watch.banked_ms + std::time::now_ms() - [cpy]watch.started_ms;
+        return { started_ms = 0, banked_ms = grown, running = false };
+    }
+    return [mov]watch;
+};
+
+fun[exp] reset(): Stopwatch = {
+    return new();
+};
+
+fun[exp] elapsed_ms(watch[bor]: Stopwatch): int = {
+    if (watch.running) {
+        return watch.banked_ms + std::time::now_ms() - watch.started_ms;
+    }
+    return watch.banked_ms;
+};
+
+// "M:SS.d" rendering of the elapsed time.
+fun[exp] view(watch[bor]: Stopwatch): str = {
+    var total: int = elapsed_ms(watch);
+    var minutes: int = total / 60000;
+    var seconds: int = total % 60000 / 1000;
+    var tenths: int = total % 1000 / 100;
+    var[mut] second_text: str = std::fmt::int_to_str(seconds);
+    if (seconds < 10) {
+        second_text = "0" + second_text;
+    }
+    return std::fmt::int_to_str(minutes) + ":" + second_text + "." + std::fmt::int_to_str(tenths);
+};
+
+fun[exp] is_running(watch[bor]: Stopwatch): bol = {
+    return watch.running;
+};

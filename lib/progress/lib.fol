@@ -1,0 +1,17 @@
+// Progress bar: render `percent` (0-100) into a fixed-width bar.
+
+use std: pkg = {"std"};
+use text: loc = {"../text"};
+
+fun[exp] bar(percent: int, inner: int): str = {
+    var[mut] pct: int = percent;
+    if (pct < 0) {
+        pct = 0;
+    }
+    if (pct > 100) {
+        pct = 100;
+    }
+    var filled: int = pct * inner / 100;
+    var body: str = text::repeat("█", filled) + text::repeat("░", inner - filled);
+    return body + " " + std::fmt::int_to_str(pct) + "%";
+};

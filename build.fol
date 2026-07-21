@@ -1,0 +1,46 @@
+pro[] build(): non = {
+    var build = .build();
+    build.meta({ name = "icetea", version = "0.2.0" });
+    build.add_dep({ alias = "std", source = "internal", target = "standard" });
+    var graph = build.graph();
+    var lib = graph.add_static_lib({
+        name = "icetea",
+        root = "lib/lib.fol",
+        fol_model = "memo",
+    });
+    var hello = graph.add_exe({ name = "hello", root = "examples/hello/main.fol", fol_model = "memo" });
+    var keys = graph.add_exe({ name = "keys", root = "examples/keys/main.fol", fol_model = "memo" });
+    var counter = graph.add_exe({ name = "counter", root = "examples/counter/main.fol", fol_model = "memo" });
+    var spinner = graph.add_exe({ name = "spinner", root = "examples/spinner/main.fol", fol_model = "memo" });
+    var progress = graph.add_exe({ name = "progress", root = "examples/progress/main.fol", fol_model = "memo" });
+    var input = graph.add_exe({ name = "input", root = "examples/input/main.fol", fol_model = "memo" });
+    var list = graph.add_exe({ name = "list", root = "examples/list/main.fol", fol_model = "memo" });
+    var viewport = graph.add_exe({ name = "viewport", root = "examples/viewport/main.fol", fol_model = "memo" });
+    var stopwatch = graph.add_exe({ name = "stopwatch", root = "examples/stopwatch/main.fol", fol_model = "memo" });
+    var timer = graph.add_exe({ name = "timer", root = "examples/timer/main.fol", fol_model = "memo" });
+    var demo = graph.add_exe({ name = "demo", root = "examples/demo/main.fol", fol_model = "memo" });
+    graph.install(lib);
+    graph.install(hello);
+    graph.install(keys);
+    graph.install(counter);
+    graph.install(spinner);
+    graph.install(progress);
+    graph.install(input);
+    graph.install(list);
+    graph.install(viewport);
+    graph.install(stopwatch);
+    graph.install(timer);
+    graph.install(demo);
+    graph.add_run("hello", hello);
+    graph.add_run("keys", keys);
+    graph.add_run("counter", counter);
+    graph.add_run("spinner", spinner);
+    graph.add_run("progress", progress);
+    graph.add_run("input", input);
+    graph.add_run("list", list);
+    graph.add_run("viewport", viewport);
+    graph.add_run("stopwatch", stopwatch);
+    graph.add_run("timer", timer);
+    graph.add_run("demo", demo);
+    return;
+};

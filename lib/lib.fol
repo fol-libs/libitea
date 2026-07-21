@@ -1,17 +1,23 @@
-// icetea -- a tiny terminal UI kit for FOL, in the spirit of bubbletea.
+// icetea -- a bubbletea-style terminal UI library for FOL.
 //
-// The kit provides the three layers a terminal program needs:
-//   - screen control (alt screen, clear, cursor) as ANSI strings,
-//   - styling (colors, bold) as string decorators,
-//   - the message vocabulary of an update loop (Msg records + key codes).
+// Programs follow the Elm architecture: a model record, an update step fed
+// by messages, and a view that renders one frame. FOL's processor pillar
+// supplies the event loop: spawn icetea-provided reader/ticker routines,
+// then select over their channels.
 //
-// A program follows the Elm shape by hand in V3: own a model record, read
-// messages, update the model, render a frame with std::io::write.
+// Namespaces:
+//   icetea          core message vocabulary and program conventions
+//   icetea::key     decoded key input (arrows, function keys, ctrl combos)
+//   icetea::text    plain-text measurement and shaping
+//   icetea::style   colors and attributes (lipgloss-flavored decorators)
+//   icetea::layout  borders and box joining
+//   icetea::spin    spinner widget          icetea::progress  progress bar
+//   icetea::input   text input widget       icetea::list      pick list
+//   icetea::viewport scroll window          icetea::pager     page dots
+//   icetea::stopwatch / icetea::timer       time widgets
 
-// ---------------------------------------------------------------- messages
-
-// A message delivered to an update loop: a key press or a timer tick.
-typ[exp] Msg: rec = { kind: int, key: int };
+// A message delivered to an update loop.
+typ[exp] Msg: rec = { kind: int, key: int, tick: int };
 
 con[exp] MSG_NONE: int = 0;
 con[exp] MSG_KEY: int = 1;
@@ -21,19 +27,12 @@ con[exp] MSG_TICK: int = 2;
 con[exp] CMD_NONE: int = 0;
 con[exp] CMD_QUIT: int = 1;
 
-// ---------------------------------------------------------------- keys
+// A raw-mode-safe line break (carriage return + newline).
+fun[exp] nl(): str = {
+    return "\r\n";
+};
 
-con[exp] KEY_CTRL_C: int = 3;
-con[exp] KEY_ENTER: int = 13;
-con[exp] KEY_ESC: int = 27;
-con[exp] KEY_SPACE: int = 32;
-con[exp] KEY_PLUS: int = 43;
-con[exp] KEY_MINUS: int = 45;
-con[exp] KEY_J: int = 106;
-con[exp] KEY_K: int = 107;
-con[exp] KEY_Q: int = 113;
-
-// ---------------------------------------------------------------- screen
+// ------------------------------------------------------------ screen
 
 fun[exp] alt_screen(): str = {
     return "\e[?1049h";
@@ -59,42 +58,6 @@ fun[exp] show_cursor(): str = {
     return "\e[?25h";
 };
 
-// ---------------------------------------------------------------- style
-
-fun[exp] bold(text: str): str = {
-    return "\e[1m" + text + "\e[0m";
-};
-
-fun[exp] dim(text: str): str = {
-    return "\e[2m" + text + "\e[0m";
-};
-
-fun[exp] red(text: str): str = {
-    return "\e[31m" + text + "\e[0m";
-};
-
-fun[exp] green(text: str): str = {
-    return "\e[32m" + text + "\e[0m";
-};
-
-fun[exp] yellow(text: str): str = {
-    return "\e[33m" + text + "\e[0m";
-};
-
-fun[exp] blue(text: str): str = {
-    return "\e[34m" + text + "\e[0m";
-};
-
-fun[exp] magenta(text: str): str = {
-    return "\e[35m" + text + "\e[0m";
-};
-
-fun[exp] cyan(text: str): str = {
-    return "\e[36m" + text + "\e[0m";
-};
-
-// ---------------------------------------------------------------- helpers
-
 // Whether a key ends a program by convention: q, escape, ctrl-c, or end of
 // input.
 fun[exp] is_quit_key(key: int): bol = {
@@ -113,7 +76,3 @@ fun[exp] is_quit_key(key: int): bol = {
     return false;
 };
 
-// A raw-mode-safe line break (carriage return + newline).
-fun[exp] nl(): str = {
-    return "\r\n";
-};

@@ -1,47 +1,64 @@
 # icetea
 
-A tiny terminal UI kit for [FOL](../fol), in the spirit of
-[bubbletea](https://github.com/charmbracelet/bubbletea) by way of
-[bobabrew](https://github.com/bresilla/bobabrew).
+A bubbletea-style terminal UI library for [FOL](../fol) — the Elm
+architecture in a language with real ownership. In the family line of
+[bubbletea](https://github.com/charmbracelet/bubbletea) (Go) and
+[bobabrew](https://github.com/bresilla/bobabrew) (Nim).
 
-Programs follow the Elm shape: own a model, read messages, update, render a
-frame. FOL's processor pillar supplies the runtime architecture — a spawned
-task reads keys, another produces ticks, and the main loop `select`s over
-both channels.
+One `build.fol` at the root defines the library and every example, cargo
+style. The library is the `lib/` package; each example is one executable.
 
-## Layout
+## The shape of a program
 
-- `lib/` — the framework package (`use icetea: loc = {...}`): screen control
-  and styling as ANSI string builders, key codes, message vocabulary, and the
-  quit-key convention.
-- `examples/hello` — one styled frame, quit on `q`/`esc`/`ctrl-c`.
-- `examples/counter` — the classic counter: `j`/`k` or `+`/`-`, quit on `q`.
-- `examples/timer` — the full event loop: key-reader task + ticker task +
-  `select`.
+A model record, an update step fed by messages, a view that renders one
+frame. FOL's processor pillar is the event loop: spawn the library's
+key-reader and ticker tasks, then `select` over their channels.
 
-## Running
-
-Requires the `fol` toolchain and its bundled `std` package store:
-
-```sh
-make run EXAMPLE=counter FOL=/path/to/fol/target/debug/fol STORE=/path/to/fol/lang/library
+```fol
+var keys: chn[int];
+var ticks: chn[int];
+[>]icetea::key::feed(keys);
+[>]icetea::key::feed_ticks(ticks, 60, 80);
+loop (running) {
+    select {
+        when keys as pressed { /* update on input */ }
+        when ticks as beat { /* update on time */ }
+    };
+}
 ```
 
-or from an example directory:
+## Namespaces
+
+| namespace | what it gives you |
+| --- | --- |
+| `icetea` | `Msg`, screen control (alt screen, clear, cursor), `nl()` |
+| `icetea::key` | decoded input: arrows, home/end, pgup/pgdn, del, F1-F4, ctrl codes; `feed`/`feed_ticks` event tasks |
+| `icetea::text` | ANSI-aware width, pad/center, repeat, line access |
+| `icetea::style` | bold/dim/italic/underline/reverse/strike, 16-color + 256-color fg/bg |
+| `icetea::layout` | borders (normal/rounded/thick/double/ascii), horizontal/vertical joins |
+| `icetea::spin` | spinner widget (dots/line/arc) |
+| `icetea::progress` | progress bar |
+| `icetea::input` | single-line text input with cursor |
+| `icetea::list` | pick list |
+| `icetea::viewport` | scroll window with status line |
+| `icetea::pager` | page dots |
+| `icetea::stopwatch` / `icetea::timer` | elapsed / countdown |
+
+## Examples
+
+`hello` `keys` `counter` `spinner` `progress` `input` `list` `viewport`
+`stopwatch` `timer` `demo` — run one with:
 
 ```sh
-cd examples/counter
-fol code run --package-store-root /path/to/fol/lang/library
+make run E=counter FOL=/path/to/fol/target/debug/fol STORE=/path/to/fol/lang/library
 ```
+
+or directly: `fol code run --step counter --package-store-root <store>`.
+Built binaries install to `.fol/install/bin/<name>`.
 
 ## Status
 
-Early but working (v0): raw mode, unbuffered frame rendering, single-byte key
-input, ticks, colors/bold/dim, alt-screen and cursor helpers. Multi-byte keys
-(arrows), mouse, widgets, and a first-class `Program` runner are future work —
-the update loop is written by hand in each example for now.
-
-The std primitives underneath (`std::io::write`, `std::io::read_key`,
-`std::term::raw_mode`, `std::term::cols/rows`, `std::time::sleep_ms/now_ms`,
-`std::fmt::int_to_str`) landed in the FOL toolchain together with this
-project.
+The full vertical works: raw mode, escape-sequence key decoding, flicker-free
+frame rendering, tick + input event loop over `select`, styling, borders,
+layout joins, and nine widgets. See `PLAN.md` for the parity roadmap against
+bubbletea.

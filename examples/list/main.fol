@@ -1,0 +1,43 @@
+use std: pkg = {"std"};
+use icetea: loc = {"../../lib"};
+
+// Pick a flavor: j/k or arrows move, enter picks, q quits.
+
+fun[] frame(picker[bor]: icetea::list::List): int = {
+    var body: str = icetea::style::bold("pick a flavor") + "\r\n\r\n"
+        + icetea::list::view(picker) + "\r\n\r\n"
+        + icetea::style::dim("j/k moves, enter picks, q quits");
+    var shown: str = std::io::write(icetea::clear()
+        + icetea::layout::border(body, icetea::layout::NORMAL) + icetea::nl());
+    return 0;
+};
+
+fun[] main(): int = {
+    var raw: bol = std::term::raw_mode(true);
+    var[mut] picker: icetea::list::List = icetea::list::new("matcha\ntaro\nhojicha\nsesame\nlychee");
+    var[mut] running: bol = true;
+    var[mut] picked: bol = false;
+    frame([bor]picker);
+    loop (running) {
+        var pressed: int = icetea::key::next();
+        if (pressed == icetea::key::ENTER) {
+            running = false;
+            picked = true;
+        }
+        if (icetea::key::is_quit(pressed)) {
+            running = false;
+        }
+        if (running) {
+            picker = icetea::list::update([mov]picker, pressed);
+            frame([bor]picker);
+        }
+    }
+    var cooked: bol = std::term::raw_mode(false);
+    if (picked) {
+        var shown: str = std::io::write(icetea::nl() + "you picked "
+            + icetea::list::selected([bor]picker) + "!" + icetea::nl());
+        return 0;
+    }
+    var bye: str = std::io::write(icetea::nl());
+    return 0;
+};

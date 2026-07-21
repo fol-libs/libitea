@@ -1,19 +1,14 @@
 FOL ?= ../fol/target/debug/fol
 STORE ?= ../fol/lang/library
-EXAMPLE ?= hello
-
-EXAMPLES := hello counter timer
+E ?= hello
 
 .PHONY: check run clean
 
 check:
-	@for e in $(EXAMPLES); do \
-		echo "== $$e"; \
-		(cd examples/$$e && $(abspath $(FOL)) code check --package-store-root $(abspath $(STORE))) || exit 1; \
-	done
+	$(abspath $(FOL)) code check --package-store-root $(abspath $(STORE))
 
 run:
-	cd examples/$(EXAMPLE) && $(abspath $(FOL)) code run --package-store-root $(abspath $(STORE))
+	$(abspath $(FOL)) code run --step $(E) --package-store-root $(abspath $(STORE))
 
 clean:
-	rm -rf examples/*/.fol
+	rm -rf .fol

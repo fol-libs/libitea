@@ -1,0 +1,21 @@
+use std: pkg = {"std"};
+use icetea: loc = {"../../lib"};
+
+// A non-interactive tour of the widget set: renders one composed frame with
+// borders, joins, colors, a progress bar, a list, and page dots, then exits.
+// Run it anywhere -- it needs no tty.
+
+fun[] main(): int = {
+    var title: str = icetea::style::bold(icetea::style::fg("icetea", icetea::style::MAGENTA))
+        + " " + icetea::style::dim("widget tour");
+    var picker: icetea::list::List = icetea::list::new("matcha\ntaro\nhojicha");
+    var pages: icetea::pager::Paginator = icetea::pager::new(4);
+    var left: str = icetea::layout::border(icetea::list::view([bor]picker), icetea::layout::ROUNDED);
+    var right: str = icetea::layout::border(
+        icetea::progress::bar(64, 16) + "\r\n" + icetea::pager::view([bor]pages),
+        icetea::layout::NORMAL);
+    var body: str = icetea::layout::join_vertical(title,
+        icetea::layout::join_horizontal(left, right, 2));
+    var shown: str = std::io::write(body + icetea::nl());
+    return 0;
+};

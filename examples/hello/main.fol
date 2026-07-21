@@ -1,0 +1,25 @@
+use std: pkg = {"std"};
+use icetea: loc = {"../../lib"};
+
+fun[] frame(): int = {
+    var body: str = icetea::style::bold("Hello, icetea!") + "\r\n\r\n"
+        + icetea::style::dim("press q to quit");
+    var shown: str = std::io::write(icetea::clear()
+        + icetea::layout::border(body, icetea::layout::ROUNDED) + icetea::nl());
+    return 0;
+};
+
+fun[] main(): int = {
+    var raw: bol = std::term::raw_mode(true);
+    frame();
+    var[mut] running: bol = true;
+    loop (running) {
+        var pressed: int = icetea::key::next();
+        if (icetea::key::is_quit(pressed)) {
+            running = false;
+        }
+    }
+    var cooked: bol = std::term::raw_mode(false);
+    var bye: str = std::io::write(icetea::nl());
+    return 0;
+};

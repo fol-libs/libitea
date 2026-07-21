@@ -1,0 +1,154 @@
+// Decoded key input. `next()` blocks for one key press and returns either a
+// plain byte (printable ASCII and ctrl codes) or one of the named codes
+// below. Escape sequences are disambiguated with a short timed read, so a
+// bare ESC press still arrives as ESC.
+
+use std: pkg = {"std"};
+
+con[exp] ESC: int = 27;
+con[exp] ENTER: int = 13;
+con[exp] TAB: int = 9;
+con[exp] BACKSPACE: int = 127;
+con[exp] SPACE: int = 32;
+con[exp] CTRL_C: int = 3;
+
+con[exp] UP: int = 1001;
+con[exp] DOWN: int = 1002;
+con[exp] RIGHT: int = 1003;
+con[exp] LEFT: int = 1004;
+con[exp] HOME: int = 1005;
+con[exp] END: int = 1006;
+con[exp] PGUP: int = 1007;
+con[exp] PGDN: int = 1008;
+con[exp] DELETE: int = 1009;
+con[exp] INSERT: int = 1010;
+con[exp] F1: int = 1011;
+con[exp] F2: int = 1012;
+con[exp] F3: int = 1013;
+con[exp] F4: int = 1014;
+
+// Decode one key press (blocking). -1 means end of input.
+fun[exp] next(): int = {
+    var first: int = std::io::read_key();
+    if (first != 27) {
+        return first;
+    }
+    var second: int = std::io::read_key_ms(30);
+    if (second == 91) {
+        return decode_csi();
+    }
+    if (second == 79) {
+        return decode_ss3();
+    }
+    return 27;
+};
+
+// ESC [ ... sequences: arrows, home/end, and tilde-terminated codes.
+fun[] decode_csi(): int = {
+    var third: int = std::io::read_key_ms(30);
+    if (third == 65) {
+        return UP;
+    }
+    if (third == 66) {
+        return DOWN;
+    }
+    if (third == 67) {
+        return RIGHT;
+    }
+    if (third == 68) {
+        return LEFT;
+    }
+    if (third == 72) {
+        return HOME;
+    }
+    if (third == 70) {
+        return END;
+    }
+    if (third == 49) {
+        var tilde: int = std::io::read_key_ms(30);
+        return HOME;
+    }
+    if (third == 51) {
+        var tilde: int = std::io::read_key_ms(30);
+        return DELETE;
+    }
+    if (third == 50) {
+        var tilde: int = std::io::read_key_ms(30);
+        return INSERT;
+    }
+    if (third == 52) {
+        var tilde: int = std::io::read_key_ms(30);
+        return END;
+    }
+    if (third == 53) {
+        var tilde: int = std::io::read_key_ms(30);
+        return PGUP;
+    }
+    if (third == 54) {
+        var tilde: int = std::io::read_key_ms(30);
+        return PGDN;
+    }
+    return ESC;
+};
+
+// ESC O ... sequences: F1-F4 on most terminals.
+fun[] decode_ss3(): int = {
+    var third: int = std::io::read_key_ms(30);
+    if (third == 80) {
+        return F1;
+    }
+    if (third == 81) {
+        return F2;
+    }
+    if (third == 82) {
+        return F3;
+    }
+    if (third == 83) {
+        return F4;
+    }
+    return ESC;
+};
+
+// Whether a key ends a program by convention: q, escape, ctrl-c, or end of
+// input.
+fun[exp] is_quit(key: int): bol = {
+    if (key == 113) {
+        return true;
+    }
+    if (key == 27) {
+        return true;
+    }
+    if (key == 3) {
+        return true;
+    }
+    if (key < 0) {
+        return true;
+    }
+    return false;
+};
+
+// Feed decoded keys into a channel until a quit key passes through.
+// Spawn it: `[>]icetea::key::feed(keys);`
+fun[exp] feed(keys: chn[int]): int = {
+    var[mut] reading: bol = true;
+    loop (reading) {
+        var pressed: int = next();
+        var sent: err[int] = pressed | keys[tx];
+        if (is_quit(pressed)) {
+            reading = false;
+        }
+    }
+    return 0;
+};
+
+// Feed `count` ticks into a channel, one every `every_ms` milliseconds.
+// Spawn it: `[>]icetea::key::feed_ticks(ticks, 100, 50);`
+fun[exp] feed_ticks(ticks: chn[int], count: int, every_ms: int): int = {
+    var[mut] beat: int = 0;
+    loop (beat < count) {
+        var slept: int = std::time::sleep_ms(every_ms);
+        beat = beat + 1;
+        var sent: err[int] = beat | ticks[tx];
+    }
+    return 0;
+};

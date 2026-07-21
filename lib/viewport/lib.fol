@@ -1,0 +1,93 @@
+// Scroll window over a newline-separated block.
+
+use std: pkg = {"std"};
+use text: loc = {"../text"};
+use key: loc = {"../key"};
+
+typ[exp] Viewport: rec = { content: str, offset: int, height: int };
+
+fun[exp] new(content: str, height: int): Viewport = {
+    return { content = content, offset = 0, height = height };
+};
+
+fun[exp] update(port: Viewport, pressed: int): Viewport = {
+    var content: str = [cln]port.content;
+    var offset: int = [cpy]port.offset;
+    var height: int = [cpy]port.height;
+    var count: int = text::count_lines(content);
+    var[mut] floor: int = count - height;
+    if (floor < 0) {
+        floor = 0;
+    }
+    if (pressed == key::UP) {
+        if (offset > 0) {
+            offset = offset - 1;
+        }
+    }
+    if (pressed == 107) {
+        if (offset > 0) {
+            offset = offset - 1;
+        }
+    }
+    if (pressed == key::DOWN) {
+        if (offset < floor) {
+            offset = offset + 1;
+        }
+    }
+    if (pressed == 106) {
+        if (offset < floor) {
+            offset = offset + 1;
+        }
+    }
+    if (pressed == key::PGUP) {
+        offset = offset - height;
+        if (offset < 0) {
+            offset = 0;
+        }
+    }
+    if (pressed == key::PGDN) {
+        offset = offset + height;
+        if (offset > floor) {
+            offset = floor;
+        }
+    }
+    if (pressed == key::HOME) {
+        offset = 0;
+    }
+    if (pressed == key::END) {
+        offset = floor;
+    }
+    return { content = content, offset = offset, height = height };
+};
+
+fun[exp] view(port[bor]: Viewport): str = {
+    var content: str = [cln]port.content;
+    var offset: int = port.offset;
+    var height: int = port.height;
+    var count: int = text::count_lines(content);
+    var[mut] built: str = "";
+    var[mut] shown: int = 0;
+    loop (shown < height) {
+        var index: int = offset + shown;
+        if (index < count) {
+            built = built + text::line_at(content, index);
+        }
+        if (shown < height - 1) {
+            built = built + "\r\n";
+        }
+        shown = shown + 1;
+    }
+    return built;
+};
+
+// One-line scroll position indicator, e.g. "3-12/40".
+fun[exp] status(port[bor]: Viewport): str = {
+    var count: int = text::count_lines([cln]port.content);
+    var from: int = port.offset + 1;
+    var[mut] until: int = port.offset + port.height;
+    if (until > count) {
+        until = count;
+    }
+    return std::fmt::int_to_str(from) + "-" + std::fmt::int_to_str(until)
+        + "/" + std::fmt::int_to_str(count);
+};

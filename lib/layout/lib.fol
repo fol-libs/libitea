@@ -1,0 +1,146 @@
+// Borders and box joining over newline-separated blocks.
+
+use std: pkg = {"std"};
+use text: loc = {"../text"};
+
+con[exp] NORMAL: int = 0;
+con[exp] ROUNDED: int = 1;
+con[exp] THICK: int = 2;
+con[exp] DOUBLE: int = 3;
+con[exp] ASCII: int = 4;
+
+fun[] corner_tl(kind: int): str = {
+    if (kind == 1) {
+        return "╭";
+    }
+    if (kind == 2) {
+        return "┏";
+    }
+    if (kind == 3) {
+        return "╔";
+    }
+    if (kind == 4) {
+        return "+";
+    }
+    return "┌";
+};
+
+fun[] corner_tr(kind: int): str = {
+    if (kind == 1) {
+        return "╮";
+    }
+    if (kind == 2) {
+        return "┓";
+    }
+    if (kind == 3) {
+        return "╗";
+    }
+    if (kind == 4) {
+        return "+";
+    }
+    return "┐";
+};
+
+fun[] corner_bl(kind: int): str = {
+    if (kind == 1) {
+        return "╰";
+    }
+    if (kind == 2) {
+        return "┗";
+    }
+    if (kind == 3) {
+        return "╚";
+    }
+    if (kind == 4) {
+        return "+";
+    }
+    return "└";
+};
+
+fun[] corner_br(kind: int): str = {
+    if (kind == 1) {
+        return "╯";
+    }
+    if (kind == 2) {
+        return "┛";
+    }
+    if (kind == 3) {
+        return "╝";
+    }
+    if (kind == 4) {
+        return "+";
+    }
+    return "┘";
+};
+
+fun[] edge_h(kind: int): str = {
+    if (kind == 2) {
+        return "━";
+    }
+    if (kind == 3) {
+        return "═";
+    }
+    if (kind == 4) {
+        return "-";
+    }
+    return "─";
+};
+
+fun[] edge_v(kind: int): str = {
+    if (kind == 2) {
+        return "┃";
+    }
+    if (kind == 3) {
+        return "║";
+    }
+    if (kind == 4) {
+        return "|";
+    }
+    return "│";
+};
+
+// Draw a border of the given kind around a block. Lines are padded to the
+// widest line; the result uses raw-mode-safe line breaks.
+fun[exp] border(block: str, kind: int): str = {
+    var inner: int = text::block_width(block);
+    var lines: int = text::count_lines(block);
+    var top: str = corner_tl(kind) + text::repeat(edge_h(kind), inner + 2) + corner_tr(kind) + "\r\n";
+    var bottom: str = corner_bl(kind) + text::repeat(edge_h(kind), inner + 2) + corner_br(kind);
+    var[mut] body: str = "";
+    var[mut] index: int = 0;
+    loop (index < lines) {
+        var line: str = text::pad_right(text::line_at(block, index), inner);
+        body = body + edge_v(kind) + " " + line + " " + edge_v(kind) + "\r\n";
+        index = index + 1;
+    }
+    return top + body + bottom;
+};
+
+// Stack two blocks vertically.
+fun[exp] join_vertical(top: str, bottom: str): str = {
+    return top + "\r\n" + bottom;
+};
+
+// Put two blocks side by side with a gap, aligning line counts.
+fun[exp] join_horizontal(left: str, right: str, gap: int): str = {
+    var left_lines: int = text::count_lines(left);
+    var right_lines: int = text::count_lines(right);
+    var[mut] rows: int = left_lines;
+    if (right_lines > rows) {
+        rows = right_lines;
+    }
+    var left_width: int = text::block_width(left);
+    var spacer: str = text::repeat(" ", gap);
+    var[mut] built: str = "";
+    var[mut] index: int = 0;
+    loop (index < rows) {
+        var lhs: str = text::pad_right(text::line_at(left, index), left_width);
+        var rhs: str = text::line_at(right, index);
+        built = built + lhs + spacer + rhs;
+        if (index < rows - 1) {
+            built = built + "\r\n";
+        }
+        index = index + 1;
+    }
+    return built;
+};

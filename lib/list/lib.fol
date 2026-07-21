@@ -1,0 +1,63 @@
+// Pick list over newline-separated items with a highlighted cursor row.
+
+use std: pkg = {"std"};
+use text: loc = {"../text"};
+use key: loc = {"../key"};
+
+typ[exp] List: rec = { items: str, cursor: int };
+
+fun[exp] new(items: str): List = {
+    return { items = items, cursor = 0 };
+};
+
+fun[exp] update(picker: List, pressed: int): List = {
+    var items: str = [cln]picker.items;
+    var cursor: int = [cpy]picker.cursor;
+    var count: int = text::count_lines(items);
+    if (pressed == key::UP) {
+        if (cursor > 0) {
+            return { items = items, cursor = cursor - 1 };
+        }
+    }
+    if (pressed == 107) {
+        if (cursor > 0) {
+            return { items = items, cursor = cursor - 1 };
+        }
+    }
+    if (pressed == key::DOWN) {
+        if (cursor < count - 1) {
+            return { items = items, cursor = cursor + 1 };
+        }
+    }
+    if (pressed == 106) {
+        if (cursor < count - 1) {
+            return { items = items, cursor = cursor + 1 };
+        }
+    }
+    return { items = items, cursor = cursor };
+};
+
+fun[exp] selected(picker[bor]: List): str = {
+    return text::line_at([cln]picker.items, picker.cursor);
+};
+
+fun[exp] view(picker[bor]: List): str = {
+    var items: str = [cln]picker.items;
+    var cursor: int = picker.cursor;
+    var count: int = text::count_lines(items);
+    var[mut] built: str = "";
+    var[mut] index: int = 0;
+    loop (index < count) {
+        var line: str = text::line_at(items, index);
+        if (index == cursor) {
+            built = built + "\e[7m> " + line + "\e[0m";
+        } else {
+            built = built + "  " + line;
+        }
+        if (index < count - 1) {
+            built = built + "\r\n";
+        }
+        index = index + 1;
+    }
+    return built;
+};

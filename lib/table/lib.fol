@@ -1,0 +1,125 @@
+// Table widget: tab-separated cells, newline-separated rows, fixed column
+// widths, a cursor row, and j/k / arrow movement.
+
+use std: pkg = {"std"};
+use text: loc = {"../text"};
+use key: loc = {"../key"};
+
+typ[exp] Table: rec = { header: str, rows: str, widths: str, cursor: int };
+
+fun[exp] new(header: str, rows: str, widths: str): Table = {
+    return { header = header, rows = rows, widths = widths, cursor = 0 };
+};
+
+fun[exp] update(grid: Table, pressed: int): Table = {
+    var header: str = [cln]grid.header;
+    var rows: str = [cln]grid.rows;
+    var widths: str = [cln]grid.widths;
+    var cursor: int = [cpy]grid.cursor;
+    var count: int = text::count_lines(rows);
+    var[mut] moved: int = cursor;
+    if (pressed == key::UP) {
+        moved = moved - 1;
+    }
+    if (pressed == 107) {
+        moved = moved - 1;
+    }
+    if (pressed == key::DOWN) {
+        moved = moved + 1;
+    }
+    if (pressed == 106) {
+        moved = moved + 1;
+    }
+    if (moved < 0) {
+        moved = 0;
+    }
+    if (moved > count - 1) {
+        moved = count - 1;
+    }
+    return { header = header, rows = rows, widths = widths, cursor = moved };
+};
+
+fun[exp] selected(grid[bor]: Table): str = {
+    return text::line_at([cln]grid.rows, grid.cursor);
+};
+
+// The `wanted` column width (0-based) out of the comma-separated widths.
+fun[] width_at(widths: str, wanted: int): int = {
+    var total: int = .len(widths);
+    var[mut] index: int = 0;
+    var[mut] column: int = 0;
+    var[mut] value: int = 0;
+    loop (index <= total) {
+        var byte: int = std::strn::byte_at(widths, index);
+        if (byte >= 48) {
+            if (byte <= 57) {
+                value = value * 10 + byte - 48;
+            }
+        }
+        if (byte == 44) {
+            if (column == wanted) {
+                return value;
+            }
+            column = column + 1;
+            value = 0;
+        }
+        if (index == total) {
+            if (column == wanted) {
+                return value;
+            }
+        }
+        index = index + 1;
+    }
+    return 8;
+};
+
+// Render one tab-separated row padded to the column widths.
+fun[] render_cells(line: str, widths: str): str = {
+    var total: int = .len(line);
+    var[mut] built: str = "";
+    var[mut] cell: str = "";
+    var[mut] column: int = 0;
+    var[mut] index: int = 0;
+    loop (index <= total) {
+        var byte: int = std::strn::byte_at(line, index);
+        var cell_end: bol = false;
+        if (byte == 9) {
+            cell_end = true;
+        }
+        if (index == total) {
+            cell_end = true;
+        }
+        if (cell_end) {
+            built = built + text::pad_right(cell, width_at(widths, column)) + " ";
+            cell = "";
+            column = column + 1;
+        } else {
+            cell = cell + std::strn::sub(line, index, 1);
+        }
+        index = index + 1;
+    }
+    return built;
+};
+
+fun[exp] view(grid[bor]: Table): str = {
+    var header: str = [cln]grid.header;
+    var rows: str = [cln]grid.rows;
+    var widths: str = [cln]grid.widths;
+    var cursor: int = grid.cursor;
+    var count: int = text::count_lines(rows);
+    var[mut] built: str = "\e[1m" + render_cells(header, widths) + "\e[0m\r\n";
+    var[mut] index: int = 0;
+    loop (index < count) {
+        var line: str = render_cells(text::line_at(rows, index), widths);
+        if (index == cursor) {
+            built = built + "\e[7m" + line + "\e[0m";
+        } else {
+            built = built + line;
+        }
+        if (index < count - 1) {
+            built = built + "\r\n";
+        }
+        index = index + 1;
+    }
+    return built;
+};

@@ -1,0 +1,61 @@
+// Key bindings with help text, in the bubbles/key style: a binding names the
+// key codes it matches (comma-separated decimal codes) plus its help label
+// and description; help views assemble from bindings.
+
+use std: pkg = {"std"};
+use text: loc = {"../text"};
+
+typ[exp] Binding: rec = { codes: str, label: str, about: str };
+
+fun[exp] bind(codes: str, label: str, about: str): Binding = {
+    return { codes = codes, label = label, about = about };
+};
+
+// Whether a decoded key code matches the binding.
+fun[exp] matches(entry[bor]: Binding, code: int): bol = {
+    var codes: str = [cln]entry.codes;
+    var total: int = .len(codes);
+    var[mut] index: int = 0;
+    var[mut] value: int = 0;
+    var[mut] started: bol = false;
+    loop (index <= total) {
+        var byte: int = std::strn::byte_at(codes, index);
+        if (byte >= 48) {
+            if (byte <= 57) {
+                value = value * 10 + byte - 48;
+                started = true;
+            }
+        }
+        if (byte == 44) {
+            if (started) {
+                if (value == code) {
+                    return true;
+                }
+            }
+            value = 0;
+            started = false;
+        }
+        if (index == total) {
+            if (started) {
+                if (value == code) {
+                    return true;
+                }
+            }
+        }
+        index = index + 1;
+    }
+    return false;
+};
+
+// One-line help: "label about • label about • ...". Pass bindings joined by
+// rendering each and joining with join().
+fun[exp] entry_help(entry[bor]: Binding): str = {
+    return [cln]entry.label + " " + [cln]entry.about;
+};
+
+fun[exp] join(left: str, right: str): str = {
+    if (.len(left) == 0) {
+        return right;
+    }
+    return left + " • " + right;
+};

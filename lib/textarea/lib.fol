@@ -1,0 +1,145 @@
+// Multi-line text editor: printable bytes insert at the cursor, enter splits
+// the line, backspace deletes (joining lines at column zero), and the arrow
+// keys move by row and column.
+
+use std: pkg = {"std"};
+use text: loc = {"../text"};
+use key: loc = {"../key"};
+
+typ[exp] TextArea: rec = { content: str, row: int, col: int };
+
+fun[exp] new(): TextArea = {
+    return { content = "", row = 0, col = 0 };
+};
+
+// Byte offset of the start of `wanted` line inside `content`.
+fun[] line_start(content: str, wanted: int): int = {
+    var total: int = .len(content);
+    var[mut] index: int = 0;
+    var[mut] line: int = 0;
+    loop (index < total) {
+        if (line == wanted) {
+            return index;
+        }
+        if (std::strn::byte_at(content, index) == 10) {
+            line = line + 1;
+        }
+        index = index + 1;
+    }
+    return total;
+};
+
+fun[exp] update(area: TextArea, pressed: int): TextArea = {
+    var content: str = [cln]area.content;
+    var row: int = [cpy]area.row;
+    var col: int = [cpy]area.col;
+    var lines: int = text::count_lines(content);
+    var line: str = text::line_at(content, row);
+    var line_len: int = .len(line);
+    if (pressed == key::UP) {
+        if (row > 0) {
+            row = row - 1;
+            var up_len: int = .len(text::line_at(content, row));
+            if (col > up_len) {
+                col = up_len;
+            }
+        }
+        return { content = content, row = row, col = col };
+    }
+    if (pressed == key::DOWN) {
+        if (row < lines - 1) {
+            row = row + 1;
+            var down_len: int = .len(text::line_at(content, row));
+            if (col > down_len) {
+                col = down_len;
+            }
+        }
+        return { content = content, row = row, col = col };
+    }
+    if (pressed == key::LEFT) {
+        if (col > 0) {
+            col = col - 1;
+        } else {
+            if (row > 0) {
+                row = row - 1;
+                col = .len(text::line_at(content, row));
+            }
+        }
+        return { content = content, row = row, col = col };
+    }
+    if (pressed == key::RIGHT) {
+        if (col < line_len) {
+            col = col + 1;
+        } else {
+            if (row < lines - 1) {
+                row = row + 1;
+                col = 0;
+            }
+        }
+        return { content = content, row = row, col = col };
+    }
+    var offset: int = line_start(content, row) + col;
+    var total: int = .len(content);
+    if (pressed == key::ENTER) {
+        var grown: str = std::strn::sub(content, 0, offset) + "\n"
+            + std::strn::sub(content, offset, total - offset);
+        return { content = grown, row = row + 1, col = 0 };
+    }
+    if (pressed == key::BACKSPACE) {
+        if (offset > 0) {
+            var removed: int = std::strn::byte_at(content, offset - 1);
+            var kept: str = std::strn::sub(content, 0, offset - 1)
+                + std::strn::sub(content, offset, total - offset);
+            if (removed == 10) {
+                var up_len: int = .len(text::line_at(content, row - 1));
+                return { content = kept, row = row - 1, col = up_len };
+            }
+            return { content = kept, row = row, col = col - 1 };
+        }
+        return { content = content, row = row, col = col };
+    }
+    if (pressed >= 32) {
+        if (pressed <= 126) {
+            var grown: str = std::strn::sub(content, 0, offset)
+                + std::strn::from_byte(pressed)
+                + std::strn::sub(content, offset, total - offset);
+            return { content = grown, row = row, col = col + 1 };
+        }
+    }
+    return { content = content, row = row, col = col };
+};
+
+// Render with an inverted cursor cell.
+fun[exp] view(area[bor]: TextArea): str = {
+    var content: str = [cln]area.content;
+    var row: int = area.row;
+    var col: int = area.col;
+    var lines: int = text::count_lines(content);
+    var[mut] built: str = "";
+    var[mut] index: int = 0;
+    loop (index < lines) {
+        var line: str = text::line_at(content, index);
+        if (index == row) {
+            var line_len: int = .len(line);
+            var before: str = std::strn::sub(line, 0, col);
+            if (col >= line_len) {
+                built = built + before + "\e[7m \e[0m";
+            } else {
+                var glyph: str = std::strn::sub(line, col, 1);
+                var after: str = std::strn::sub(line, col + 1, line_len - col - 1);
+                built = built + before + "\e[7m" + glyph + "\e[0m" + after;
+            }
+        } else {
+            built = built + line;
+        }
+        if (index < lines - 1) {
+            built = built + "\r\n";
+        }
+        index = index + 1;
+    }
+    return built;
+};
+
+fun[exp] value(area[bor]: TextArea): str = {
+    return [cln]area.content;
+};

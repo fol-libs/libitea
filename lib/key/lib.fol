@@ -43,9 +43,85 @@ fun[exp] next(): int = {
     return 27;
 };
 
+// Mouse events are packed into one code:
+//   MOUSE_BASE + button*250000 + y*1000 + x
+// with 1-based cells (x < 1000, y < 250). Buttons: 0 left, 1 middle,
+// 2 right, 64 wheel-up, 65 wheel-down; +125 marks a release.
+con[exp] MOUSE_BASE: int = 2000000;
+
+fun[exp] is_mouse(code: int): bol = {
+    return code >= 2000000;
+};
+
+fun[exp] mouse_x(code: int): int = {
+    return (code - 2000000) % 1000;
+};
+
+fun[exp] mouse_y(code: int): int = {
+    return (code - 2000000) / 1000 % 250;
+};
+
+fun[exp] mouse_button(code: int): int = {
+    return (code - 2000000) / 250000 % 125;
+};
+
+fun[exp] mouse_released(code: int): bol = {
+    return (code - 2000000) / 250000 >= 125;
+};
+
+// ESC [ < button ; x ; y (M press | m release)
+fun[] decode_mouse(): int = {
+    var button: int = read_csi_number();
+    var x: int = read_csi_number();
+    var[mut] y: int = 0;
+    var[mut] scanning: bol = true;
+    var[mut] release: int = 0;
+    loop (scanning) {
+        var byte: int = std::io::read_key_ms(30);
+        if (byte == 77) {
+            scanning = false;
+        }
+        if (byte == 109) {
+            release = 1;
+            scanning = false;
+        }
+        if (byte >= 48) {
+            if (byte <= 57) {
+                y = y * 10 + byte - 48;
+            }
+        }
+        if (byte < 0) {
+            scanning = false;
+        }
+    }
+    return 2000000 + (button + release * 125) * 250000 + y * 1000 + x;
+};
+
+// Digits up to a ';' separator inside a CSI parameter list.
+fun[] read_csi_number(): int = {
+    var[mut] value: int = 0;
+    var[mut] scanning: bol = true;
+    loop (scanning) {
+        var byte: int = std::io::read_key_ms(30);
+        if (byte >= 48) {
+            if (byte <= 57) {
+                value = value * 10 + byte - 48;
+            } else {
+                scanning = false;
+            }
+        } else {
+            scanning = false;
+        }
+    }
+    return value;
+};
+
 // ESC [ ... sequences: arrows, home/end, and tilde-terminated codes.
 fun[] decode_csi(): int = {
     var third: int = std::io::read_key_ms(30);
+    if (third == 60) {
+        return decode_mouse();
+    }
     if (third == 65) {
         return UP;
     }

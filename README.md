@@ -43,11 +43,17 @@ loop (running) {
 | `icetea::viewport` | scroll window with status line |
 | `icetea::pager` | page dots |
 | `icetea::stopwatch` / `icetea::timer` | elapsed / countdown |
+| `icetea::keymap` | key bindings with help text |
+| `icetea::table` | column table with row cursor |
+| `icetea::textarea` | multi-line editor |
+| `icetea::compose` | block compositing (`place`, `fill`) |
+| `icetea::profile` | color-profile detection (none/16/256/truecolor) |
 
 ## Examples
 
 `hello` `keys` `counter` `spinner` `progress` `input` `list` `viewport`
-`stopwatch` `timer` `demo` — run one with:
+`stopwatch` `timer` `demo` `tabs` `help` `table` `textarea` `mouse` `title`
+`spinners` `textinputs` `pager` `splash` — run one with:
 
 ```sh
 make run E=counter FOL=/path/to/fol/target/debug/fol STORE=/path/to/fol/lang/library
@@ -58,7 +64,11 @@ Built binaries install to `.fol/install/bin/<name>`.
 
 ## Status
 
-The full vertical works: raw mode, escape-sequence key decoding, flicker-free
-frame rendering, tick + input event loop over `select`, styling, borders,
-layout joins, and nine widgets. See `PLAN.md` for the parity roadmap against
-bubbletea.
+The full vertical works: raw mode, escape-sequence key decoding, SGR mouse
+reporting, flicker-free frame rendering, tick + input event loop over
+`select`, wide-character-aware text shaping and word wrap, styling through
+truecolor, borders, layout joins, block compositing, color-profile
+detection, terminal titles, and eleven widgets across twenty-one examples.
+`icetea::key` also carries the event tasks; `std::env` and `std::shell`
+cover environment probes and suspend-and-exec flows. See `PLAN.md` for the
+remaining parity items against bubbletea.

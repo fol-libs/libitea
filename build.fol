@@ -1,6 +1,6 @@
 pro[] build(): non = {
     var build = .build();
-    build.meta({ name = "icetea", version = "0.2.0" });
+    build.meta({ name = "icetea", version = "0.3.0" });
     build.add_dep({ alias = "std", source = "internal", target = "standard" });
     var graph = build.graph();
     var lib = graph.add_static_lib({
@@ -19,6 +19,16 @@ pro[] build(): non = {
     var stopwatch = graph.add_exe({ name = "stopwatch", root = "examples/stopwatch/main.fol", fol_model = "memo" });
     var timer = graph.add_exe({ name = "timer", root = "examples/timer/main.fol", fol_model = "memo" });
     var demo = graph.add_exe({ name = "demo", root = "examples/demo/main.fol", fol_model = "memo" });
+    var tabs = graph.add_exe({ name = "tabs", root = "examples/tabs/main.fol", fol_model = "memo" });
+    var help = graph.add_exe({ name = "help", root = "examples/help/main.fol", fol_model = "memo" });
+    var table = graph.add_exe({ name = "table", root = "examples/table/main.fol", fol_model = "memo" });
+    var textarea = graph.add_exe({ name = "textarea", root = "examples/textarea/main.fol", fol_model = "memo" });
+    var mouse = graph.add_exe({ name = "mouse", root = "examples/mouse/main.fol", fol_model = "memo" });
+    var title = graph.add_exe({ name = "title", root = "examples/title/main.fol", fol_model = "memo" });
+    var spinners = graph.add_exe({ name = "spinners", root = "examples/spinners/main.fol", fol_model = "memo" });
+    var textinputs = graph.add_exe({ name = "textinputs", root = "examples/textinputs/main.fol", fol_model = "memo" });
+    var pager = graph.add_exe({ name = "pager", root = "examples/pager/main.fol", fol_model = "memo" });
+    var splash = graph.add_exe({ name = "splash", root = "examples/splash/main.fol", fol_model = "memo" });
     graph.install(lib);
     graph.install(hello);
     graph.install(keys);
@@ -31,6 +41,16 @@ pro[] build(): non = {
     graph.install(stopwatch);
     graph.install(timer);
     graph.install(demo);
+    graph.install(tabs);
+    graph.install(help);
+    graph.install(table);
+    graph.install(textarea);
+    graph.install(mouse);
+    graph.install(title);
+    graph.install(spinners);
+    graph.install(textinputs);
+    graph.install(pager);
+    graph.install(splash);
     graph.add_run("hello", hello);
     graph.add_run("keys", keys);
     graph.add_run("counter", counter);
@@ -42,5 +62,15 @@ pro[] build(): non = {
     graph.add_run("stopwatch", stopwatch);
     graph.add_run("timer", timer);
     graph.add_run("demo", demo);
+    graph.add_run("tabs", tabs);
+    graph.add_run("help", help);
+    graph.add_run("table", table);
+    graph.add_run("textarea", textarea);
+    graph.add_run("mouse", mouse);
+    graph.add_run("title", title);
+    graph.add_run("spinners", spinners);
+    graph.add_run("textinputs", textinputs);
+    graph.add_run("pager", pager);
+    graph.add_run("splash", splash);
     return;
 };

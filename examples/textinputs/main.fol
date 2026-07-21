@@ -1,0 +1,69 @@
+use std: pkg = {"std"};
+use icetea: loc = {"../../lib"};
+
+// Two text inputs; tab switches focus, enter submits both, esc quits.
+
+fun[] frame(name[bor]: icetea::input::TextInput, tea[bor]: icetea::input::TextInput, focus: int): int = {
+    var[mut] first: str = icetea::input::view(name);
+    var[mut] second: str = icetea::input::view(tea);
+    if (focus == 0) {
+        first = "> " + first;
+        second = "  " + second;
+    } else {
+        first = "  " + first;
+        second = "> " + second;
+    }
+    var body: str = icetea::style::bold("place an order") + "\r\n\r\n"
+        + first + "\r\n" + second + "\r\n\r\n"
+        + icetea::style::dim("tab switches, enter submits, esc quits");
+    var shown: str = std::io::write(icetea::clear()
+        + icetea::layout::border(body, icetea::layout::ROUNDED) + icetea::nl());
+    return 0;
+};
+
+fun[] main(): int = {
+    var raw: bol = std::term::raw_mode(true);
+    var[mut] name: icetea::input::TextInput = icetea::input::new("name: ");
+    var[mut] tea: icetea::input::TextInput = icetea::input::new("tea:  ");
+    var[mut] focus: int = 0;
+    var[mut] running: bol = true;
+    var[mut] submitted: bol = false;
+    frame([bor]name, [bor]tea, focus);
+    loop (running) {
+        var pressed: int = icetea::key::next();
+        if (pressed == icetea::key::ENTER) {
+            running = false;
+            submitted = true;
+        }
+        if (pressed == icetea::key::ESC) {
+            running = false;
+        }
+        if (pressed == 3) {
+            running = false;
+        }
+        if (pressed < 0) {
+            running = false;
+            submitted = true;
+        }
+        if (running) {
+            if (pressed == icetea::key::TAB) {
+                focus = (focus + 1) % 2;
+            } else {
+                if (focus == 0) {
+                    name = icetea::input::update([mov]name, pressed);
+                } else {
+                    tea = icetea::input::update([mov]tea, pressed);
+                }
+            }
+            frame([bor]name, [bor]tea, focus);
+        }
+    }
+    var cooked: bol = std::term::raw_mode(false);
+    if (submitted) {
+        var shown: str = std::io::write(icetea::nl() + "order: "
+            + [cln]tea.value + " for " + [cln]name.value + icetea::nl());
+        return 0;
+    }
+    var bye: str = std::io::write(icetea::nl());
+    return 0;
+};

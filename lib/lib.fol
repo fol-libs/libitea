@@ -16,6 +16,8 @@
 //   icetea::viewport scroll window          icetea::pager     page dots
 //   icetea::stopwatch / icetea::timer       time widgets
 
+use std: pkg = {"std"};
+
 // A message delivered to an update loop.
 typ[exp] Msg: rec = { kind: int, key: int, tick: int };
 
@@ -74,5 +76,25 @@ fun[exp] is_quit_key(key: int): bol = {
         return true;
     }
     return false;
+};
+
+
+// Move the cursor to a 1-based row and column.
+fun[exp] cursor_to(row: int, col: int): str = {
+    return "\e[" + std::fmt::int_to_str(row) + ";" + std::fmt::int_to_str(col) + "H";
+};
+
+// Set the terminal window title.
+fun[exp] set_title(title: str): str = {
+    return "\e]2;" + title + "\e\\";
+};
+
+// Enable / disable SGR mouse reporting (button presses with coordinates).
+fun[exp] mouse_on(): str = {
+    return "\e[?1000h\e[?1006h";
+};
+
+fun[exp] mouse_off(): str = {
+    return "\e[?1006l\e[?1000l";
 };
 

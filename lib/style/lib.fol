@@ -55,3 +55,15 @@ fun[exp] fg256(text: str, index: int): str = {
 fun[exp] bg256(text: str, index: int): str = {
     return "\e[48;5;" + std::fmt::int_to_str(index) + "m" + text + "\e[0m";
 };
+
+// Truecolor foreground.
+fun[exp] fg_rgb(text: str, r: int, g: int, b: int): str = {
+    return "\e[38;2;" + std::fmt::int_to_str(r) + ";" + std::fmt::int_to_str(g)
+        + ";" + std::fmt::int_to_str(b) + "m" + text + "\e[0m";
+};
+
+// Truecolor background.
+fun[exp] bg_rgb(text: str, r: int, g: int, b: int): str = {
+    return "\e[48;2;" + std::fmt::int_to_str(r) + ";" + std::fmt::int_to_str(g)
+        + ";" + std::fmt::int_to_str(b) + "m" + text + "\e[0m";
+};

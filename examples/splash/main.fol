@@ -1,0 +1,25 @@
+use std: pkg = {"std"};
+use icetea: loc = {"../../lib"};
+
+// Compositing: a bordered card placed over a dotted backdrop, truecolor
+// gradient title when the terminal supports it. Non-interactive.
+
+fun[] main(): int = {
+    var level: int = icetea::profile::detect();
+    var[mut] title: str = "i c e t e a";
+    if (level >= 3) {
+        title = icetea::style::fg_rgb("i c ", 255, 140, 105)
+            + icetea::style::fg_rgb("e t ", 244, 96, 108)
+            + icetea::style::fg_rgb("e a", 205, 92, 158);
+    } else {
+        title = icetea::style::fg(title, icetea::style::MAGENTA);
+    }
+    var card: str = icetea::layout::border(
+        icetea::style::bold(title) + "\r\n"
+            + icetea::style::dim("brewed on " + icetea::profile::name(level)),
+        icetea::layout::ROUNDED);
+    var backdrop: str = icetea::compose::fill(icetea::style::dim("·") + " ", 18, 9);
+    var scene: str = icetea::compose::place(backdrop, card, 6, 2);
+    var shown: str = std::io::write(scene + icetea::nl());
+    return 0;
+};

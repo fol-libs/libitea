@@ -1,9 +1,9 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../lib"};
+use icetea: loc = {"../../src"};
 
 // Stopwatch: s starts/stops, r resets, q quits; refreshed by ticks.
 
-fun[] frame(watch[bor]: icetea::stopwatch::Stopwatch): int = {
+pro[] frame(watch[bor]: icetea::stopwatch::Stopwatch): int = {
     var body: str = icetea::style::bold("stopwatch") + "\r\n\r\n"
         + icetea::style::fg(icetea::stopwatch::view(watch), icetea::style::GREEN)
         + "\r\n\r\n" + icetea::style::dim("s starts/stops, r resets, q quits");
@@ -12,7 +12,7 @@ fun[] frame(watch[bor]: icetea::stopwatch::Stopwatch): int = {
     return 0;
 };
 
-fun[] main(): int = {
+pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
     var keys: chn[int];
     var ticks: chn[int];

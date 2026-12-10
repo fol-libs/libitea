@@ -1,10 +1,10 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../lib"};
+use icetea: loc = {"../../src"};
 
 // Multi-line editor: type, arrows move, enter splits lines, backspace joins;
 // esc finishes and prints what you wrote.
 
-fun[] frame(area[bor]: icetea::textarea::TextArea): int = {
+pro[] frame(area[bor]: icetea::textarea::TextArea): int = {
     var body: str = icetea::style::bold("leave a note") + "\r\n\r\n"
         + icetea::textarea::view(area) + "\r\n\r\n"
         + icetea::style::dim("esc finishes, ctrl-c discards");
@@ -13,7 +13,7 @@ fun[] frame(area[bor]: icetea::textarea::TextArea): int = {
     return 0;
 };
 
-fun[] main(): int = {
+pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
     var[mut] area: icetea::textarea::TextArea = icetea::textarea::new();
     var[mut] running: bol = true;

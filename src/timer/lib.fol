@@ -4,11 +4,11 @@ use std: pkg = {"std"};
 
 typ[exp] Timer: rec = { deadline_ms: int, total_ms: int };
 
-fun[exp] new(duration_ms: int): Timer = {
+pro[exp] new(duration_ms: int): Timer = {
     return { deadline_ms = std::time::now_ms() + duration_ms, total_ms = duration_ms };
 };
 
-fun[exp] remaining_ms(count[bor]: Timer): int = {
+pro[exp] remaining_ms(count[bor]: Timer): int = {
     var left: int = count.deadline_ms - std::time::now_ms();
     if (left < 0) {
         return 0;
@@ -16,12 +16,12 @@ fun[exp] remaining_ms(count[bor]: Timer): int = {
     return left;
 };
 
-fun[exp] done(count[bor]: Timer): bol = {
+pro[exp] done(count[bor]: Timer): bol = {
     return remaining_ms(count) == 0;
 };
 
 // "S.d s" rendering of the remaining time.
-fun[exp] view(count[bor]: Timer): str = {
+pro[exp] view(count[bor]: Timer): str = {
     var left: int = remaining_ms(count);
     var seconds: int = left / 1000;
     var tenths: int = left % 1000 / 100;

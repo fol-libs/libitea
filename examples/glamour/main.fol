@@ -1,5 +1,5 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../lib"};
+use icetea: loc = {"../../src"};
 
 // Markdown in the terminal: the compact styler in a scrollable viewport.
 
@@ -7,7 +7,7 @@ fun[] doc(): str = {
     return "# icetea\n\nA **FOL** port of *Bubble Tea*.\n\n## Features\n\n- The Elm Architecture\n- A `style` layer\n- A widget set\n- `select`-driven event loops\n\n## Brewing\n\nSteep **whole leaves** in `85` degree water.\nNever boil *matcha*.\n\n## Colors\n\nHeadings, bullets, and `inline code`\nall get their own look.\n\n## The End\n\nPress *q* to leave.";
 };
 
-fun[] frame(port[bor]: icetea::viewport::Viewport): int = {
+pro[] frame(port[bor]: icetea::viewport::Viewport): int = {
     var body: str = icetea::viewport::view(port) + "\r\n"
         + icetea::style::reverse(" " + icetea::viewport::status(port) + "  j/k scrolls, q quits ");
     var shown: str = std::io::write(icetea::clear()
@@ -15,7 +15,7 @@ fun[] frame(port[bor]: icetea::viewport::Viewport): int = {
     return 0;
 };
 
-fun[] main(): int = {
+pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
     var[mut] port: icetea::viewport::Viewport = icetea::viewport::new(icetea::md::render(doc()), 10);
     var[mut] running: bol = true;

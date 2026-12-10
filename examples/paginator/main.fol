@@ -1,5 +1,5 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../lib"};
+use icetea: loc = {"../../src"};
 
 // Paginator over a long catalog: h/l or arrows flip pages of five items.
 
@@ -17,7 +17,7 @@ fun[] catalog(page: int): str = {
     return built;
 };
 
-fun[] frame(pages[bor]: icetea::pager::Paginator): int = {
+pro[] frame(pages[bor]: icetea::pager::Paginator): int = {
     var body: str = icetea::style::bold("catalog") + "\r\n\r\n"
         + catalog(pages.page) + "\r\n\r\n"
         + icetea::pager::view(pages) + "  " + icetea::style::dim("h/l flips, q quits");
@@ -25,7 +25,7 @@ fun[] frame(pages[bor]: icetea::pager::Paginator): int = {
     return 0;
 };
 
-fun[] main(): int = {
+pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
     var[mut] pages: icetea::pager::Paginator = icetea::pager::new(4);
     var[mut] running: bol = true;

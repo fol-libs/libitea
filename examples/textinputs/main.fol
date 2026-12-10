@@ -1,9 +1,9 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../lib"};
+use icetea: loc = {"../../src"};
 
 // Two text inputs; tab switches focus, enter submits both, esc quits.
 
-fun[] frame(name[bor]: icetea::input::TextInput, tea[bor]: icetea::input::TextInput, focus: int): int = {
+pro[] frame(name[bor]: icetea::input::TextInput, tea[bor]: icetea::input::TextInput, focus: int): int = {
     var[mut] first: str = icetea::input::view(name);
     var[mut] second: str = icetea::input::view(tea);
     if (focus == 0) {
@@ -21,7 +21,7 @@ fun[] frame(name[bor]: icetea::input::TextInput, tea[bor]: icetea::input::TextIn
     return 0;
 };
 
-fun[] main(): int = {
+pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
     var[mut] name: icetea::input::TextInput = icetea::input::new("name: ");
     var[mut] tea: icetea::input::TextInput = icetea::input::new("tea:  ");

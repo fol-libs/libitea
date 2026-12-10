@@ -1,5 +1,5 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../lib"};
+use icetea: loc = {"../../src"};
 
 // The Program pattern, FOL-shaped: Model-Update-View as pure routines that
 // never touch the terminal, and a runner loop that owns the lifecycle
@@ -36,7 +36,7 @@ fun[] view(state[bor]: Model): str = {
 
 // -------------------------------------------------------------- the runner
 
-fun[] main(): int = {
+pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
     var[mut] state: Model = init();
     var[mut] running: bol = true;

@@ -13,7 +13,7 @@ fun[exp] new(): Renderer = {
 
 // Paint a frame: rewrite only changed lines (cursor-addressed), clear the
 // tail if the frame shrank, and remember the frame.
-fun[exp] flip(painter: Renderer, frame: str): Renderer = {
+pro[exp] flip(painter: Renderer, frame: str): Renderer = {
     var last: str = [cln]painter.last;
     var fresh: str = [cln]frame;
     var old_lines: int = text::count_lines(last);
@@ -98,7 +98,7 @@ fun[] repaint_span(before: str, now: str, row: int): str = {
     }
     var column: int = text::width(head) + 1;
     var[mut] painted: str = "\e[" + std::fmt::int_to_str(row) + ";"
-        + std::fmt::int_to_str(column) + "H" + span;
+    + std::fmt::int_to_str(column) + "H" + span;
     if (before_len - before_tail != now_len - now_tail) {
         painted = painted + "\e[0K" + std::strn::sub(now, now_tail, now_len - now_tail);
     } else {

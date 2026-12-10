@@ -1,9 +1,9 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../lib"};
+use icetea: loc = {"../../src"};
 
 // Static progress: advance only on key press (space), the pure-render bar.
 
-fun[] frame(pct: int): int = {
+pro[] frame(pct: int): int = {
     var body: str = icetea::style::bold("manual progress") + "\r\n\r\n"
         + icetea::progress::bar(pct, 30) + "\r\n\r\n"
         + icetea::style::dim("space advances, q quits");
@@ -12,7 +12,7 @@ fun[] frame(pct: int): int = {
     return 0;
 };
 
-fun[] main(): int = {
+pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
     var[mut] pct: int = 0;
     var[mut] running: bol = true;

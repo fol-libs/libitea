@@ -1,5 +1,5 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../lib"};
+use icetea: loc = {"../../src"};
 
 // Pager: wrapped prose in a viewport with scroll keys and a position line.
 
@@ -7,7 +7,7 @@ fun[] prose(): str = {
     return icetea::text::wrap("Tea is an aromatic beverage prepared by pouring hot or boiling water over cured or fresh leaves of Camellia sinensis, an evergreen shrub native to East Asia. After plain water, it is the most widely consumed drink in the world. There are many different types of tea; some have a cooling, slightly bitter, and astringent flavour, while others have profiles that include sweet, nutty, floral, or grassy notes. Bubble tea, also known as pearl milk tea or boba, is a tea-based drink that originated in Taiwan in the early nineteen-eighties. It most commonly consists of tea accompanied by chewy tapioca balls, but it can be made with other toppings as well.", 44);
 };
 
-fun[] frame(port[bor]: icetea::viewport::Viewport): int = {
+pro[] frame(port[bor]: icetea::viewport::Viewport): int = {
     var body: str = icetea::viewport::view(port) + "\r\n"
         + icetea::style::reverse(" " + icetea::viewport::status(port)
             + "  j/k pgup/pgdn g/G  q quits ");
@@ -16,7 +16,7 @@ fun[] frame(port[bor]: icetea::viewport::Viewport): int = {
     return 0;
 };
 
-fun[] main(): int = {
+pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
     var[mut] port: icetea::viewport::Viewport = icetea::viewport::new(prose(), 8);
     var[mut] running: bol = true;

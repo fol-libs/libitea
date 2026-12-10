@@ -1,5 +1,5 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../lib"};
+use icetea: loc = {"../../src"};
 
 // Validated input: only digits and dashes accepted, live length check,
 // enter submits when the digit count reaches ten or thirteen.
@@ -20,7 +20,7 @@ fun[] digit_count(value: str): int = {
     return digits;
 };
 
-fun[] frame(field[bor]: icetea::input::TextInput): int = {
+pro[] frame(field[bor]: icetea::input::TextInput): int = {
     var digits: int = digit_count([cln]field.value);
     var[mut] status: str = std::fmt::int_to_str(digits) + " digits";
     if (digits == 10) {
@@ -37,7 +37,7 @@ fun[] frame(field[bor]: icetea::input::TextInput): int = {
     return 0;
 };
 
-fun[] main(): int = {
+pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
     var[mut] field: icetea::input::TextInput = icetea::input::new("isbn: ");
     var[mut] running: bol = true;

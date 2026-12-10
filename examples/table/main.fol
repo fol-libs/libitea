@@ -1,9 +1,9 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../lib"};
+use icetea: loc = {"../../src"};
 
 // Table: j/k moves the row cursor, enter picks, q quits.
 
-fun[] frame(grid[bor]: icetea::table::Table): int = {
+pro[] frame(grid[bor]: icetea::table::Table): int = {
     var body: str = icetea::table::view(grid) + "\r\n\r\n"
         + icetea::style::dim("j/k moves, enter picks, q quits");
     var shown: str = std::io::write(icetea::clear()
@@ -11,7 +11,7 @@ fun[] frame(grid[bor]: icetea::table::Table): int = {
     return 0;
 };
 
-fun[] main(): int = {
+pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
     var[mut] grid: icetea::table::Table = icetea::table::new(
         "tea\torigin\ttemp",

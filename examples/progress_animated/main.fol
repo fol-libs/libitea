@@ -1,9 +1,9 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../lib"};
+use icetea: loc = {"../../src"};
 
 // Animated progress: eased motion toward a target that jumps on ticks.
 
-fun[] frame(shownpct: int, target: int): int = {
+pro[] frame(shownpct: int, target: int): int = {
     var body: str = icetea::style::bold("animated progress") + "\r\n\r\n"
         + icetea::progress::bar(shownpct, 30) + "\r\n"
         + icetea::style::dim("target " + std::fmt::int_to_str(target) + "%  q quits");
@@ -12,7 +12,7 @@ fun[] frame(shownpct: int, target: int): int = {
     return 0;
 };
 
-fun[] main(): int = {
+pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
     var keys: chn[int];
     var ticks: chn[int];

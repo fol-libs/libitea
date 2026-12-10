@@ -1,13 +1,13 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../lib"};
+use icetea: loc = {"../../src"};
 
 // Report what the terminal claims to support.
 
-fun[] main(): int = {
+pro[] main(): int = {
     var level: int = icetea::profile::detect();
     var body: str = icetea::style::bold("terminal capabilities") + "\r\n\r\n"
-        + "TERM:      " + std::env("TERM") + "\r\n"
-        + "COLORTERM: " + std::env("COLORTERM") + "\r\n"
+        + "TERM:      " + std::os::env("TERM") + "\r\n"
+        + "COLORTERM: " + std::os::env("COLORTERM") + "\r\n"
         + "profile:   " + icetea::profile::name(level) + "\r\n"
         + "size:      " + std::fmt::int_to_str(std::term::cols())
         + "x" + std::fmt::int_to_str(std::term::rows());

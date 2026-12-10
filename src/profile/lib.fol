@@ -25,15 +25,15 @@ fun[] contains(haystack: str, needle: str): bol = {
     return false;
 };
 
-fun[exp] detect(): int = {
-    var colorterm: str = std::env("COLORTERM");
+pro[exp] detect(): int = {
+    var colorterm: str = std::os::env("COLORTERM");
     if (contains(colorterm, "truecolor")) {
         return 3;
     }
     if (contains(colorterm, "24bit")) {
         return 3;
     }
-    var term: str = std::env("TERM");
+    var term: str = std::os::env("TERM");
     if (contains(term, "256color")) {
         return 2;
     }

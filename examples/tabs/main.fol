@@ -1,5 +1,5 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../lib"};
+use icetea: loc = {"../../src"};
 
 // Tabs: left/right or h/l switch panes; q quits.
 
@@ -34,7 +34,7 @@ fun[] pane(active: int): str = {
     return "theme: milk oolong\r\nsugar: 50%\r\nice: extra";
 };
 
-fun[] frame(active: int): int = {
+pro[] frame(active: int): int = {
     var body: str = tab_bar(active) + "\r\n"
         + icetea::layout::border(pane(active), icetea::layout::ROUNDED) + "\r\n"
         + icetea::style::dim("←/→ or h/l switches, q quits");
@@ -42,7 +42,7 @@ fun[] frame(active: int): int = {
     return 0;
 };
 
-fun[] main(): int = {
+pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
     var[mut] active: int = 0;
     var[mut] running: bol = true;

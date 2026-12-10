@@ -1,5 +1,5 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../lib"};
+use icetea: loc = {"../../src"};
 
 // Autocomplete: suggestions filter live as you type; tab accepts the top
 // suggestion, enter submits.
@@ -8,7 +8,7 @@ fun[] teas(): str = {
     return "assam\nbancha\nceylon\ndarjeeling\ngenmaicha\ngyokuro\nhojicha\nkukicha\nmatcha\noolong\npu-erh\nsencha";
 };
 
-fun[] frame(field[bor]: icetea::input::TextInput): int = {
+pro[] frame(field[bor]: icetea::input::TextInput): int = {
     var query: str = [cln]field.value;
     var matches: str = icetea::list::filtered(teas(), query);
     var body: str = icetea::style::bold("search teas") + "\r\n\r\n"
@@ -19,7 +19,7 @@ fun[] frame(field[bor]: icetea::input::TextInput): int = {
     return 0;
 };
 
-fun[] main(): int = {
+pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
     var[mut] field: icetea::input::TextInput = icetea::input::new("> ");
     var[mut] running: bol = true;

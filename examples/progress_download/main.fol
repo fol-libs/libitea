@@ -1,9 +1,9 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../lib"};
+use icetea: loc = {"../../src"};
 
 // Download-style progress: a worker reports received bytes over a channel.
 
-fun[] download(bytes: chn[int]): int = {
+pro[] download(bytes: chn[int]): int = {
     var[mut] got: int = 0;
     loop (got < 2048) {
         var slept: int = std::time::sleep_ms(60);
@@ -13,7 +13,7 @@ fun[] download(bytes: chn[int]): int = {
     return 0;
 };
 
-fun[] frame(got: int): int = {
+pro[] frame(got: int): int = {
     var pct: int = got * 100 / 2048;
     var body: str = icetea::style::bold("downloading tea.tar.gz") + "\r\n\r\n"
         + icetea::progress::bar(pct, 30) + "\r\n"
@@ -23,7 +23,7 @@ fun[] frame(got: int): int = {
     return 0;
 };
 
-fun[] main(): int = {
+pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
     var keys: chn[int];
     var bytes: chn[int];

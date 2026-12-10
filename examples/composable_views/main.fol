@@ -1,10 +1,10 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../lib"};
+use icetea: loc = {"../../src"};
 
 // Two independent widgets composed into one view: a spinner pane and a
 // counter pane, tab moves focus, each keeps its own state.
 
-fun[] frame(sp[bor]: icetea::spin::Spinner, count: int, focus: int): int = {
+pro[] frame(sp[bor]: icetea::spin::Spinner, count: int, focus: int): int = {
     var[mut] left: str = icetea::layout::border(" " + icetea::spin::view(sp) + " spinning ", icetea::layout::NORMAL);
     var[mut] right: str = icetea::layout::border(" count: " + std::fmt::int_to_str(count) + " ", icetea::layout::NORMAL);
     if (focus == 0) {
@@ -18,7 +18,7 @@ fun[] frame(sp[bor]: icetea::spin::Spinner, count: int, focus: int): int = {
     return 0;
 };
 
-fun[] main(): int = {
+pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
     var keys: chn[int];
     var ticks: chn[int];

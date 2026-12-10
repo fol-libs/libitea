@@ -1,9 +1,9 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../lib"};
+use icetea: loc = {"../../src"};
 
 // Intercept quit: the first q asks for confirmation; y confirms, n returns.
 
-fun[] frame(confirming: bol, notes: int): int = {
+pro[] frame(confirming: bol, notes: int): int = {
     var[mut] body: str = icetea::style::bold("unsaved notes: ")
         + std::fmt::int_to_str(notes) + "\r\n\r\n";
     if (confirming) {
@@ -16,7 +16,7 @@ fun[] frame(confirming: bol, notes: int): int = {
     return 0;
 };
 
-fun[] main(): int = {
+pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
     var[mut] notes: int = 0;
     var[mut] confirming: bol = false;

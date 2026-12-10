@@ -1,5 +1,5 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../lib"};
+use icetea: loc = {"../../src"};
 
 // Doom fire: a rising flame gradient in 256-color, animated on ticks.
 
@@ -38,7 +38,7 @@ fun[] flame(step: int): str = {
     return built + icetea::style::dim("q quits");
 };
 
-fun[] main(): int = {
+pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
     var enter: str = std::io::write(icetea::alt_screen() + icetea::hide_cursor());
     var keys: chn[int];

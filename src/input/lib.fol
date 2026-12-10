@@ -36,7 +36,7 @@ fun[exp] update(field: TextInput, pressed: int): TextInput = {
     if (pressed == key::BACKSPACE) {
         if (cursor > 0) {
             var kept: str = std::strn::sub(value, 0, cursor - 1)
-                + std::strn::sub(value, cursor, total - cursor);
+            + std::strn::sub(value, cursor, total - cursor);
             return { value = kept, cursor = cursor - 1, prompt = prompt };
         }
         return { value = value, cursor = cursor, prompt = prompt };
@@ -44,8 +44,8 @@ fun[exp] update(field: TextInput, pressed: int): TextInput = {
     if (pressed >= 32) {
         if (pressed <= 126) {
             var grown: str = std::strn::sub(value, 0, cursor)
-                + std::strn::from_byte(pressed)
-                + std::strn::sub(value, cursor, total - cursor);
+            + std::strn::from_byte(pressed)
+            + std::strn::sub(value, cursor, total - cursor);
             return { value = grown, cursor = cursor + 1, prompt = prompt };
         }
     }

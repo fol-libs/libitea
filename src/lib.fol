@@ -78,7 +78,6 @@ fun[exp] is_quit_key(key: int): bol = {
     return false;
 };
 
-
 // Move the cursor to a 1-based row and column.
 fun[exp] cursor_to(row: int, col: int): str = {
     return "\e[" + std::fmt::int_to_str(row) + ";" + std::fmt::int_to_str(col) + "H";
@@ -97,7 +96,6 @@ fun[exp] mouse_on(): str = {
 fun[exp] mouse_off(): str = {
     return "\e[?1006l\e[?1000l";
 };
-
 
 // Enable / disable bracketed paste (paste arrives between PASTE_START and
 // PASTE_END keys).

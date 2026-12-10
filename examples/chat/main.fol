@@ -1,5 +1,5 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../lib"};
+use icetea: loc = {"../../src"};
 
 // Chat: a message log above, an input below; enter sends, the "peer"
 // echoes back reversed. esc quits.
@@ -15,7 +15,7 @@ fun[] reversed(message: str): str = {
     return built;
 };
 
-fun[] frame(history: str, field[bor]: icetea::input::TextInput): int = {
+pro[] frame(history: str, field[bor]: icetea::input::TextInput): int = {
     var body: str = history + "\r\n" + icetea::input::view(field);
     var shown: str = std::io::write(icetea::clear()
         + icetea::layout::border(body, icetea::layout::NORMAL) + "\r\n"
@@ -23,7 +23,7 @@ fun[] frame(history: str, field[bor]: icetea::input::TextInput): int = {
     return 0;
 };
 
-fun[] main(): int = {
+pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
     var[mut] history: str = icetea::style::dim("-- start of conversation --");
     var[mut] field: icetea::input::TextInput = icetea::input::new("you: ");

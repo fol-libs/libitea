@@ -7,11 +7,11 @@ use key: loc = {"../key"};
 
 typ[exp] Picker: rec = { cwd: str, entries: str, cursor: int };
 
-fun[exp] new(cwd: str): Picker = {
-    return { cwd = [cln]cwd, entries = std::dir_list(cwd), cursor = 0 };
+pro[exp] new(cwd: str): Picker = {
+    return { cwd = [cln]cwd, entries = std::fs::dir_list(cwd), cursor = 0 };
 };
 
-fun[exp] update(browser: Picker, pressed: int): Picker = {
+pro[exp] update(browser: Picker, pressed: int): Picker = {
     var cwd: str = [cln]browser.cwd;
     var entries: str = [cln]browser.entries;
     var cursor: int = [cpy]browser.cursor;

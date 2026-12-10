@@ -1,9 +1,9 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../lib"};
+use icetea: loc = {"../../src"};
 
 // Two editors side by side; tab switches focus, esc finishes.
 
-fun[] frame(left[bor]: icetea::textarea::TextArea, right[bor]: icetea::textarea::TextArea, focus: int): int = {
+pro[] frame(left[bor]: icetea::textarea::TextArea, right[bor]: icetea::textarea::TextArea, focus: int): int = {
     var[mut] left_pane: str = icetea::layout::border(icetea::textarea::view(left), icetea::layout::NORMAL);
     var[mut] right_pane: str = icetea::layout::border(icetea::textarea::view(right), icetea::layout::NORMAL);
     if (focus == 0) {
@@ -17,7 +17,7 @@ fun[] frame(left[bor]: icetea::textarea::TextArea, right[bor]: icetea::textarea:
     return 0;
 };
 
-fun[] main(): int = {
+pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
     var[mut] left: icetea::textarea::TextArea = icetea::textarea::new();
     var[mut] right: icetea::textarea::TextArea = icetea::textarea::new();

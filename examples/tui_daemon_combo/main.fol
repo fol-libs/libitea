@@ -1,10 +1,10 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../lib"};
+use icetea: loc = {"../../src"};
 
 // TUI when attached to a terminal, plain line output when piped (daemon
 // mode) -- decided by probing the environment.
 
-fun[] work(events: chn[int]): int = {
+pro[] work(events: chn[int]): int = {
     var[mut] step: int = 0;
     loop (step < 5) {
         var slept: int = std::time::sleep_ms(80);
@@ -14,7 +14,7 @@ fun[] work(events: chn[int]): int = {
     return 0;
 };
 
-fun[] main(): int = {
+pro[] main(): int = {
     var tui: bol = icetea::profile::detect() > 0;
     var events: chn[int];
     [>]work(events);

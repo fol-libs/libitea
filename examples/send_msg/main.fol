@@ -1,16 +1,16 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../lib"};
+use icetea: loc = {"../../src"};
 
 // Multiple producers send typed messages into one loop (send_msg pattern):
 // results carry a duration, status lines carry progress.
 
-fun[] fetch(results: chn[int], seed: int): int = {
+pro[] fetch(results: chn[int], seed: int): int = {
     var slept: int = std::time::sleep_ms(seed * 40);
     var sent: err[int] = seed * 40 | results[tx];
     return 0;
 };
 
-fun[] main(): int = {
+pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
     var keys: chn[int];
     var results: chn[int];

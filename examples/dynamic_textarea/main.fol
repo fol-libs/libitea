@@ -1,9 +1,9 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../lib"};
+use icetea: loc = {"../../src"};
 
 // A textarea that reports its own geometry as you type; esc finishes.
 
-fun[] frame(area[bor]: icetea::textarea::TextArea): int = {
+pro[] frame(area[bor]: icetea::textarea::TextArea): int = {
     var content: str = icetea::textarea::value(area);
     var body: str = icetea::textarea::view(area) + "\r\n\r\n"
         + icetea::style::dim(std::fmt::int_to_str(icetea::text::count_lines(content))
@@ -13,7 +13,7 @@ fun[] frame(area[bor]: icetea::textarea::TextArea): int = {
     return 0;
 };
 
-fun[] main(): int = {
+pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
     var[mut] area: icetea::textarea::TextArea = icetea::textarea::new();
     var[mut] running: bol = true;

@@ -1,10 +1,10 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../lib"};
+use icetea: loc = {"../../src"};
 
 // Sequenced commands: three steps run strictly one after another, each
 // reporting when it finishes (the Sequence pattern).
 
-fun[] pipelinework(stages: chn[int]): int = {
+pro[] pipelinework(stages: chn[int]): int = {
     var[mut] stage: int = 1;
     loop (stage <= 3) {
         var slept: int = std::time::sleep_ms(120);
@@ -14,7 +14,7 @@ fun[] pipelinework(stages: chn[int]): int = {
     return 0;
 };
 
-fun[] main(): int = {
+pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
     var stages: chn[int];
     [>]pipelinework(stages);

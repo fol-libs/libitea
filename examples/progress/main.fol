@@ -1,9 +1,9 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../lib"};
+use icetea: loc = {"../../src"};
 
 // A progress bar filling over ticks; q quits early.
 
-fun[] frame(pct: int): int = {
+pro[] frame(pct: int): int = {
     var body: str = icetea::style::bold("downloading") + "\r\n\r\n"
         + icetea::progress::bar(pct, 30) + "\r\n\r\n" + icetea::style::dim("q quits");
     var shown: str = std::io::write(icetea::clear()
@@ -11,7 +11,7 @@ fun[] frame(pct: int): int = {
     return 0;
 };
 
-fun[] main(): int = {
+pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
     var keys: chn[int];
     var ticks: chn[int];

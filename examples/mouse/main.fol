@@ -1,10 +1,10 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../lib"};
+use icetea: loc = {"../../src"};
 
 // Mouse playground: click anywhere to see the decoded button and cell;
 // q quits.
 
-fun[] main(): int = {
+pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
     var head: str = std::io::write(icetea::clear() + icetea::mouse_on()
         + icetea::style::bold("click around; q quits") + icetea::nl());

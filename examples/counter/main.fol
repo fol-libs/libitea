@@ -1,7 +1,7 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../lib"};
+use icetea: loc = {"../../src"};
 
-fun[] frame(count: int): int = {
+pro[] frame(count: int): int = {
     var body: str = icetea::style::bold("counter") + "\r\n\r\n"
         + "value: " + icetea::style::fg(std::fmt::int_to_str(count), icetea::style::CYAN)
         + "\r\n\r\n" + icetea::style::dim("j/k or arrows, q quits");
@@ -10,7 +10,7 @@ fun[] frame(count: int): int = {
     return 0;
 };
 
-fun[] main(): int = {
+pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
     var[mut] count: int = 0;
     var[mut] running: bol = true;

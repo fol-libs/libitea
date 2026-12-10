@@ -1,9 +1,9 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../lib"};
+use icetea: loc = {"../../src"};
 
 // Show the same swatch at every profile level the terminal supports.
 
-fun[] main(): int = {
+pro[] main(): int = {
     var level: int = icetea::profile::detect();
     var[mut] body: str = icetea::style::bold("color profile: "
         + icetea::profile::name(level)) + "\r\n\r\n";

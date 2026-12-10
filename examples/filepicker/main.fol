@@ -1,10 +1,10 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../lib"};
+use icetea: loc = {"../../src"};
 
 // File picker: j/k moves, enter descends or picks, backspace goes up,
 // q quits. Prints the picked path.
 
-fun[] frame(browser[bor]: icetea::filepicker::Picker): int = {
+pro[] frame(browser[bor]: icetea::filepicker::Picker): int = {
     var body: str = icetea::filepicker::view(browser)
         + icetea::style::dim("enter opens, backspace up, q quits");
     var shown: str = std::io::write(icetea::clear()
@@ -12,7 +12,7 @@ fun[] frame(browser[bor]: icetea::filepicker::Picker): int = {
     return 0;
 };
 
-fun[] main(): int = {
+pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
     var[mut] browser: icetea::filepicker::Picker = icetea::filepicker::new(".");
     var[mut] running: bol = true;

@@ -1,5 +1,5 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../lib"};
+use icetea: loc = {"../../src"};
 
 // Fancy list: press / to filter, type the query, enter applies, esc clears;
 // j/k moves, enter picks, q quits.
@@ -8,7 +8,7 @@ fun[] catalog(): str = {
     return "sencha\ngyokuro\nmatcha\ngenmaicha\nhojicha\nkukicha\nbancha\noolong\npu-erh\nassam\nceylon\ndarjeeling";
 };
 
-fun[] frame(picker[bor]: icetea::list::List, query: str, filtering: bol): int = {
+pro[] frame(picker[bor]: icetea::list::List, query: str, filtering: bol): int = {
     var[mut] footer: str = "/ filters, j/k moves, enter picks, q quits";
     if (filtering) {
         footer = "filter: " + query + "_";
@@ -24,7 +24,7 @@ fun[] frame(picker[bor]: icetea::list::List, query: str, filtering: bol): int = 
     return 0;
 };
 
-fun[] main(): int = {
+pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
     var[mut] picker: icetea::list::List = icetea::list::new(catalog());
     var[mut] query: str = "";

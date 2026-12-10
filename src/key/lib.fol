@@ -37,7 +37,7 @@ con[exp] PASTE_END: int = 1023;
 con[exp] RESIZE_BASE: int = 4000000;
 
 // Decode one key press (blocking). -1 means end of input.
-fun[exp] next(): int = {
+pro[exp] next(): int = {
     var first: int = std::io::read_key();
     if (first != 27) {
         return first;
@@ -84,7 +84,7 @@ fun[exp] mouse_released(code: int): bol = {
 };
 
 // ESC [ < button ; x ; y (M press | m release)
-fun[] decode_mouse(): int = {
+pro[] decode_mouse(): int = {
     var button: int = read_csi_number();
     var x: int = read_csi_number();
     var[mut] y: int = 0;
@@ -112,7 +112,7 @@ fun[] decode_mouse(): int = {
 };
 
 // Digits up to a ';' separator inside a CSI parameter list.
-fun[] read_csi_number(): int = {
+pro[] read_csi_number(): int = {
     var[mut] value: int = 0;
     var[mut] scanning: bol = true;
     loop (scanning) {
@@ -131,7 +131,7 @@ fun[] read_csi_number(): int = {
 };
 
 // ESC [ ... sequences: arrows, home/end, and tilde-terminated codes.
-fun[] decode_csi(): int = {
+pro[] decode_csi(): int = {
     var third: int = std::io::read_key_ms(30);
     if (third == 60) {
         return decode_mouse();
@@ -166,18 +166,13 @@ fun[] decode_csi(): int = {
         return BLUR;
     }
 
-
-
-
-
-
     return ESC;
 };
 
 // ESC O ... sequences: F1-F4 on most terminals.
 // CSI sequences that start with a digit: legacy tilde codes (1~ home, 3~
 // delete, 200~ paste ...) and kitty CSI-u keys (<unicode>;<mods>u).
-fun[] decode_numeric(first: int): int = {
+pro[] decode_numeric(first: int): int = {
     var[mut] value: int = first - 48;
     var[mut] mods: int = 0;
     var[mut] in_mods: bol = false;
@@ -250,7 +245,7 @@ fun[] decode_numeric(first: int): int = {
     return ESC;
 };
 
-fun[] decode_ss3(): int = {
+pro[] decode_ss3(): int = {
     var third: int = std::io::read_key_ms(30);
     if (third == 80) {
         return F1;
@@ -287,7 +282,7 @@ fun[exp] is_quit(key: int): bol = {
 
 // Feed decoded keys into a channel until a quit key passes through.
 // Spawn it: `[>]icetea::key::feed(keys);`
-fun[exp] feed(keys: chn[int]): int = {
+pro[exp] feed(keys: chn[int]): int = {
     var[mut] reading: bol = true;
     loop (reading) {
         var pressed: int = next();
@@ -301,7 +296,7 @@ fun[exp] feed(keys: chn[int]): int = {
 
 // Feed `count` ticks into a channel, one every `every_ms` milliseconds.
 // Spawn it: `[>]icetea::key::feed_ticks(ticks, 100, 50);`
-fun[exp] feed_ticks(ticks: chn[int], count: int, every_ms: int): int = {
+pro[exp] feed_ticks(ticks: chn[int], count: int, every_ms: int): int = {
     var[mut] beat: int = 0;
     loop (beat < count) {
         var slept: int = std::time::sleep_ms(every_ms);
@@ -337,7 +332,7 @@ fun[exp] resize_rows(code: int): int = {
 
 // Poll the terminal size and send a packed resize event when it changes.
 // Spawn it: `[>]icetea::key::feed_resize(sizes, 100, 200);`
-fun[exp] feed_resize(sizes: chn[int], count: int, every_ms: int): int = {
+pro[exp] feed_resize(sizes: chn[int], count: int, every_ms: int): int = {
     var[mut] beat: int = 0;
     var[mut] last: int = 0;
     loop (beat < count) {

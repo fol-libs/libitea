@@ -1,9 +1,9 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../lib"};
+use icetea: loc = {"../../src"};
 
 // Suspend the TUI, run a shell command attached to the terminal, resume.
 
-fun[] frame(code: int): int = {
+pro[] frame(code: int): int = {
     var body: str = icetea::style::bold("exec") + "\r\n\r\n"
         + "last exit code: " + std::fmt::int_to_str(code) + "\r\n\r\n"
         + icetea::style::dim("e runs `ls`, d runs a failing command, q quits");
@@ -12,7 +12,7 @@ fun[] frame(code: int): int = {
     return 0;
 };
 
-fun[] main(): int = {
+pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
     var[mut] code: int = 0;
     var[mut] running: bol = true;
@@ -28,12 +28,12 @@ fun[] main(): int = {
             if (pressed == 101) {
                 tty = std::term::raw_mode(false);
                 sink = std::io::write(icetea::clear());
-                code = std::shell("ls");
+                code = std::os::shell("ls");
                 tty = std::term::raw_mode(true);
             }
             if (pressed == 100) {
                 tty = std::term::raw_mode(false);
-                code = std::shell("exit 42");
+                code = std::os::shell("exit 42");
                 tty = std::term::raw_mode(true);
             }
             frame(code);

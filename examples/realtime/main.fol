@@ -1,9 +1,9 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../lib"};
+use icetea: loc = {"../../src"};
 
 // Real-time activity from a background task streaming into the loop.
 
-fun[] work(events: chn[int]): int = {
+pro[] work(events: chn[int]): int = {
     var[mut] step: int = 0;
     loop (step < 30) {
         var slept: int = std::time::sleep_ms(70);
@@ -13,7 +13,7 @@ fun[] work(events: chn[int]): int = {
     return 0;
 };
 
-fun[] main(): int = {
+pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
     var keys: chn[int];
     var events: chn[int];

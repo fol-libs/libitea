@@ -1,5 +1,5 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../lib"};
+use icetea: loc = {"../../src"};
 
 // Cell-buffer rendering: a moving dot repainted through the span-diff
 // renderer -- only the cells that changed are rewritten each tick.
@@ -30,7 +30,7 @@ fun[] scene(step: int): str = {
     return built;
 };
 
-fun[] main(): int = {
+pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
     var enter: str = std::io::write(icetea::alt_screen() + icetea::hide_cursor() + icetea::clear());
     var keys: chn[int];

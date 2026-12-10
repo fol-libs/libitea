@@ -5,8 +5,8 @@ architecture in a language with real ownership. In the family line of
 [bubbletea](https://github.com/charmbracelet/bubbletea) (Go) and
 [bobabrew](https://github.com/bresilla/bobabrew) (Nim).
 
-One `build.fol` at the root defines the library and every example, cargo
-style. The library is the `lib/` package; each example is one executable.
+One `build.fol` at the root defines the library (`src/`), tests (`test/`), and
+every example (`examples/`), cargo style.
 
 ## The shape of a program
 
@@ -57,20 +57,32 @@ loop (running) {
 protocol), SGR mouse, bracketed paste, and focus reporting; the core adds
 cursor shapes (DECSCUSR) and OSC default-color control.
 
-## Examples
+## Examples & Commands
 
 Seventy of them — every example in bobabrew's suite has a counterpart here
-(same name or a direct equivalent), from `simple` and `helloworld` through
+(same name or a direct equivalent), from `simple` and `hello` through
 `doom_fire`, `split_editors`, `package_manager`, `chat`, `exec`, `http`,
-and `tui_daemon_combo`. Build everything at once with plain `fol code
-build` (all 70 binaries land in `.fol/install/bin/`), or run one with:
+and `tui_daemon_combo`.
+
+Requires the [FOL](https://github.com/fol-lang/fol) toolchain (provided by
+`flake.nix`). Build recipes live in `.make.lua` for
+[oslo](https://github.com/termworks/oslo):
 
 ```sh
-make run E=counter FOL=/path/to/fol/target/debug/fol STORE=/path/to/fol/lang/library
+oslo make build                 # library + all 70 examples -> .fol/install/
+oslo make run --step counter    # run a single example (default: hello)
+oslo make test                  # run the test suite
+oslo make check                 # typecheck and verify proofs
+oslo make verify                # fmt-check + check + test
 ```
 
-or directly: `fol code run --step counter --package-store-root <store>`.
-Built binaries install to `.fol/install/bin/<name>`.
+Or invoke `fol` directly:
+
+```sh
+fol code --profile release build
+fol code run --step counter
+fol code test
+```
 
 ## Status
 

@@ -82,14 +82,14 @@ fun[exp] update(area: TextArea, pressed: int): TextArea = {
     var total: int = .len(content);
     if (pressed == key::ENTER) {
         var grown: str = std::strn::sub(content, 0, offset) + "\n"
-            + std::strn::sub(content, offset, total - offset);
+        + std::strn::sub(content, offset, total - offset);
         return { content = grown, row = row + 1, col = 0 };
     }
     if (pressed == key::BACKSPACE) {
         if (offset > 0) {
             var removed: int = std::strn::byte_at(content, offset - 1);
             var kept: str = std::strn::sub(content, 0, offset - 1)
-                + std::strn::sub(content, offset, total - offset);
+            + std::strn::sub(content, offset, total - offset);
             if (removed == 10) {
                 var up_len: int = .len(text::line_at(content, row - 1));
                 return { content = kept, row = row - 1, col = up_len };
@@ -101,8 +101,8 @@ fun[exp] update(area: TextArea, pressed: int): TextArea = {
     if (pressed >= 32) {
         if (pressed <= 126) {
             var grown: str = std::strn::sub(content, 0, offset)
-                + std::strn::from_byte(pressed)
-                + std::strn::sub(content, offset, total - offset);
+            + std::strn::from_byte(pressed)
+            + std::strn::sub(content, offset, total - offset);
             return { content = grown, row = row, col = col + 1 };
         }
     }

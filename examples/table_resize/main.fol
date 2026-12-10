@@ -1,9 +1,9 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../lib"};
+use icetea: loc = {"../../src"};
 
 // Table with switchable column layouts: w toggles wide/narrow widths.
 
-fun[] frame(grid[bor]: icetea::table::Table, wide: bol): int = {
+pro[] frame(grid[bor]: icetea::table::Table, wide: bol): int = {
     var[mut] mode: str = "narrow";
     if (wide) {
         mode = "wide";
@@ -19,7 +19,7 @@ fun[] rows(): str = {
     return "tokyo\t37,468,000\nkinshasa\t14,970,000\nlagos\t14,862,000\nistanbul\t15,636,000";
 };
 
-fun[] main(): int = {
+pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
     var[mut] wide: bol = false;
     var[mut] grid: icetea::table::Table = icetea::table::new("city\tpopulation", rows(), "9,11");

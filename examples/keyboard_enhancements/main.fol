@@ -1,10 +1,10 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../lib"};
+use icetea: loc = {"../../src"};
 
 // Kitty keyboard-enhancement protocol: enable it and print the decoded
 // CSI-u keys (with alt-modifier folding); q quits.
 
-fun[] main(): int = {
+pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
     var head: str = std::io::write(icetea::clear() + icetea::key::kitty_on()
         + icetea::style::bold("kitty protocol on; press keys, q quits") + icetea::nl());

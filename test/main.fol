@@ -1,0 +1,40 @@
+use std: pkg = {"std"};
+use icetea: loc = {"../src"};
+
+pro[] expect_true(label: str, ok: bol): int = {
+    when(ok) {
+        case(true) {
+            std::io::echo_str("ok   " + label);
+            return 0;
+        }
+        * {
+            std::io::echo_str("FAIL " + label);
+            return 1;
+        }
+    }
+};
+
+pro[] main(): int = {
+    var[mut] bad: int = 0;
+
+    bad = bad + expect_true("nl is crlf", icetea::nl() == "\r\n");
+    bad = bad + expect_true("quit key q", icetea::is_quit_key(113));
+    bad = bad + expect_true("quit key esc", icetea::is_quit_key(27));
+    bad = bad + expect_true("quit key ctrl-c", icetea::is_quit_key(3));
+    bad = bad + expect_true("non-quit key a", icetea::is_quit_key(97) == false);
+
+    var bolded: str = icetea::style::bold("hello");
+    bad = bad + expect_true("ansi-aware width", icetea::text::width(bolded) == 5);
+    bad = bad + expect_true("plain width", icetea::text::width("hello") == 5);
+
+    var bar: str = icetea::progress::bar(50, 10);
+    bad = bad + expect_true("progress bar percent", std::strn::contains(bar, "50%"));
+
+    var[mut] sp: icetea::spin::Spinner = icetea::spin::new(icetea::spin::LINE);
+    bad = bad + expect_true("spinner initial frame", icetea::spin::view([bor]sp) == "|");
+    sp = icetea::spin::tick([mov]sp);
+    bad = bad + expect_true("spinner ticked frame", icetea::spin::view([bor]sp) == "/");
+
+    std::io::echo_str("failures: " + std::fmt::int_to_str(bad));
+    return bad;
+};

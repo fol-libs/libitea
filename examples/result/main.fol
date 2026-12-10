@@ -1,9 +1,9 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../lib"};
+use icetea: loc = {"../../src"};
 
 // A choice list whose selection becomes the program's exit report.
 
-fun[] main(): int = {
+pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
     var[mut] picker: icetea::list::List = icetea::list::new("go ahead\nask again later\ndon't count on it");
     var[mut] running: bol = true;

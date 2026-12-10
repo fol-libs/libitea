@@ -1,9 +1,9 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../lib"};
+use icetea: loc = {"../../src"};
 
 // Space: fly a ship over a starfield with the arrow keys; q quits.
 
-fun[] frame(ship_col: int, drift: int): int = {
+pro[] frame(ship_col: int, drift: int): int = {
     var[mut] built: str = "";
     var[mut] row: int = 0;
     loop (row < 9) {
@@ -30,7 +30,7 @@ fun[] frame(ship_col: int, drift: int): int = {
     return 0;
 };
 
-fun[] main(): int = {
+pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
     var keys: chn[int];
     var ticks: chn[int];

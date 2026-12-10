@@ -1,9 +1,9 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../lib"};
+use icetea: loc = {"../../src"};
 
 // Eyes that follow the mouse pointer; q quits.
 
-fun[] frame(x: int, y: int): int = {
+pro[] frame(x: int, y: int): int = {
     var[mut] pupil_col: int = 1;
     if (x > 20) {
         pupil_col = 2;
@@ -47,7 +47,7 @@ fun[] frame(x: int, y: int): int = {
     return 0;
 };
 
-fun[] main(): int = {
+pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
     var head: str = std::io::write(icetea::mouse_on());
     var[mut] running: bol = true;

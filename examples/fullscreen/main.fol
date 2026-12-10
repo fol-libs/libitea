@@ -1,5 +1,5 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../lib"};
+use icetea: loc = {"../../src"};
 
 // Alt-screen + line-diff renderer: only changed lines repaint each tick.
 // Runs a bouncing marker for 50 ticks or until q.
@@ -31,7 +31,7 @@ fun[] scene(pos: int): str = {
     return built + icetea::style::dim(" q quits");
 };
 
-fun[] main(): int = {
+pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
     var enter: str = std::io::write(icetea::alt_screen() + icetea::hide_cursor() + icetea::clear());
     var keys: chn[int];

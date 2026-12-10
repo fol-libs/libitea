@@ -1,9 +1,9 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../lib"};
+use icetea: loc = {"../../src"};
 
 // Keymap + help view: bindings drive both the behavior and the footer.
 
-fun[] frame(count: int, footer: str): int = {
+pro[] frame(count: int, footer: str): int = {
     var body: str = icetea::style::bold("bound counter") + "\r\n\r\n"
         + "value: " + icetea::style::fg(std::fmt::int_to_str(count), icetea::style::CYAN)
         + "\r\n\r\n" + icetea::style::dim(footer);
@@ -12,7 +12,7 @@ fun[] frame(count: int, footer: str): int = {
     return 0;
 };
 
-fun[] main(): int = {
+pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
     var up: icetea::keymap::Binding = icetea::keymap::bind("107,1001", "k/↑", "up");
     var down: icetea::keymap::Binding = icetea::keymap::bind("106,1002", "j/↓", "down");

@@ -1,9 +1,9 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../lib"};
+use icetea: loc = {"../../src"};
 
 // The default list look: title, items with descriptions, position dots.
 
-fun[] frame(picker[bor]: icetea::list::List, pages[bor]: icetea::pager::Paginator): int = {
+pro[] frame(picker[bor]: icetea::list::List, pages[bor]: icetea::pager::Paginator): int = {
     var body: str = icetea::style::bold("groceries") + "\r\n\r\n"
         + icetea::list::view(picker) + "\r\n\r\n"
         + icetea::pager::view(pages) + "  "
@@ -12,7 +12,7 @@ fun[] frame(picker[bor]: icetea::list::List, pages[bor]: icetea::pager::Paginato
     return 0;
 };
 
-fun[] main(): int = {
+pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
     var[mut] picker: icetea::list::List = icetea::list::new("ramen — the instant kind\ntomato soup — with rice\nhot dogs — plant based\nhoney — straight up\npasta — fresh if possible");
     var[mut] pages: icetea::pager::Paginator = icetea::pager::new(1);

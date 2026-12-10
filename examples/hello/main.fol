@@ -1,7 +1,7 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../lib"};
+use icetea: loc = {"../../src"};
 
-fun[] frame(): int = {
+pro[] frame(): int = {
     var body: str = icetea::style::bold("Hello, icetea!") + "\r\n\r\n"
         + icetea::style::dim("press q to quit");
     var shown: str = std::io::write(icetea::clear()
@@ -9,7 +9,7 @@ fun[] frame(): int = {
     return 0;
 };
 
-fun[] main(): int = {
+pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
     frame();
     var[mut] running: bol = true;

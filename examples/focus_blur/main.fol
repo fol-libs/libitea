@@ -1,9 +1,9 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../lib"};
+use icetea: loc = {"../../src"};
 
 // Focus reporting: the frame shows whether the terminal window has focus.
 
-fun[] frame(focused: bol): int = {
+pro[] frame(focused: bol): int = {
     var[mut] state: str = icetea::style::fg("focused", icetea::style::GREEN);
     if (focused == false) {
         state = icetea::style::dim("blurred");
@@ -14,7 +14,7 @@ fun[] frame(focused: bol): int = {
     return 0;
 };
 
-fun[] main(): int = {
+pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
     var head: str = std::io::write(icetea::focus_on());
     var[mut] running: bol = true;

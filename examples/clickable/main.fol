@@ -1,9 +1,9 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../lib"};
+use icetea: loc = {"../../src"};
 
 // Clickable regions: three buttons on fixed rows; click one to press it.
 
-fun[] frame(lit: int): int = {
+pro[] frame(lit: int): int = {
     var[mut] body: str = icetea::style::bold("click a button (q quits)") + "\r\n\r\n";
     var[mut] index: int = 0;
     loop (index < 3) {
@@ -18,7 +18,7 @@ fun[] frame(lit: int): int = {
     return 0;
 };
 
-fun[] main(): int = {
+pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
     var head: str = std::io::write(icetea::mouse_on());
     var[mut] lit: int = 0 - 1;

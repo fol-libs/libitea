@@ -1,9 +1,9 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../lib"};
+use icetea: loc = {"../../src"};
 
 // The smallest possible program: a message, any key exits.
 
-fun[] main(): int = {
+pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
     var shown: str = std::io::write(icetea::clear()
         + "This program will exit on any key press." + icetea::nl());

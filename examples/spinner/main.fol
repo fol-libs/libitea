@@ -1,9 +1,9 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../lib"};
+use icetea: loc = {"../../src"};
 
 // Three spinner styles advancing on ticks; q quits, ends after 60 ticks.
 
-fun[] frame(sp[bor]: icetea::spin::Spinner): int = {
+pro[] frame(sp[bor]: icetea::spin::Spinner): int = {
     var dots: str = icetea::spin::view(sp);
     var body: str = icetea::style::bold("spinners") + "\r\n\r\n"
         + dots + "  working..." + "\r\n\r\n" + icetea::style::dim("q quits");
@@ -11,7 +11,7 @@ fun[] frame(sp[bor]: icetea::spin::Spinner): int = {
     return 0;
 };
 
-fun[] main(): int = {
+pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
     var keys: chn[int];
     var ticks: chn[int];

@@ -5,7 +5,7 @@ pro[] build(): non = {
     var graph = build.graph();
     var lib = graph.add_static_lib({
         name = "icetea",
-        root = "lib/lib.fol",
+        root = "src/lib.fol",
         fol_model = "memo",
     });
     var altkeys = graph.add_exe({ name = "altkeys", root = "examples/altkeys/main.fol", fol_model = "memo" });
@@ -219,5 +219,10 @@ pro[] build(): non = {
     graph.add_run("viewport", viewport);
     graph.add_run("views", views);
     graph.add_run("window_size", window_size);
+    var tests = graph.add_test({
+        name = "icetea-test",
+        root = "test/main.fol",
+        fol_model = "memo",
+    });
     return;
 };

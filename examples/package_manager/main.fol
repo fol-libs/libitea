@@ -1,9 +1,9 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../lib"};
+use icetea: loc = {"../../src"};
 
 // Package-manager theater: per-package progress lines as installs finish.
 
-fun[] install(done: chn[int]): int = {
+pro[] install(done: chn[int]): int = {
     var[mut] item: int = 0;
     loop (item < 6) {
         var slept: int = std::time::sleep_ms(90);
@@ -32,7 +32,7 @@ fun[] label(item: int): str = {
     return "matcha-utils";
 };
 
-fun[] main(): int = {
+pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
     var keys: chn[int];
     var done: chn[int];

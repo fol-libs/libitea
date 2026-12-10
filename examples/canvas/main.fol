@@ -1,9 +1,9 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../lib"};
+use icetea: loc = {"../../src"};
 
 // Canvas: compose shapes onto a backdrop with place(); non-interactive.
 
-fun[] main(): int = {
+pro[] main(): int = {
     var backdrop: str = icetea::compose::fill(icetea::style::dim("."), 34, 11);
     var boxa: str = icetea::layout::border("sun", icetea::layout::ROUNDED);
     var boxb: str = icetea::layout::border("cloud", icetea::layout::NORMAL);

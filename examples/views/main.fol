@@ -1,10 +1,10 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../lib"};
+use icetea: loc = {"../../src"};
 
 // Multi-view flow: a menu view leads to a detail view and back (the views
 // pattern -- one model, several screens).
 
-fun[] menu(picker[bor]: icetea::list::List): int = {
+pro[] menu(picker[bor]: icetea::list::List): int = {
     var body: str = icetea::style::bold("teahouse menu") + "\r\n\r\n"
         + icetea::list::view(picker) + "\r\n\r\n"
         + icetea::style::dim("enter opens, q quits");
@@ -13,7 +13,7 @@ fun[] menu(picker[bor]: icetea::list::List): int = {
     return 0;
 };
 
-fun[] detail(name: str): int = {
+pro[] detail(name: str): int = {
     var body: str = icetea::style::bold(name) + "\r\n\r\n"
         + icetea::md::render("- steeped fresh\n- served **hot** or over ice\n- pairs with `mochi`")
         + "\r\n\r\n" + icetea::style::dim("esc goes back, q quits");
@@ -22,7 +22,7 @@ fun[] detail(name: str): int = {
     return 0;
 };
 
-fun[] main(): int = {
+pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
     var[mut] picker: icetea::list::List = icetea::list::new("matcha latte\nhojicha float\noolong tonic");
     var[mut] screen: int = 0;

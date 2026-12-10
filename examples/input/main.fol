@@ -1,10 +1,10 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../lib"};
+use icetea: loc = {"../../src"};
 
 // Text input: type, move with arrows, backspace; enter or esc/q... enter
 // submits, ctrl-c/esc quit.
 
-fun[] frame(field[bor]: icetea::input::TextInput): int = {
+pro[] frame(field[bor]: icetea::input::TextInput): int = {
     var body: str = icetea::style::bold("what's your name?") + "\r\n\r\n"
         + icetea::input::view(field) + "\r\n\r\n"
         + icetea::style::dim("enter submits, esc quits");
@@ -13,7 +13,7 @@ fun[] frame(field[bor]: icetea::input::TextInput): int = {
     return 0;
 };
 
-fun[] main(): int = {
+pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
     var[mut] field: icetea::input::TextInput = icetea::input::new("> ");
     var[mut] running: bol = true;

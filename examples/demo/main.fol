@@ -1,11 +1,11 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../lib"};
+use icetea: loc = {"../../src"};
 
 // A non-interactive tour of the widget set: renders one composed frame with
 // borders, joins, colors, a progress bar, a list, and page dots, then exits.
 // Run it anywhere -- it needs no tty.
 
-fun[] main(): int = {
+pro[] main(): int = {
     var title: str = icetea::style::bold(icetea::style::fg("icetea", icetea::style::MAGENTA))
         + " " + icetea::style::dim("widget tour");
     var picker: icetea::list::List = icetea::list::new("matcha\ntaro\nhojicha");

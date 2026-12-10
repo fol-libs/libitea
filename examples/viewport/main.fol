@@ -1,11 +1,11 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../lib"};
+use icetea: loc = {"../../src"};
 
 fun[] poem(): str = {
     return "tea leaves drift down\nslow circles in hot water\nsteam curls into air\n\nthe cup warms both hands\nwinter waits outside the door\nthis moment is yours\n\nboba pearls settle\nsweet weight at the bottom of\nan afternoon dream\n\nthe kettle whistles\nanother pot on its way\ntime moves like honey";
 };
 
-fun[] frame(port[bor]: icetea::viewport::Viewport): int = {
+pro[] frame(port[bor]: icetea::viewport::Viewport): int = {
     var body: str = icetea::viewport::view(port) + "\r\n"
         + icetea::style::dim(icetea::viewport::status(port) + "  j/k scrolls, q quits");
     var shown: str = std::io::write(icetea::clear()
@@ -13,7 +13,7 @@ fun[] frame(port[bor]: icetea::viewport::Viewport): int = {
     return 0;
 };
 
-fun[] main(): int = {
+pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
     var[mut] port: icetea::viewport::Viewport = icetea::viewport::new(poem(), 6);
     var[mut] running: bol = true;

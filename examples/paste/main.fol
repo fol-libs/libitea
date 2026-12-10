@@ -1,10 +1,10 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../lib"};
+use icetea: loc = {"../../src"};
 
 // Bracketed paste: pasted text arrives between PASTE_START and PASTE_END
 // and is captured whole instead of being replayed as keystrokes.
 
-fun[] main(): int = {
+pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
     var head: str = std::io::write(icetea::clear() + icetea::paste_on()
         + icetea::style::bold("paste something; q quits") + icetea::nl());

@@ -1,9 +1,9 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../lib"};
+use icetea: loc = {"../../src"};
 
 // Toggle between inline and alt-screen rendering with the space key; q quits.
 
-fun[] frame(alt: bol): int = {
+pro[] frame(alt: bol): int = {
     var[mut] mode: str = "inline";
     if (alt) {
         mode = "altscreen";
@@ -15,7 +15,7 @@ fun[] frame(alt: bol): int = {
     return 0;
 };
 
-fun[] main(): int = {
+pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
     var[mut] alt: bol = false;
     var[mut] running: bol = true;

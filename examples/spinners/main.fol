@@ -1,10 +1,10 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../lib"};
+use icetea: loc = {"../../src"};
 
 // All three spinner styles side by side, advancing on ticks; ends after 40
 // ticks or q.
 
-fun[] frame(sp[bor]: icetea::spin::Spinner, ln[bor]: icetea::spin::Spinner, arc[bor]: icetea::spin::Spinner): int = {
+pro[] frame(sp[bor]: icetea::spin::Spinner, ln[bor]: icetea::spin::Spinner, arc[bor]: icetea::spin::Spinner): int = {
     var body: str = icetea::style::bold("spinners") + "\r\n\r\n"
         + " dots  " + icetea::spin::view(sp) + "\r\n"
         + " line  " + icetea::spin::view(ln) + "\r\n"
@@ -14,7 +14,7 @@ fun[] frame(sp[bor]: icetea::spin::Spinner, ln[bor]: icetea::spin::Spinner, arc[
     return 0;
 };
 
-fun[] main(): int = {
+pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
     var keys: chn[int];
     var ticks: chn[int];

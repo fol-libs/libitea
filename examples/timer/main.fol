@@ -1,9 +1,9 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../lib"};
+use icetea: loc = {"../../src"};
 
 // A five-second countdown; q quits early.
 
-fun[] frame(count[bor]: icetea::timer::Timer): int = {
+pro[] frame(count[bor]: icetea::timer::Timer): int = {
     var body: str = icetea::style::bold("t-minus") + "\r\n\r\n"
         + icetea::style::fg(icetea::timer::view(count), icetea::style::YELLOW)
         + "\r\n\r\n" + icetea::style::dim("q quits");
@@ -12,7 +12,7 @@ fun[] frame(count[bor]: icetea::timer::Timer): int = {
     return 0;
 };
 
-fun[] main(): int = {
+pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
     var keys: chn[int];
     var ticks: chn[int];

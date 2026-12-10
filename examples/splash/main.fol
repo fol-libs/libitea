@@ -1,10 +1,10 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../lib"};
+use icetea: loc = {"../../src"};
 
 // Compositing: a bordered card placed over a dotted backdrop, truecolor
 // gradient title when the terminal supports it. Non-interactive.
 
-fun[] main(): int = {
+pro[] main(): int = {
     var level: int = icetea::profile::detect();
     var[mut] title: str = "i c e t e a";
     if (level >= 3) {

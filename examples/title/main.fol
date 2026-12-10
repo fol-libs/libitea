@@ -1,9 +1,9 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../lib"};
+use icetea: loc = {"../../src"};
 
 // Terminal facts: sets the window title, reports size and color profile.
 
-fun[] main(): int = {
+pro[] main(): int = {
     var title: str = std::io::write(icetea::set_title("icetea"));
     var level: int = icetea::profile::detect();
     var body: str = icetea::style::bold("your terminal") + "\r\n\r\n"

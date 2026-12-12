@@ -34,9 +34,37 @@ con[exp] FOCUS: int = 1020;
 con[exp] BLUR: int = 1021;
 con[exp] PASTE_START: int = 1022;
 con[exp] PASTE_END: int = 1023;
+con[exp] OSC_EVENT: int = 1024;
 con[exp] RESIZE_BASE: int = 4000000;
 
-// Decode one key press (blocking). -1 means end of input.
+// Drain the body of an OSC sequence after ESC ] until BEL or ST.
+pro[] drain_osc_body(): str = {
+    var[mut] buf: str = "";
+    var[mut] esc_seen: bol = false;
+    var[mut] done: bol = false;
+    var[mut] guard: int = 0;
+    loop (not done and guard < 8192) {
+        var b: int = std::io::read_key_ms(30);
+        if (b < 0 or b == 7) {
+            done = true;
+        } else if (esc_seen) {
+            if (b == 92) {
+                done = true;
+            } else {
+                buf = buf + std::strn::from_byte(27) + std::strn::from_byte(b);
+                esc_seen = false;
+            }
+        } else if (b == 27) {
+            esc_seen = true;
+        } else {
+            buf = buf + std::strn::from_byte(b);
+        }
+        guard = guard + 1;
+    }
+    return buf;
+};
+
+// Decode one key press (blocking). -1 means end of input; stray OSC replies return OSC_EVENT.
 pro[exp] next(): int = {
     var first: int = std::io::read_key();
     if (first != 27) {
@@ -45,6 +73,10 @@ pro[exp] next(): int = {
     var second: int = std::io::read_key_ms(30);
     if (second == 91) {
         return decode_csi();
+    }
+    if (second == 93) {
+        var ignored: str = drain_osc_body();
+        return OSC_EVENT;
     }
     if (second == 79) {
         return decode_ss3();
@@ -280,15 +312,49 @@ fun[exp] is_quit(key: int): bol = {
     return false;
 };
 
+// Feed decoded keys into `keys` and raw OSC reply payloads ("<code>;<body>") into `oscs`.
+pro[exp] feed_events(keys: chn[int], oscs: chn[str]): int = {
+    var[mut] reading: bol = true;
+    loop (reading) {
+        var first: int = std::io::read_key();
+        var[mut] pressed: int = first;
+        if (first == 27) {
+            var second: int = std::io::read_key_ms(30);
+            if (second == 91) {
+                pressed = decode_csi();
+            } else if (second == 93) {
+                var body: str = drain_osc_body();
+                var osent: err[str] = body | oscs[tx];
+                pressed = OSC_EVENT;
+            } else if (second == 79) {
+                pressed = decode_ss3();
+            } else if (second >= 32 and second <= 126) {
+                pressed = 3000 + second;
+            } else {
+                pressed = 27;
+            }
+        }
+        if (pressed != OSC_EVENT) {
+            var sent: err[int] = pressed | keys[tx];
+            if (is_quit(pressed)) {
+                reading = false;
+            }
+        }
+    }
+    return 0;
+};
+
 // Feed decoded keys into a channel until a quit key passes through.
 // Spawn it: `[>]icetea::key::feed(keys);`
 pro[exp] feed(keys: chn[int]): int = {
     var[mut] reading: bol = true;
     loop (reading) {
         var pressed: int = next();
-        var sent: err[int] = pressed | keys[tx];
-        if (is_quit(pressed)) {
-            reading = false;
+        if (pressed != OSC_EVENT) {
+            var sent: err[int] = pressed | keys[tx];
+            if (is_quit(pressed)) {
+                reading = false;
+            }
         }
     }
     return 0;

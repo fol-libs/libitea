@@ -1,0 +1,776 @@
+use std: pkg = {"std"};
+use icetea: loc = {"../../src"};
+
+// Full 12-chapter animated showcase (1,536 frames @ 12fps = 2m 08s) demonstrating
+// every icetea OSC/GPU module and real-world TUI/GUI use cases.
+// Set ICETEA_FRAME=0..1535 to render a single deterministic frame, or run live without it.
+
+fun[] clamp(v: int, lo: int, hi: int): int = {
+    if (v < lo) { return lo; }
+    if (v > hi) { return hi; }
+    return v;
+};
+
+fun[] ease_out_pct(t: int, total: int): int = {
+    if (t <= 0) { return 0; }
+    if (t >= total) { return 100; }
+    var inv: int = total - t;
+    return 100 - (inv * inv * 100) / (total * total);
+};
+
+fun[] tri_wave(t: int, period: int): int = {
+    var half: int = period / 2;
+    var p: int = t % period;
+    if (p <= half) { return (p * 100) / half; }
+    return ((period - p) * 100) / half;
+};
+
+fun[] hdr(chap: str, title: str, right: str): str = {
+    return icetea::style::stretch_center(
+        "  " + icetea::style::bold(icetea::style::fg_rgb("ICETEA v0.6", 122, 162, 247)) + " ",
+        " " + icetea::style::fg_rgb("[" + chap + "] " + title, 125, 207, 255) + " ",
+        " " + icetea::style::fg_rgb(right, 158, 206, 106) + "  ",
+        "─"
+    ) + "\r\n";
+};
+
+fun[] cap_row(label: str, ver: str, lit: bol): str = {
+    if (lit) {
+        return "    " + icetea::style::fg_rgb("● YES", 158, 206, 106) + "  " + label + "  " + icetea::style::fg_rgb(ver, 125, 207, 255) + "\r\n";
+    }
+    return "    " + icetea::style::dim("○ ...  " + label + "  " + ver) + "\r\n";
+};
+
+// Chapter 1 (0..119): Intro & icetea::caps zero-latency capability discovery.
+fun[] ch01_caps(t: int): str = {
+    var pct: int = clamp((t * 100) / 110, 0, 100);
+    var lit_n: int = t / 9;
+    var[mut] out: str = icetea::osc::progress(icetea::osc::PROG_NORMAL, pct)
+        + hdr("1/12", "icetea::caps — Zero-Latency $TERM_EXT_OSC Detection", "0ms probe")
+        + "\r\n  " + icetea::style::fg_rgb(icetea::style::sized("ICETEA v0.6", 3), 122, 162, 247)
+        + "\r\n\r\n\r\n"
+        + "  " + icetea::style::fg_rgb("GPU-accelerated FOL TUI framework for Wayland & Bare-Metal DRM/KMS", 192, 202, 245) + "\r\n\r\n";
+
+    var[mut] card: icetea::canvas::RectOpts = icetea::canvas::rect_opts("c1_bg", 3, 7, 54, 15, "#1a1e30");
+    card.fill2 = "#22273d"; card.grad = icetea::canvas::GRAD_VERT; card.stroke = "#7aa2f7"; card.sw = 2; card.r = 12; card.shadow = 12; card.z = 0 - 1;
+    out = out + icetea::canvas::rect([bor]card);
+
+    var[mut] card2: icetea::canvas::RectOpts = icetea::canvas::rect_opts("c1_r", 60, 7, 36, 15, "#1a1e30");
+    card2.stroke = "#9ece6a"; card2.sw = 2; card2.r = 12; card2.shadow = 12; card2.z = 0 - 1;
+    out = out + icetea::canvas::rect([bor]card2);
+
+    out = out + icetea::cursor_to(9, 1)
+        + cap_row("OSC 44000 Capability Query ", "v1", lit_n >= 1)
+        + cap_row("OSC 44001 Cell Introspect  ", "v1", lit_n >= 2)
+        + cap_row("OSC 44100 Palette Spaces   ", "v1", lit_n >= 3)
+        + cap_row("OSC 44101 Per-Cell Opacity ", "v2", lit_n >= 4)
+        + cap_row("OSC 44102 Stretch Lines    ", "v1", lit_n >= 5)
+        + cap_row("OSC 44103 Pixel Borders    ", "v1", lit_n >= 6)
+        + cap_row("OSC 44200-4 Multi-Layer GPU", "v2", lit_n >= 7)
+        + cap_row("OSC 44300 GPU Vector Canvas", "v1", lit_n >= 8)
+        + cap_row("OSC 44400-1 Status & Events", "v1", lit_n >= 9)
+        + cap_row("Kitty Graphics (APC G)     ", "OK", lit_n >= 10)
+        + cap_row("Synchronized Output (?2026)", "OK", lit_n >= 11);
+
+    out = out + icetea::cursor_to(9, 63) + icetea::style::bold(icetea::style::fg_rgb("HOW IT WORKS", 158, 206, 106))
+        + icetea::cursor_to(11, 63) + "1. Reads $TERM_EXT_OSC"
+        + icetea::cursor_to(12, 63) + "   at startup (0 RTT)."
+        + icetea::cursor_to(14, 63) + "2. Enables GPU layers,"
+        + icetea::cursor_to(15, 63) + "   blur & vectors on term."
+        + icetea::cursor_to(17, 63) + "3. Degrades cleanly on"
+        + icetea::cursor_to(18, 63) + "   plain xterm/alacritty."
+        + icetea::cursor_to(20, 63) + icetea::style::fg_rgb("● Active: " + std::fmt::int_to_str(clamp(lit_n, 0, 11)) + "/11", 125, 207, 255);
+    return out;
+};
+
+// Chapter 2 (120..251): icetea::style — OSC 66 sizing, styled underlines, OSC 44101 opacity + Compiler Diagnostic use case.
+fun[] ch02_style(t: int): str = {
+    var[mut] out: str = icetea::osc::progress_clear()
+        + hdr("2/12", "icetea::style — OSC 66 Sizing, SGR 4:x Underlines & OSC 44101 Opacity", "Typography")
+        + "\r\n  " + icetea::style::fg_rgb(icetea::style::sized("2x OSC 66 Section Heading", 2), 187, 154, 247) + "\r\n\r\n"
+        + "  " + icetea::style::fg_rgb(icetea::style::sized("3x DISPLAY", 3), 158, 206, 106) + "\r\n\r\n\r\n";
+
+    var pulse: int = tri_wave(t * 2, 48);
+    var err_r: int = 180 + (pulse * 75) / 100;
+    out = out + "  Underlines: "
+        + icetea::style::underline_styled_rgb("Single", 1, 192, 202, 245) + "  "
+        + icetea::style::underline_styled_rgb("Double", 2, 158, 206, 106) + "  "
+        + icetea::style::underline_curly_rgb("Curly Error", err_r, 90, 120) + "  "
+        + icetea::style::underline_styled_rgb("Dotted Hint", 4, 125, 207, 255) + "  "
+        + icetea::style::underline_styled_rgb("Dashed Warn", 5, 224, 175, 104) + "\r\n\r\n";
+
+    out = out + "  OSC 44101 v2 Opacity Wave (fg + bg alpha):\r\n  ";
+    var[mut] i: int = 0;
+    loop (i < 10) {
+        var w: int = tri_wave(t * 2 + i * 6, 54);
+        var ba: int = 15 + (w * 85) / 100;
+        var fa: int = 40 + (w * 60) / 100;
+        out = out + icetea::style::with_alpha(icetea::style::bg_rgb(" " + std::fmt::int_to_str(ba) + "% ", 122, 162, 247), fa, ba) + " ";
+        i = i + 1;
+    }
+
+    // Use Case: Rich compiler diagnostic box using curly/dotted/dashed underlines & dimmed stack trace.
+    var[mut] dc: icetea::canvas::RectOpts = icetea::canvas::rect_opts("diag_card", 3, 15, 92, 9, "#1c1f2e");
+    dc.stroke = "#f7768e"; dc.sw = 1; dc.r = 10; dc.shadow = 10; dc.z = 0 - 1;
+    out = out + icetea::canvas::rect([bor]dc);
+
+    out = out + icetea::cursor_to(17, 6) + icetea::style::bold(icetea::style::fg_rgb("USE CASE · Compiler Diagnostic Renderer", 247, 118, 142))
+        + icetea::cursor_to(19, 6) + icetea::style::with_alpha("  41 │ var cfg: LayerCfg = default_cfg();", 45, 0)
+        + icetea::cursor_to(20, 6) + "  42 │ var out: str = layer::cfg(\"hud\", "
+        + icetea::style::underline_curly_rgb("cfg_missing_bor", err_r, 100, 130) + ");   "
+        + icetea::style::fg_rgb("← expected [bor]LayerCfg", 247, 118, 142)
+        + icetea::cursor_to(21, 6) + "  43 │ " + icetea::style::underline_styled_rgb("hint: pass [bor]cfg to borrow without moving", 4, 125, 207, 255)
+        + icetea::cursor_to(22, 6) + icetea::style::with_alpha("  44 │ note: warning — unused variable `prev_z` ", 65, 0)
+        + icetea::style::underline_styled_rgb("(W012)", 5, 224, 175, 104);
+    return out;
+};
+
+// Chapter 3 (252..383): icetea::osc — Stretch 44102, Progress 9;4, Lifecycle 44400, Events 44401, Links 8, Pointer 22.
+fun[] ch03_osc(t: int): str = {
+    var phase: int = (t / 33) % 4;
+    var pct: int = clamp(((t % 33) * 100) / 30, 5, 100);
+    var[mut] pstate: int = icetea::osc::PROG_NORMAL;
+    var[mut] plabel: str = "NORMAL";
+    var[mut] life: str = icetea::osc::LIFE_WORKING;
+    var[mut] lnote: str = "compiling 76 examples";
+    var[mut] ptr_s: str = icetea::osc::PTR_PROGRESS;
+    if (phase == 1) {
+        pstate = icetea::osc::PROG_INDETERMINATE; plabel = "INDETERMINATE";
+        life = icetea::osc::LIFE_WORKING; lnote = "running unit test suite";
+        ptr_s = icetea::osc::PTR_WAIT;
+    } else if (phase == 2) {
+        pstate = icetea::osc::PROG_PAUSED; plabel = "PAUSED";
+        life = icetea::osc::LIFE_BLOCKED; lnote = "awaiting deploy approval";
+        ptr_s = icetea::osc::PTR_POINTER;
+    } else if (phase == 3) {
+        pstate = icetea::osc::PROG_NORMAL; pct = 100; plabel = "COMPLETE (100%)";
+        life = icetea::osc::LIFE_DONE; lnote = "release v0.6.0 ready";
+        ptr_s = icetea::osc::PTR_DEFAULT;
+    }
+
+    var[mut] out: str = icetea::osc::progress(pstate, pct)
+        + icetea::osc::lifecycle(life, lnote)
+        + icetea::osc::pointer(ptr_s)
+        + icetea::osc::event_emit("ci.stage", "{\"phase\":" + std::fmt::int_to_str(phase) + ",\"pct\":" + std::fmt::int_to_str(pct) + "}")
+        + hdr("3/12", "icetea::osc — Progress, Lifecycle, Events, Hyperlinks & Stretch", "OSC Suite")
+        + "\r\n  " + icetea::style::stretch_line(
+            icetea::style::bold(icetea::style::fg_rgb("USE CASE · CI/CD Pipeline Runner ", 125, 207, 255)),
+            "═",
+            " " + icetea::style::fg_rgb("OSC 44102 Elastic Rule", 224, 175, 104)
+        ) + "\r\n\r\n";
+
+    var[mut] c1: icetea::canvas::RectOpts = icetea::canvas::rect_opts("ci1", 3, 5, 45, 10, "#1c2033");
+    c1.stroke = "#7aa2f7"; c1.sw = 1; c1.r = 10; c1.z = 0 - 1;
+    var[mut] c2: icetea::canvas::RectOpts = icetea::canvas::rect_opts("ci2", 51, 5, 45, 10, "#1c2033");
+    c2.stroke = "#bb9af7"; c2.sw = 1; c2.r = 10; c2.z = 0 - 1;
+    var[mut] c3: icetea::canvas::RectOpts = icetea::canvas::rect_opts("ci3", 3, 17, 93, 7, "#181d2c");
+    c3.stroke = "#9ece6a"; c3.sw = 1; c3.r = 10; c3.z = 0 - 1;
+    out = out + icetea::canvas::rect([bor]c1) + icetea::canvas::rect([bor]c2) + icetea::canvas::rect([bor]c3);
+
+    out = out + icetea::cursor_to(7, 6) + icetea::style::bold(icetea::style::fg_rgb("OSC 9;4 Top Window Progress Bar", 122, 162, 247))
+        + icetea::cursor_to(9, 6) + "State   : " + icetea::style::fg_rgb(plabel, 224, 175, 104)
+        + icetea::cursor_to(10, 6) + "Percent : " + icetea::style::fg_rgb(std::fmt::int_to_str(pct) + "%", 158, 206, 106)
+        + icetea::cursor_to(12, 6) + icetea::style::bold(icetea::style::fg_rgb("OSC 22 Mouse Pointer Shape", 125, 207, 255))
+        + icetea::cursor_to(13, 6) + "Cursor  : " + icetea::style::fg_rgb(ptr_s, 187, 154, 247);
+
+    out = out + icetea::cursor_to(7, 54) + icetea::style::bold(icetea::style::fg_rgb("OSC 44400 Lifecycle Signal", 187, 154, 247))
+        + icetea::cursor_to(9, 54) + "Status  : " + icetea::style::fg_rgb(life, 158, 206, 106)
+        + icetea::cursor_to(10, 54) + "Note    : " + lnote
+        + icetea::cursor_to(12, 54) + icetea::style::bold(icetea::style::fg_rgb("OSC 8 Clickable Links", 125, 207, 255))
+        + icetea::cursor_to(13, 54) + "PR #42  : " + icetea::style::fg_rgb(icetea::osc::hyperlink("https://github.com/fol-libs/icetea", "fol-libs/icetea"), 125, 207, 255);
+
+    out = out + icetea::cursor_to(19, 6) + icetea::style::bold(icetea::style::fg_rgb("OSC 44401 Semantic Event Bus Stream (JSON → Lua / IPC)", 158, 206, 106))
+        + icetea::cursor_to(21, 6) + icetea::style::fg_rgb("→ 44401;emit;ci.stage;", 122, 162, 247)
+        + "{\"phase\":" + std::fmt::int_to_str(phase) + ",\"state\":\"" + life + "\",\"pct\":" + std::fmt::int_to_str(pct) + "}"
+        + icetea::cursor_to(22, 6) + icetea::style::dim("Also included: OSC 21/30001/30101 colors, OSC 52/5522 clipboard, OSC 99 notifications, OSC 44100 namespaces");
+    return out;
+};
+
+// Chapter 4 (384..515): icetea::border — OSC 44103 Per-Cell Pixel Borders + Data Grid Use Case.
+fun[] ch04_border(t: int): str = {
+    var active_row: int = 12 + ((t / 14) % 7);
+    var[mut] out: str = icetea::osc::progress_clear()
+        + hdr("4/12", "icetea::border — OSC 44103 Independent Per-Cell Pixel Borders", "1px Crisp UI");
+
+    // Top strip: 4 independent border styles without consuming extra cells!
+    out = out + icetea::cursor_to(4, 5) + icetea::style::bold(icetea::style::fg_rgb("Zero-Cell-Waste Border Styles:", 125, 207, 255))
+        + icetea::border::box("", 4, 5, 20, 3, "#7aa2f7", 2, 100, icetea::border::STYLE_SOLID)
+        + icetea::cursor_to(7, 8) + "SOLID (2px)"
+        + icetea::border::box("", 27, 5, 20, 3, "#f7768e", 2, 100, icetea::border::STYLE_DASHED)
+        + icetea::cursor_to(7, 30) + "DASHED (2px)"
+        + icetea::border::box("", 50, 5, 20, 3, "#9ece6a", 2, 100, icetea::border::STYLE_DOTTED)
+        + icetea::cursor_to(7, 53) + "DOTTED (2px)"
+        + icetea::border::box("", 73, 5, 22, 3, "#bb9af7", 2, 100, icetea::border::STYLE_DOUBLE)
+        + icetea::cursor_to(7, 77) + "DOUBLE (2px)";
+
+    // Use Case: Crisp Financial / Metrics Spreadsheet Grid via border::grid + active row highlight.
+    out = out + icetea::cursor_to(10, 5) + icetea::style::bold(icetea::style::fg_rgb("USE CASE · Pixel-Bordered Live Cluster Table (border::grid + border::hline)", 158, 206, 106))
+        + icetea::border::box("", 4, 11, 91, 10, "#3b4261", 1, 100, icetea::border::STYLE_SOLID)
+        + icetea::border::hline("", 4, 12, 91, "b", "#7aa2f7", 2)
+        + icetea::border::vline("", 24, 11, 10, "r", "#3b4261", 1)
+        + icetea::border::vline("", 42, 11, 10, "r", "#3b4261", 1)
+        + icetea::border::vline("", 60, 11, 10, "r", "#3b4261", 1)
+        + icetea::border::vline("", 78, 11, 10, "r", "#3b4261", 1);
+
+    out = out + icetea::cursor_to(12, 6) + icetea::style::bold("SERVICE")
+        + icetea::cursor_to(12, 27) + icetea::style::bold("STATUS")
+        + icetea::cursor_to(12, 45) + icetea::style::bold("LATENCY")
+        + icetea::cursor_to(12, 63) + icetea::style::bold("MEMORY")
+        + icetea::cursor_to(12, 81) + icetea::style::bold("UPTIME");
+
+    var lat_jit: int = (t % 7);
+    out = out
+        + icetea::cursor_to(14, 6) + "kms-compositor" + icetea::cursor_to(14, 27) + icetea::style::fg_rgb("● healthy", 158, 206, 106) + icetea::cursor_to(14, 45) + std::fmt::int_to_str(1 + (lat_jit % 2)) + ".4 ms" + icetea::cursor_to(14, 63) + "42.1 MiB" + icetea::cursor_to(14, 81) + "14d 06h"
+        + icetea::cursor_to(15, 6) + "wayland-client" + icetea::cursor_to(15, 27) + icetea::style::fg_rgb("● healthy", 158, 206, 106) + icetea::cursor_to(15, 45) + std::fmt::int_to_str(2 + (lat_jit % 3)) + ".1 ms" + icetea::cursor_to(15, 63) + "38.6 MiB" + icetea::cursor_to(15, 81) + "14d 06h"
+        + icetea::cursor_to(16, 6) + "buzz-shaper   " + icetea::cursor_to(16, 27) + icetea::style::fg_rgb("● healthy", 158, 206, 106) + icetea::cursor_to(16, 45) + "0." + std::fmt::int_to_str(3 + lat_jit) + " ms" + icetea::cursor_to(16, 63) + "14.2 MiB" + icetea::cursor_to(16, 81) + "14d 06h"
+        + icetea::cursor_to(17, 6) + "luna-lua-vm   " + icetea::cursor_to(17, 27) + icetea::style::fg_rgb("● healthy", 158, 206, 106) + icetea::cursor_to(17, 45) + "0." + std::fmt::int_to_str(1 + (lat_jit % 4)) + " ms" + icetea::cursor_to(17, 63) + " 9.8 MiB" + icetea::cursor_to(17, 81) + "14d 06h"
+        + icetea::cursor_to(18, 6) + "kitty-gfx-tex " + icetea::cursor_to(18, 27) + icetea::style::fg_rgb("● streaming", 125, 207, 255) + icetea::cursor_to(18, 45) + "4." + std::fmt::int_to_str(lat_jit) + " ms" + icetea::cursor_to(18, 63) + "64.0 MiB" + icetea::cursor_to(18, 81) + "02h 18m"
+        + icetea::cursor_to(19, 6) + "tioccons-boot " + icetea::cursor_to(19, 27) + icetea::style::fg_rgb("● active", 224, 175, 104) + icetea::cursor_to(19, 45) + "0.2 ms" + icetea::cursor_to(19, 63) + " 1.2 MiB" + icetea::cursor_to(19, 81) + "14d 06h"
+        + icetea::cursor_to(20, 6) + "icetea-ipc    " + icetea::cursor_to(20, 27) + icetea::style::fg_rgb("● healthy", 158, 206, 106) + icetea::cursor_to(20, 45) + "0.5 ms" + icetea::cursor_to(20, 63) + " 4.4 MiB" + icetea::cursor_to(20, 81) + "14d 06h";
+
+    // Gliding 2px cyan pixel-border selection cursor over the active row!
+    out = out + icetea::border::box("", 4, active_row + 1, 91, 1, "#7dcfff", 2, 100, icetea::border::STYLE_SOLID);
+    out = out + icetea::cursor_to(23, 5) + icetea::style::dim("1px pixel dividers sit on cell edges — zero box-drawing characters, 100% copy-paste clean!");
+    return out;
+};
+
+// Chapter 5 (516..647): icetea::canvas — OSC 44300 GPU Vector Primitives & Real-Time Telemetry Use Case.
+fun[] ch05_canvas(t: int): str = {
+    var cpu_p: int = 24 + (tri_wave(t * 2, 72) * 68) / 100;
+    var ram_p: int = 48 + (tri_wave(t + 20, 90) * 34) / 100;
+    var gpu_p: int = 18 + (tri_wave(t * 3, 66) * 78) / 100;
+
+    var[mut] out: str = hdr("5/12", "icetea::canvas — OSC 44300 GPU Vector Primitives & Telemetry", "SDF Vectors");
+
+    var[mut] c1: icetea::canvas::RectOpts = icetea::canvas::rect_opts("cv_rings", 3, 3, 58, 12, "#1c2033");
+    c1.fill2 = "#252b42"; c1.grad = icetea::canvas::GRAD_VERT; c1.stroke = "#7aa2f7"; c1.sw = 2; c1.r = 14; c1.shadow = 14; c1.z = 0 - 1;
+    var[mut] c2: icetea::canvas::RectOpts = icetea::canvas::rect_opts("cv_bars", 64, 3, 33, 12, "#1c2033");
+    c2.fill2 = "#23293e"; c2.grad = icetea::canvas::GRAD_VERT; c2.stroke = "#9ece6a"; c2.sw = 2; c2.r = 14; c2.shadow = 14; c2.z = 0 - 1;
+    var[mut] c3: icetea::canvas::RectOpts = icetea::canvas::rect_opts("cv_pipe", 3, 17, 94, 7, "#191d2e");
+    c3.stroke = "#bb9af7"; c3.sw = 1; c3.r = 12; c3.shadow = 10; c3.z = 0 - 1;
+    out = out + icetea::canvas::rect([bor]c1) + icetea::canvas::rect([bor]c2) + icetea::canvas::rect([bor]c3);
+
+    var[mut] r1: icetea::canvas::RingOpts = icetea::canvas::ring_opts("rg_cpu", 6, 5, 12, 7, "#7dcfff", cpu_p);
+    r1.fill = "#292e42"; r1.sw = 6; r1.z = 2;
+    var[mut] r2: icetea::canvas::RingOpts = icetea::canvas::ring_opts("rg_ram", 25, 5, 12, 7, "#9ece6a", ram_p);
+    r2.fill = "#292e42"; r2.sw = 6; r2.z = 2;
+    var[mut] r3: icetea::canvas::RingOpts = icetea::canvas::ring_opts("rg_gpu", 44, 5, 12, 7, "#f7768e", gpu_p);
+    r3.fill = "#292e42"; r3.sw = 6; r3.z = 2;
+    out = out + icetea::canvas::ring([bor]r1) + icetea::canvas::ring([bor]r2) + icetea::canvas::ring([bor]r3);
+
+    out = out + icetea::cursor_to(13, 8) + icetea::style::bold(icetea::style::fg_rgb("CPU " + std::fmt::int_to_str(cpu_p) + "%", 125, 207, 255))
+        + icetea::cursor_to(13, 27) + icetea::style::bold(icetea::style::fg_rgb("RAM " + std::fmt::int_to_str(ram_p) + "%", 158, 206, 106))
+        + icetea::cursor_to(13, 46) + icetea::style::bold(icetea::style::fg_rgb("GPU " + std::fmt::int_to_str(gpu_p) + "%", 247, 118, 142));
+
+    // Right card: 4 animated GPU rounded telemetry bars.
+    out = out + icetea::cursor_to(5, 67) + icetea::style::bold(icetea::style::fg_rgb("THERMAL & IO", 158, 206, 106));
+    var[mut] b1: icetea::canvas::RectOpts = icetea::canvas::rect_opts("tb1", 67, 6, 6 + (cpu_p * 20) / 100, 1, "#7aa2f7"); b1.r = 4; b1.z = 2;
+    var[mut] b2: icetea::canvas::RectOpts = icetea::canvas::rect_opts("tb2", 67, 8, 6 + (ram_p * 20) / 100, 1, "#9ece6a"); b2.r = 4; b2.z = 2;
+    var[mut] b3: icetea::canvas::RectOpts = icetea::canvas::rect_opts("tb3", 67, 10, 6 + (gpu_p * 20) / 100, 1, "#f7768e"); b3.r = 4; b3.z = 2;
+    var[mut] b4: icetea::canvas::RectOpts = icetea::canvas::rect_opts("tb4", 67, 12, 8 + (tri_wave(t * 2 + 15, 50) * 18) / 100, 1, "#e0af68"); b4.r = 4; b4.z = 2;
+    out = out + icetea::canvas::rect([bor]b1) + icetea::canvas::rect([bor]b2) + icetea::canvas::rect([bor]b3) + icetea::canvas::rect([bor]b4);
+
+    // Bottom card: animated GPU pipeline node graph with traveling pulse dot!
+    out = out + icetea::cursor_to(19, 6) + icetea::style::bold(icetea::style::fg_rgb("USE CASE · Live Render Pipeline Graph (canvas::line + canvas::circle)", 187, 154, 247));
+    var[mut] l1: icetea::canvas::LineOpts = icetea::canvas::line_opts("pl1", 16, 21, 35, 21, "#7aa2f7", 3);
+    var[mut] l2: icetea::canvas::LineOpts = icetea::canvas::line_opts("pl2", 42, 21, 61, 21, "#9ece6a", 3);
+    var[mut] l3: icetea::canvas::LineOpts = icetea::canvas::line_opts("pl3", 68, 21, 86, 21, "#e0af68", 3);
+    var[mut] n1: icetea::canvas::CircleOpts = icetea::canvas::circle_opts("nd1", 12, 20, 4, 2, "#7aa2f7"); n1.z = 3;
+    var[mut] n2: icetea::canvas::CircleOpts = icetea::canvas::circle_opts("nd2", 37, 20, 4, 2, "#9ece6a"); n2.z = 3;
+    var[mut] n3: icetea::canvas::CircleOpts = icetea::canvas::circle_opts("nd3", 63, 20, 4, 2, "#e0af68"); n3.z = 3;
+    var[mut] n4: icetea::canvas::CircleOpts = icetea::canvas::circle_opts("nd4", 87, 20, 4, 2, "#f7768e"); n4.z = 3;
+    var pulse_x: int = 14 + ((t * 2) % 74);
+    var[mut] pd: icetea::canvas::CircleOpts = icetea::canvas::circle_opts("pdot", pulse_x, 20, 2, 2, "#ffffff"); pd.z = 5;
+    out = out + icetea::canvas::line([bor]l1) + icetea::canvas::line([bor]l2) + icetea::canvas::line([bor]l3)
+        + icetea::canvas::circle([bor]n1) + icetea::canvas::circle([bor]n2) + icetea::canvas::circle([bor]n3) + icetea::canvas::circle([bor]n4)
+        + icetea::canvas::circle([bor]pd);
+
+    out = out + icetea::cursor_to(23, 11) + "VT Parse" + icetea::cursor_to(23, 35) + "buzz Shape"
+        + icetea::cursor_to(23, 61) + "GLES3 Pass" + icetea::cursor_to(23, 84) + "DRM Flip";
+    return out;
+};
+
+// Chapter 6 (648..791): icetea::layer Part 1 — Underlays (z<0), Inline Ghost Overlay, Z-Swap & Affine Scaling.
+fun[] ch06_layers_z(t: int): str = {
+    var scale_pct: int = 96 + (tri_wave(t, 60) * 24) / 100;
+    var front_a: bol = ((t / 48) % 2) == 0;
+    var z_blue: int = 210;
+    var z_purple: int = 240;
+    var focus_lbl: str = "Card B (z=240) on top";
+    if (front_a) { z_blue = 240; z_purple = 210; focus_lbl = "Card A (z=240) on top"; }
+
+    var[mut] out: str = hdr("6/12", "icetea::layer (1/3) — Underlays (z<0), Z-Order & Affine GPU Scale", focus_lbl);
+
+    // Layer 0 source code lines with underlay card behind them + inline ghost text overlay!
+    out = out + icetea::cursor_to(5, 6) + icetea::style::bold(icetea::style::fg_rgb("Layer 0 Source Buffer (above z=-50 underlay):", 125, 207, 255))
+        + icetea::cursor_to(7, 6) + "01  pro[] update(m: Model, msg: Msg): Model = {"
+        + icetea::cursor_to(8, 6) + "02      if (msg.kind == MSG_TICK) {"
+        + icetea::cursor_to(9, 6) + "03          m.frame = m.frame + 1;"
+        + icetea::cursor_to(10, 6) + "04          return m;"
+        + icetea::cursor_to(11, 6) + "05      }"
+        + icetea::cursor_to(12, 6) + "06      return m;"
+        + icetea::cursor_to(13, 6) + "07  };";
+
+    // Underlay highlight band behind active line (z = -50).
+    var hl_row: int = 6 + ((t / 14) % 7);
+    var[mut] ucard: icetea::layer::LayerCfg = icetea::layer::default_cfg();
+    ucard.rx = "3c"; ucard.ry = "3c"; ucard.rw = "54c"; ucard.rh = "13c";
+    ucard.clip = 1; ucard.panel_bg = "#1b2038"; ucard.panel_a = 92; ucard.radius = 12; ucard.shadow = 12; ucard.shadow_a = 42;
+    out = out + icetea::layer::alloc("ed_under", icetea::layer::Z_UNDERLAY, true)
+        + icetea::layer::cfg("ed_under", [bor]ucard)
+        + icetea::border::box("ed_under", 0, 0, 54, 13, "#3b4261", 1, 80, icetea::border::STYLE_ROUNDED);
+
+    var[mut] uline: icetea::layer::LayerCfg = icetea::layer::default_cfg();
+    uline.rx = "4c"; uline.ry = std::fmt::int_to_str(hl_row) + "c"; uline.rw = "52c"; uline.rh = "1c";
+    uline.panel_bg = "#2e3c64"; uline.panel_a = 75; uline.radius = 4;
+    out = out + icetea::layer::alloc("ed_hl", icetea::layer::Z_UNDERLAY + 10, true)
+        + icetea::layer::cfg("ed_hl", [bor]uline);
+
+    // Inline overlay ghost-type annotation on z = 50 (never mutates layer 0 text!).
+    var[mut] gh: icetea::layer::LayerCfg = icetea::layer::default_cfg();
+    gh.rx = "38c"; gh.ry = "8c"; gh.rw = "17c"; gh.rh = "1c";
+    gh.local = 1; gh.own_cursor = 1; gh.panel_bg = "#1f2e25"; gh.panel_a = 90; gh.radius = 4;
+    out = out + icetea::layer::alloc("ghost", icetea::layer::Z_INLINE, true)
+        + icetea::layer::cfg("ghost", [bor]gh)
+        + icetea::layer::use_begin("ghost") + icetea::cursor_to(1, 2) + icetea::style::fg_rgb("/* i64 · inline */", 158, 206, 106) + icetea::layer::use_end();
+
+    // Right side: Affine GPU Scaling card pulsing smoothly!
+    var[mut] sc: icetea::layer::LayerCfg = icetea::layer::default_cfg();
+    sc.rx = "61c"; sc.ry = "4c"; sc.rw = "32c"; sc.rh = "7c";
+    sc.clip = 1; sc.local = 1; sc.own_cursor = 1;
+    sc.panel_bg = "#2a1f3d"; sc.panel_a = 94; sc.radius = 12; sc.shadow = 14; sc.shadow_a = 48;
+    sc.sx = scale_pct; sc.sy = scale_pct;
+    out = out + icetea::layer::alloc("scale_card", icetea::layer::Z_PANEL, true)
+        + icetea::layer::cfg("scale_card", [bor]sc)
+        + icetea::layer::use_begin("scale_card")
+        + icetea::cursor_to(2, 3) + icetea::style::bold(icetea::style::fg_rgb("AFFINE GPU SCALE", 187, 154, 247))
+        + icetea::cursor_to(4, 3) + "sx=" + std::fmt::int_to_str(scale_pct) + "%  sy=" + std::fmt::int_to_str(scale_pct) + "%"
+        + icetea::cursor_to(6, 3) + icetea::style::dim("Smooth sub-pixel zoom")
+        + icetea::layer::use_end()
+        + icetea::border::box("scale_card", 0, 0, 32, 7, "#bb9af7", 1, 85, icetea::border::STYLE_ROUNDED);
+
+    // Bottom overlapping z-order cards dynamically swapping foreground focus!
+    var[mut] za: icetea::layer::LayerCfg = icetea::layer::default_cfg();
+    za.rx = "10c"; za.ry = "17c"; za.rw = "34c"; za.rh = "6c";
+    za.clip = 1; za.local = 1; za.own_cursor = 1; za.panel_bg = "#1e3252"; za.panel_a = 94; za.radius = 10; za.shadow = 14; za.shadow_a = 50;
+    out = out + icetea::layer::alloc("z_a", z_blue, true) + icetea::layer::cfg("z_a", [bor]za)
+        + icetea::layer::use_begin("z_a")
+        + icetea::cursor_to(2, 3) + icetea::style::bold(icetea::style::fg_rgb("WINDOW A  (z=" + std::fmt::int_to_str(z_blue) + ")", 125, 207, 255))
+        + icetea::cursor_to(4, 3) + "Signed z-order sorting"
+        + icetea::layer::use_end()
+        + icetea::border::box("z_a", 0, 0, 34, 6, "#7aa2f7", 1, 85, icetea::border::STYLE_ROUNDED);
+
+    var[mut] zb: icetea::layer::LayerCfg = icetea::layer::default_cfg();
+    zb.rx = "32c"; zb.ry = "19c"; zb.rw = "34c"; zb.rh = "6c";
+    zb.clip = 1; zb.local = 1; zb.own_cursor = 1; zb.panel_bg = "#3b2247"; zb.panel_a = 94; zb.radius = 10; zb.shadow = 14; zb.shadow_a = 50;
+    out = out + icetea::layer::alloc("z_b", z_purple, true) + icetea::layer::cfg("z_b", [bor]zb)
+        + icetea::layer::use_begin("z_b")
+        + icetea::cursor_to(2, 3) + icetea::style::bold(icetea::style::fg_rgb("WINDOW B  (z=" + std::fmt::int_to_str(z_purple) + ")", 247, 118, 142))
+        + icetea::cursor_to(4, 3) + "Live z-swap via cfg()"
+        + icetea::layer::use_end()
+        + icetea::border::box("z_b", 0, 0, 34, 6, "#f7768e", 1, 85, icetea::border::STYLE_ROUNDED);
+    return out;
+};
+
+// Chapter 7 (792..923): icetea::layer Part 2 — 13-Tap Frosted Blur & All 5 Blend Modes side by side.
+fun[] ch07_blur_blends(t: int): str = {
+    var gx: int = (tri_wave(t, 76) * 260) / 100;
+    var gy: int = (tri_wave(t + 18, 64) * 90) / 100;
+    var bx: int = (tri_wave(t, 60) * 60) / 100;
+
+    var[mut] out: str = hdr("7/12", "icetea::layer (2/3) — 13-Tap Frosted Glass & All 5 Blend Modes", "GPU Shaders");
+
+    var[mut] row: int = 4;
+    loop (row <= 24) {
+        out = out + icetea::cursor_to(row, 3)
+            + icetea::style::fg_rgb("▓▓▓▓", 247, 118, 142)
+            + icetea::style::fg_rgb("▓▓▓▓", 224, 175, 104)
+            + icetea::style::fg_rgb("▓▓▓▓", 158, 206, 106)
+            + icetea::style::fg_rgb("▓▓▓▓", 125, 207, 255)
+            + icetea::style::fg_rgb("▓▓▓▓", 122, 162, 247)
+            + icetea::style::fg_rgb("▓▓▓▓", 187, 154, 247)
+            + "  GLES3 Live Compositor Backdrop · row " + std::fmt::int_to_str(row) + " · ▓▓▓ "
+            + icetea::style::fg_rgb("████", 247, 118, 142)
+            + icetea::style::fg_rgb("████", 158, 206, 106)
+            + icetea::style::fg_rgb("████", 125, 207, 255);
+        row = row + 1;
+    }
+
+    // Gliding 13-tap Frosted Glass card.
+    var[mut] gc: icetea::layer::LayerCfg = icetea::layer::default_cfg();
+    gc.rx = "4c"; gc.ry = "5c"; gc.rw = "38c"; gc.rh = "10c";
+    gc.tx = std::fmt::int_to_str(gx) + "px";
+    gc.ty = std::fmt::int_to_str(gy) + "px";
+    gc.clip = 1; gc.local = 1; gc.own_cursor = 1;
+    gc.panel_bg = "#1a1b26"; gc.panel_a = 48; gc.radius = 16; gc.backdrop_blur = 16; gc.shadow = 18; gc.shadow_a = 55;
+    out = out + icetea::layer::alloc("frosted", icetea::layer::Z_PANEL + 50, true)
+        + icetea::layer::cfg("frosted", [bor]gc)
+        + icetea::layer::use_begin("frosted")
+        + icetea::cursor_to(2, 4) + icetea::style::bold(icetea::style::fg_rgb("13-TAP FROSTED GLASS", 255, 255, 255))
+        + icetea::cursor_to(4, 4) + icetea::style::fg_rgb("Two-pass separable Gaussian", 125, 207, 255)
+        + icetea::cursor_to(6, 4) + icetea::style::fg_rgb("tx=" + std::fmt::int_to_str(gx) + "px  ty=" + std::fmt::int_to_str(gy) + "px", 158, 206, 106)
+        + icetea::cursor_to(8, 4) + icetea::style::dim("blur=16 · panel_a=48 · r=16")
+        + icetea::layer::use_end()
+        + icetea::border::box("frosted", 0, 0, 38, 10, "#7dcfff", 1, 88, icetea::border::STYLE_ROUNDED);
+
+    // All 5 blend modes stacked cleanly on the right over the colored bands!
+    var[mut] b_over: icetea::layer::LayerCfg = icetea::layer::default_cfg();
+    b_over.rx = "64c"; b_over.ry = "4c"; b_over.rw = "30c"; b_over.rh = "3c"; b_over.tx = std::fmt::int_to_str(bx) + "px";
+    b_over.clip = 1; b_over.local = 1; b_over.own_cursor = 1; b_over.panel_bg = "#2c365c"; b_over.panel_a = 80; b_over.blend = icetea::layer::BLEND_OVER; b_over.radius = 8;
+    out = out + icetea::layer::alloc("bm1", icetea::layer::Z_PANEL, true) + icetea::layer::cfg("bm1", [bor]b_over)
+        + icetea::layer::use_begin("bm1") + icetea::cursor_to(2, 3) + icetea::style::bold("1. BLEND: OVER") + icetea::layer::use_end();
+
+    var[mut] b_add: icetea::layer::LayerCfg = icetea::layer::default_cfg();
+    b_add.rx = "64c"; b_add.ry = "8c"; b_add.rw = "30c"; b_add.rh = "3c"; b_add.tx = std::fmt::int_to_str(bx) + "px";
+    b_add.clip = 1; b_add.local = 1; b_add.own_cursor = 1; b_add.panel_bg = "#30558f"; b_add.panel_a = 80; b_add.blend = icetea::layer::BLEND_ADD; b_add.radius = 8;
+    out = out + icetea::layer::alloc("bm2", icetea::layer::Z_PANEL, true) + icetea::layer::cfg("bm2", [bor]b_add)
+        + icetea::layer::use_begin("bm2") + icetea::cursor_to(2, 3) + icetea::style::bold("2. BLEND: ADD") + icetea::layer::use_end();
+
+    var[mut] b_scr: icetea::layer::LayerCfg = icetea::layer::default_cfg();
+    b_scr.rx = "64c"; b_scr.ry = "12c"; b_scr.rw = "30c"; b_scr.rh = "3c"; b_scr.tx = std::fmt::int_to_str(bx) + "px";
+    b_scr.clip = 1; b_scr.local = 1; b_scr.own_cursor = 1; b_scr.panel_bg = "#2b6e52"; b_scr.panel_a = 82; b_scr.blend = icetea::layer::BLEND_SCREEN; b_scr.radius = 8;
+    out = out + icetea::layer::alloc("bm3", icetea::layer::Z_PANEL, true) + icetea::layer::cfg("bm3", [bor]b_scr)
+        + icetea::layer::use_begin("bm3") + icetea::cursor_to(2, 3) + icetea::style::bold("3. BLEND: SCREEN") + icetea::layer::use_end();
+
+    var[mut] b_mul: icetea::layer::LayerCfg = icetea::layer::default_cfg();
+    b_mul.rx = "64c"; b_mul.ry = "16c"; b_mul.rw = "30c"; b_mul.rh = "3c"; b_mul.tx = std::fmt::int_to_str(bx) + "px";
+    b_mul.clip = 1; b_mul.local = 1; b_mul.own_cursor = 1; b_mul.panel_bg = "#e0af68"; b_mul.panel_a = 85; b_mul.blend = icetea::layer::BLEND_MULTIPLY; b_mul.radius = 8;
+    out = out + icetea::layer::alloc("bm4", icetea::layer::Z_PANEL, true) + icetea::layer::cfg("bm4", [bor]b_mul)
+        + icetea::layer::use_begin("bm4") + icetea::cursor_to(2, 3) + icetea::style::bold("4. BLEND: MULTIPLY") + icetea::layer::use_end();
+
+    var[mut] b_inv: icetea::layer::LayerCfg = icetea::layer::default_cfg();
+    b_inv.rx = "64c"; b_inv.ry = "20c"; b_inv.rw = "30c"; b_inv.rh = "3c"; b_inv.tx = std::fmt::int_to_str(bx) + "px";
+    b_inv.clip = 1; b_inv.local = 1; b_inv.own_cursor = 1; b_inv.panel_bg = "#ffffff"; b_inv.panel_a = 90; b_inv.blend = icetea::layer::BLEND_INVERT; b_inv.radius = 8;
+    out = out + icetea::layer::alloc("bm5", icetea::layer::Z_PANEL, true) + icetea::layer::cfg("bm5", [bor]b_inv)
+        + icetea::layer::use_begin("bm5") + icetea::cursor_to(2, 3) + icetea::style::bold("5. BLEND: INVERT") + icetea::layer::use_end();
+    return out;
+};
+
+// Chapter 8 (924..1055): icetea::layer Part 3 — Clipped Smooth ScrollBox + Bulk Copy & Style Patch.
+fun[] ch08_scroll_ops(t: int): str = {
+    var scroll_px: int = (tri_wave(t, 120) * 180) / 100;
+    var hl_line: int = (t / 12) % 6;
+
+    var[mut] out: str = hdr("8/12", "icetea::layer (3/3) — Clipped Sub-Pixel Scroll & Bulk Ops", "scroll_y=" + std::fmt::int_to_str(scroll_px) + "px");
+
+    // Left: ScrollBox with local=1 + clip=1 + rounded corners + smooth sub-pixel scroll_y!
+    var[mut] sb: icetea::ui::ScrollBox = icetea::ui::new_scrollbox("log_scroll", 3, 4, 46, 18);
+    sb.scroll_px = scroll_px;
+    var[mut] logs: str = "";
+    var[mut] ln: int = 1;
+    loop (ln <= 24) {
+        logs = logs + "  [" + std::fmt::int_to_str(ln) + "] "
+            + icetea::style::fg_rgb("INFO", 158, 206, 106) + "  clipped smooth log entry #" + std::fmt::int_to_str(ln) + "\r\n";
+        ln = ln + 1;
+    }
+    out = out + icetea::ui::scrollbox_open([bor]sb, logs);
+
+    // Right top: Source block on layer 0 + live bulk copy & style_rect highlight sweep!
+    out = out + icetea::cursor_to(5, 54) + icetea::style::bold(icetea::style::fg_rgb("Layer 0 Source Block:", 125, 207, 255))
+        + icetea::cursor_to(7, 54) + "const ALPHA = 0.85;"
+        + icetea::cursor_to(8, 54) + "const BLUR  = 16px;"
+        + icetea::cursor_to(9, 54) + "const EASE  = ease-out;"
+        + icetea::cursor_to(10, 54) + "const BLEND = screen;"
+        + icetea::cursor_to(11, 54) + "const CLIP  = rounded;"
+        + icetea::cursor_to(12, 54) + "const FLIP  = vsync;";
+
+    var[mut] prev_c: icetea::layer::LayerCfg = icetea::layer::default_cfg();
+    prev_c.rx = "52c"; prev_c.ry = "14c"; prev_c.rw = "44c"; prev_c.rh = "9c";
+    prev_c.clip = 1; prev_c.panel_bg = "#1f2335"; prev_c.panel_a = 92; prev_c.radius = 12; prev_c.shadow = 12; prev_c.shadow_a = 45;
+    out = out + icetea::layer::alloc("bulk_dst", icetea::layer::Z_PANEL, true)
+        + icetea::layer::cfg("bulk_dst", [bor]prev_c)
+        + icetea::border::box("bulk_dst", 0, 0, 44, 9, "#e0af68", 1, 85, icetea::border::STYLE_ROUNDED)
+        + icetea::layer::put("bulk_dst", 54, 15, "BULK COPY + LIVE STYLE PATCH:", "#e0af68", "", 100, 0, "b")
+        + icetea::layer::copy("0", "bulk_dst", 53, 6, 30, 6, 54, 16, 95, 0)
+        + icetea::layer::style_rect("bulk_dst", 54, 16 + hl_line, 28, 1, "#11111b", "#e0af68", 100, 95);
+    return out;
+};
+
+// Chapter 9 (1056..1199): icetea::ui — Full Interactive IDE Workspace (Drawer + Command Palette + Modal + Toast).
+fun[] ch09_ide_ui(t: int): str = {
+    var dr_p: int = ease_out_pct(t, 18);
+    var pal_show: bol = t >= 18 and t < 68;
+    var pal_sel: int = clamp((t - 22) / 14, 0, 2);
+    var mod_p: int = 0;
+    if (t >= 64 and t < 112) { mod_p = ease_out_pct(t - 64, 14); }
+    else if (t >= 112 and t < 124) { mod_p = 100 - ease_out_pct(t - 112, 12); }
+    var tst_p: int = 0;
+    if (t >= 114) { tst_p = ease_out_pct(t - 114, 14); }
+
+    var[mut] out: str = hdr("9/12", "icetea::ui — Full IDE Workspace (Drawer → Palette → Modal → Toast)", "Use Case");
+
+    var[mut] r: int = 4;
+    loop (r <= 24) {
+        out = out + icetea::cursor_to(r, 4)
+            + icetea::style::dim("  " + std::fmt::int_to_str(r * 10) + " │ fn compose_layer_pass(gpu, screen, pass) -> Result<()> { ... }");
+        r = r + 1;
+    }
+
+    // 1. Left frosted Drawer sliding in smoothly.
+    var dr_tx: int = 0 - ((100 - dr_p) * 240) / 100;
+    var[mut] dc: icetea::layer::LayerCfg = icetea::layer::default_cfg();
+    dc.anchor = "tl"; dc.rw = "24c"; dc.rh = "100vh";
+    dc.tx = std::fmt::int_to_str(dr_tx) + "px";
+    dc.clip = 1; dc.local = 1; dc.own_cursor = 1;
+    dc.panel_bg = "#1a1b26"; dc.panel_a = 90; dc.backdrop_blur = 12; dc.shadow = 16; dc.shadow_a = 50;
+    out = out + icetea::layer::alloc("ide_dr", icetea::layer::Z_DRAWER, true)
+        + icetea::layer::cfg("ide_dr", [bor]dc)
+        + icetea::layer::use_begin("ide_dr")
+        + icetea::cursor_to(2, 3) + icetea::style::bold(icetea::style::fg_rgb("EXPLORER", 187, 154, 247))
+        + icetea::cursor_to(4, 3) + icetea::style::fg_rgb("▾ icetea/src/", 125, 207, 255)
+        + icetea::cursor_to(5, 5) + "caps/lib.fol"
+        + icetea::cursor_to(6, 5) + "osc/lib.fol"
+        + icetea::cursor_to(7, 5) + "layer/lib.fol"
+        + icetea::cursor_to(8, 5) + "border/lib.fol"
+        + icetea::cursor_to(9, 5) + "canvas/lib.fol"
+        + icetea::cursor_to(10, 5) + "gfx/lib.fol"
+        + icetea::cursor_to(11, 5) + icetea::style::fg_rgb("ui/lib.fol ●", 158, 206, 106)
+        + icetea::layer::use_end();
+
+    // 2. Command Palette stepping through 3 commands before opening Modal!
+    if (pal_show) {
+        var[mut] pc: icetea::layer::LayerCfg = icetea::layer::default_cfg();
+        pc.anchor = "tc"; pc.ry = "3c"; pc.rw = "46c"; pc.rh = "7c";
+        pc.clip = 1; pc.local = 1; pc.own_cursor = 1;
+        pc.panel_bg = "#1f2335"; pc.panel_a = 94; pc.radius = 12; pc.backdrop_blur = 12; pc.shadow = 16; pc.shadow_a = 55;
+        var[mut] s0: str = "  Build workspace (release)";
+        var[mut] s1: str = "  Run unit test suite (18 tests)";
+        var[mut] s2: str = "  Deploy icetea v0.6.0";
+        if (pal_sel == 0) { s0 = icetea::style::bg_rgb("▸ Build workspace (release)              ", 61, 89, 161); }
+        else if (pal_sel == 1) { s1 = icetea::style::bg_rgb("▸ Run unit test suite (18 tests)         ", 61, 89, 161); }
+        else { s2 = icetea::style::bg_rgb("▸ Deploy icetea v0.6.0                   ", 61, 89, 161); }
+        out = out + icetea::layer::alloc("ide_pal", icetea::layer::Z_MODAL - 10, true)
+            + icetea::layer::cfg("ide_pal", [bor]pc)
+            + icetea::layer::use_begin("ide_pal")
+            + icetea::cursor_to(2, 3) + icetea::style::fg_rgb("> deploy", 125, 207, 255)
+            + icetea::cursor_to(4, 3) + s0
+            + icetea::cursor_to(5, 3) + s1
+            + icetea::cursor_to(6, 3) + s2
+            + icetea::layer::use_end()
+            + icetea::border::box("ide_pal", 0, 0, 46, 7, "#7dcfff", 1, 85, icetea::border::STYLE_ROUNDED);
+    }
+
+    // 3. Confirmation Modal fading & sliding in with backdrop_dim!
+    if (mod_p > 0) {
+        var mod_ty: int = 0 - ((100 - mod_p) * 44) / 100;
+        var[mut] mc: icetea::layer::LayerCfg = icetea::layer::default_cfg();
+        mc.anchor = "cc"; mc.rw = "46c"; mc.rh = "9c";
+        mc.ty = std::fmt::int_to_str(mod_ty) + "px"; mc.a = mod_p;
+        mc.clip = 1; mc.local = 1; mc.own_cursor = 1; mc.pointer = icetea::layer::PTR_CAPTURE;
+        mc.panel_bg = "#1e1e2e"; mc.panel_a = 96; mc.radius = 12; mc.shadow = 18; mc.shadow_a = 55;
+        mc.backdrop_dim = (mod_p * 48) / 100;
+        out = out + icetea::layer::alloc("ide_mod", icetea::layer::Z_MODAL, true)
+            + icetea::layer::cfg("ide_mod", [bor]mc)
+            + icetea::layer::use_begin("ide_mod")
+            + icetea::cursor_to(2, 4) + icetea::style::bold(icetea::style::fg_rgb("Deploy icetea v0.6.0?", 247, 118, 142))
+            + icetea::cursor_to(4, 4) + "7 new OSC namespaces · 0 test failures."
+            + icetea::cursor_to(5, 4) + icetea::style::dim("Backdrop dims grid & captures pointer.")
+            + icetea::cursor_to(7, 4) + icetea::style::bg_rgb(" [Cancel] ", 49, 50, 68)
+            + "   " + icetea::style::bold(icetea::style::bg_rgb(" [Deploy] ", 158, 206, 106))
+            + icetea::layer::use_end()
+            + icetea::border::box("ide_mod", 0, 0, 46, 9, "#7aa2f7", 1, 85, icetea::border::STYLE_ROUNDED);
+    }
+
+    // 4. Success Toast sliding in from bottom-right!
+    if (tst_p > 0) {
+        var tst_tx: int = ((100 - tst_p) * 360) / 100;
+        var[mut] tc: icetea::layer::LayerCfg = icetea::layer::default_cfg();
+        tc.anchor = "br"; tc.rx = "-2c"; tc.ry = "-1c"; tc.rw = "38c"; tc.rh = "3c";
+        tc.tx = std::fmt::int_to_str(tst_tx) + "px"; tc.a = tst_p;
+        tc.clip = 1; tc.local = 1; tc.own_cursor = 1; tc.pointer = icetea::layer::PTR_NONE;
+        tc.panel_bg = "#1f2335"; tc.panel_a = 90; tc.radius = 10; tc.backdrop_blur = 10; tc.shadow = 14; tc.shadow_a = 45;
+        out = out + icetea::layer::alloc("ide_tst", icetea::layer::Z_TOAST, true)
+            + icetea::layer::cfg("ide_tst", [bor]tc)
+            + icetea::layer::use_begin("ide_tst")
+            + icetea::cursor_to(2, 3) + icetea::style::fg_rgb("● OK", 158, 206, 106) + "  Deployed icetea v0.6.0!"
+            + icetea::layer::use_end()
+            + icetea::border::box("ide_tst", 0, 0, 38, 3, "#9ece6a", 1, 85, icetea::border::STYLE_ROUNDED);
+    }
+    return out;
+};
+
+// Chapter 10 (1200..1319): icetea::gfx — Kitty Graphics Protocol PNG + Live Animated RGBA Stream.
+fun[] ch10_gfx(t: int, mandel_b64: str, plasma_b64: str): str = {
+    var[mut] out: str = hdr("10/12", "icetea::gfx — Kitty Graphics Protocol (PNG + Live RGBA Stream)", "frame " + std::fmt::int_to_str(t + 1) + "/120");
+
+    var[mut] bg1: icetea::canvas::RectOpts = icetea::canvas::rect_opts("gx1", 3, 3, 45, 20, "#191d2e");
+    bg1.stroke = "#7dcfff"; bg1.sw = 1; bg1.r = 12; bg1.shadow = 12; bg1.z = 0 - 1;
+    var[mut] bg2: icetea::canvas::RectOpts = icetea::canvas::rect_opts("gx2", 51, 3, 45, 20, "#191d2e");
+    bg2.stroke = "#bb9af7"; bg2.sw = 1; bg2.r = 12; bg2.shadow = 12; bg2.z = 0 - 1;
+    out = out + icetea::canvas::rect([bor]bg1) + icetea::canvas::rect([bor]bg2);
+
+    out = out + icetea::cursor_to(5, 6) + icetea::style::bold(icetea::style::fg_rgb("Static PNG (gfx::png_file_b64)", 125, 207, 255))
+        + icetea::cursor_to(5, 54) + icetea::style::bold(icetea::style::fg_rgb("Live Animated RGBA (gfx::rgba_b64)", 187, 154, 247));
+
+    if (.len(mandel_b64) > 0) {
+        out = out + icetea::cursor_to(7, 6) + icetea::gfx::png_file_b64(10, 1, mandel_b64, 39, 15, 2);
+    }
+    if (.len(plasma_b64) > 0) {
+        out = out + icetea::cursor_to(7, 54) + icetea::gfx::rgba_b64(20, 1, plasma_b64, 160, 120, 39, 15, 2);
+    }
+    out = out + icetea::cursor_to(25, 4) + icetea::style::dim("USE CASE · Terminal Media Viewer & Scientific Plotter — automatic 4096B chunking (m=1..m=0)");
+    return out;
+};
+
+// Chapter 11 (1320..1439): Full Real-World Use Case — AI Agent & DevOps Mission Control Dashboard.
+fun[] ch11_mission_control(t: int, plasma_b64: str): str = {
+    var prog_p: int = clamp(35 + (t * 65) / 115, 0, 100);
+    var gpu_p: int = 58 + (tri_wave(t * 2, 60) * 36) / 100;
+    var tok_s: int = 112 + (tri_wave(t * 3, 44) * 58) / 100;
+    var sel_ag: int = (t / 24) % 4;
+    var tst_p: int = 0;
+    if (t >= 76) { tst_p = ease_out_pct(t - 76, 14); }
+
+    var[mut] out: str = icetea::osc::progress(icetea::osc::PROG_NORMAL, prog_p)
+        + hdr("11/12", "USE CASE · AI Agent & DevOps Mission Control (All Modules Combined)", std::fmt::int_to_str(tok_s) + " tok/s");
+
+    // Left panel: OSC 44300 GPU ring + load bars.
+    var[mut] lp: icetea::canvas::RectOpts = icetea::canvas::rect_opts("mc_l", 2, 3, 28, 21, "#1a1e30");
+    lp.fill2 = "#22273d"; lp.grad = icetea::canvas::GRAD_VERT; lp.stroke = "#7aa2f7"; lp.sw = 1; lp.r = 12; lp.shadow = 12; lp.z = 0 - 1;
+    var[mut] rg: icetea::canvas::RingOpts = icetea::canvas::ring_opts("mc_rg", 8, 6, 14, 8, "#7dcfff", gpu_p);
+    rg.fill = "#292e42"; rg.sw = 6; rg.z = 2;
+    var[mut] mb1: icetea::canvas::RectOpts = icetea::canvas::rect_opts("mb1", 5, 17, 6 + (prog_p * 16) / 100, 1, "#9ece6a"); mb1.r = 4; mb1.z = 2;
+    var[mut] mb2: icetea::canvas::RectOpts = icetea::canvas::rect_opts("mb2", 5, 20, 6 + (gpu_p * 16) / 100, 1, "#bb9af7"); mb2.r = 4; mb2.z = 2;
+    out = out + icetea::canvas::rect([bor]lp) + icetea::canvas::ring([bor]rg) + icetea::canvas::rect([bor]mb1) + icetea::canvas::rect([bor]mb2);
+
+    out = out + icetea::cursor_to(5, 6) + icetea::style::bold(icetea::style::fg_rgb("GPU CLUSTER", 125, 207, 255))
+        + icetea::cursor_to(15, 9) + icetea::style::bold("GPU " + std::fmt::int_to_str(gpu_p) + "%")
+        + icetea::cursor_to(17, 6) + icetea::style::dim("Pipeline " + std::fmt::int_to_str(prog_p) + "%")
+        + icetea::cursor_to(20, 6) + icetea::style::dim("VRAM Load");
+
+    // Center panel: OSC 44103 pixel-bordered live Agent Queue table.
+    out = out + icetea::border::box("", 32, 3, 41, 13, "#3b4261", 1, 100, icetea::border::STYLE_SOLID)
+        + icetea::border::hline("", 32, 4, 41, "b", "#9ece6a", 2)
+        + icetea::cursor_to(5, 34) + icetea::style::bold("AGENT WORKER") + icetea::cursor_to(5, 56) + icetea::style::bold("LIFECYCLE")
+        + icetea::cursor_to(7, 34) + "builder-kms    " + icetea::cursor_to(7, 56) + icetea::style::fg_rgb("● done", 158, 206, 106)
+        + icetea::cursor_to(9, 34) + "shader-audit   " + icetea::cursor_to(9, 56) + icetea::style::fg_rgb("● working", 125, 207, 255)
+        + icetea::cursor_to(11, 34) + "vm-systemd-qa  " + icetea::cursor_to(11, 56) + icetea::style::fg_rgb("● working", 125, 207, 255)
+        + icetea::cursor_to(13, 34) + "release-gate   " + icetea::cursor_to(13, 56) + icetea::style::fg_rgb("● blocked", 224, 175, 104)
+        + icetea::border::box("", 32, 6 + sel_ag * 2, 41, 2, "#7dcfff", 2, 100, icetea::border::STYLE_SOLID);
+
+    // Center bottom: Live OSC 44101 translucent event log.
+    out = out + icetea::cursor_to(18, 34) + icetea::style::bold(icetea::style::fg_rgb("LIVE EVENT LOG (OSC 44401)", 187, 154, 247))
+        + icetea::cursor_to(20, 34) + icetea::style::with_alpha("[11:08:12] kms-vm boot verified (0 black frames)", 55, 0)
+        + icetea::cursor_to(21, 34) + icetea::style::with_alpha("[11:08:19] icetea test suite: 18/18 passed", 78, 0)
+        + icetea::cursor_to(22, 34) + icetea::style::fg_rgb("[11:08:24] streaming " + std::fmt::int_to_str(tok_s) + " tok/s on GLES3", 158, 206, 106);
+
+    // Right panel: Live Kitty Graphics GPU preview!
+    var[mut] rp: icetea::canvas::RectOpts = icetea::canvas::rect_opts("mc_r", 75, 3, 23, 13, "#1a1e30");
+    rp.stroke = "#bb9af7"; rp.sw = 1; rp.r = 10; rp.z = 0 - 1;
+    out = out + icetea::canvas::rect([bor]rp)
+        + icetea::cursor_to(5, 77) + icetea::style::bold(icetea::style::fg_rgb("LIVE FEED (APC G)", 187, 154, 247));
+    if (.len(plasma_b64) > 0) {
+        out = out + icetea::cursor_to(7, 77) + icetea::gfx::rgba_b64(30, 1, plasma_b64, 160, 120, 19, 8, 2);
+    }
+
+    // Floating frosted Toast when an agent finishes!
+    if (tst_p > 0) {
+        var tst_tx: int = ((100 - tst_p) * 320) / 100;
+        var[mut] tc: icetea::layer::LayerCfg = icetea::layer::default_cfg();
+        tc.anchor = "br"; tc.rx = "-2c"; tc.ry = "-1c"; tc.rw = "36c"; tc.rh = "3c";
+        tc.tx = std::fmt::int_to_str(tst_tx) + "px"; tc.a = tst_p;
+        tc.clip = 1; tc.local = 1; tc.own_cursor = 1;
+        tc.panel_bg = "#1f2335"; tc.panel_a = 90; tc.radius = 10; tc.backdrop_blur = 10; tc.shadow = 14; tc.shadow_a = 50;
+        out = out + icetea::layer::alloc("mc_tst", icetea::layer::Z_TOAST, true)
+            + icetea::layer::cfg("mc_tst", [bor]tc)
+            + icetea::layer::use_begin("mc_tst")
+            + icetea::cursor_to(2, 3) + icetea::style::fg_rgb("● DONE", 158, 206, 106) + "  shader-audit passed!"
+            + icetea::layer::use_end()
+            + icetea::border::box("mc_tst", 0, 0, 36, 3, "#9ece6a", 1, 85, icetea::border::STYLE_ROUNDED);
+    }
+    return out;
+};
+
+// Chapter 12 (1440..1535): Graceful Fallback Comparison + Grand Finale Summary Card.
+fun[] ch12_finale(t: int): str = {
+    var fin_p: int = ease_out_pct(t - 36, 18);
+    var[mut] out: str = icetea::osc::progress_clear()
+        + hdr("12/12", "Graceful Fallback (term vs Plain Terminal) & Summary", "icetea v0.6");
+
+    // Left: Plain terminal fallback rendering (Unicode border + flat compose::place).
+    out = out + icetea::cursor_to(5, 5) + icetea::style::bold(icetea::style::fg_rgb("Plain Terminal Fallback (compose):", 224, 175, 104))
+        + icetea::cursor_to(7, 5) + "╭──────────────────────────────────────╮"
+        + icetea::cursor_to(8, 5) + "│  Confirm Action (flat compose)       │"
+        + icetea::cursor_to(9, 5) + "│  Clean ASCII/Unicode box fallback    │"
+        + icetea::cursor_to(10, 5) + "│  Zero broken escape sequences!       │"
+        + icetea::cursor_to(11, 5) + "╰──────────────────────────────────────╯";
+
+    // Right: Native GPU term rendering (OSC 44200 v2 + blur + shadow + 44103 rounded border).
+    out = out + icetea::cursor_to(5, 52) + icetea::style::bold(icetea::style::fg_rgb("Native term GPU Mode (layers_v2):", 158, 206, 106));
+    var[mut] rc: icetea::layer::LayerCfg = icetea::layer::default_cfg();
+    rc.rx = "51c"; rc.ry = "6c"; rc.rw = "43c"; rc.rh = "6c";
+    rc.clip = 1; rc.local = 1; rc.own_cursor = 1;
+    rc.panel_bg = "#1f2335"; rc.panel_a = 92; rc.radius = 12; rc.backdrop_blur = 12; rc.shadow = 16; rc.shadow_a = 50;
+    out = out + icetea::layer::alloc("fin_gpu", icetea::layer::Z_PANEL, true)
+        + icetea::layer::cfg("fin_gpu", [bor]rc)
+        + icetea::layer::use_begin("fin_gpu")
+        + icetea::cursor_to(2, 3) + icetea::style::bold(icetea::style::fg_rgb("Confirm Action (GPU Layer)", 125, 207, 255))
+        + icetea::cursor_to(4, 3) + "Frosted blur · SDF shadow · smooth anim"
+        + icetea::cursor_to(5, 3) + icetea::style::fg_rgb("Same icetea::ui API, automatic upgrade!", 158, 206, 106)
+        + icetea::layer::use_end()
+        + icetea::border::box("fin_gpu", 0, 0, 43, 6, "#9ece6a", 1, 85, icetea::border::STYLE_ROUNDED);
+
+    // Grand Finale Summary Card fading in smoothly across the bottom!
+    if (fin_p > 0) {
+        var fy: int = ((100 - fin_p) * 32) / 100;
+        var[mut] fc: icetea::layer::LayerCfg = icetea::layer::default_cfg();
+        fc.rx = "8c"; fc.ry = "14c"; fc.rw = "84c"; fc.rh = "10c";
+        fc.ty = std::fmt::int_to_str(fy) + "px"; fc.a = fin_p;
+        fc.clip = 1; fc.local = 1; fc.own_cursor = 1;
+        fc.panel_bg = "#1a1e30"; fc.panel_a = 95; fc.radius = 14; fc.shadow = 18; fc.shadow_a = 55;
+        out = out + icetea::layer::alloc("fin_card", icetea::layer::Z_MODAL, true)
+            + icetea::layer::cfg("fin_card", [bor]fc)
+            + icetea::layer::use_begin("fin_card")
+            + icetea::cursor_to(2, 5) + icetea::style::bold(icetea::style::fg_rgb("ICETEA v0.6  +  TERM v0.7  ·  COMPLETE GPU & OSC TOOLKIT", 122, 162, 247))
+            + icetea::cursor_to(4, 5) + icetea::style::fg_rgb("New:", 158, 206, 106) + "  caps (44000) · osc · layer (4420x) · border (44103) · canvas (44300) · gfx · ui"
+            + icetea::cursor_to(6, 5) + icetea::style::fg_rgb("Ext:", 125, 207, 255) + "  style (66/44101/44102/4:x) · key (OSC replies) · render (Sync ?2026)"
+            + icetea::cursor_to(8, 5) + icetea::style::dim("100% pure FOL · Zero dependencies · Wayland GLES3 & Bare-Metal DRM/KMS")
+            + icetea::layer::use_end()
+            + icetea::border::box("fin_card", 0, 0, 84, 10, "#7aa2f7", 2, 90, icetea::border::STYLE_ROUNDED);
+    }
+    return out;
+};
+
+pro[] render_frame(f: int, mandel_b64: str, plasma_b64: str): int = {
+    var[mut] body: str = "";
+    if (f < 120) { body = ch01_caps(f); }
+    else if (f < 252) { body = ch02_style(f - 120); }
+    else if (f < 384) { body = ch03_osc(f - 252); }
+    else if (f < 516) { body = ch04_border(f - 384); }
+    else if (f < 648) { body = ch05_canvas(f - 516); }
+    else if (f < 792) { body = ch06_layers_z(f - 648); }
+    else if (f < 924) { body = ch07_blur_blends(f - 792); }
+    else if (f < 1056) { body = ch08_scroll_ops(f - 924); }
+    else if (f < 1200) { body = ch09_ide_ui(f - 1056); }
+    else if (f < 1320) { body = ch10_gfx(f - 1200, mandel_b64, plasma_b64); }
+    else if (f < 1440) { body = ch11_mission_control(f - 1320, plasma_b64); }
+    else { body = ch12_finale(f - 1440); }
+
+    var full: str = icetea::osc::sync_begin() + icetea::clear() + icetea::hide_cursor() + body + icetea::osc::sync_end();
+    var written: str = std::io::write(full);
+    return 0;
+};
+
+pro[] main(): int = {
+    var raw0: bol = std::term::raw_mode(true);
+    var f_env: str = std::os::env("ICETEA_FRAME");
+    var mandel_b64: str = std::os::env("ICETEA_MANDEL_B64");
+    var plasma_b64: str = std::os::env("ICETEA_PLASMA_B64");
+    if (.len(f_env) > 0) {
+        var f: int = icetea::osc::parse_int(f_env, 0);
+        render_frame(f, mandel_b64, plasma_b64);
+        var d0: int = icetea::osc::drain_replies_ms(18);
+        var raw1: bol = std::term::raw_mode(false);
+        return 0;
+    }
+    var[mut] f: int = 0;
+    loop (f < 1536) {
+        render_frame(f, mandel_b64, plasma_b64);
+        var _d: int = icetea::osc::drain_replies_ms(5);
+        var _s: int = std::time::sleep_ms(75);
+        f = f + 1;
+    }
+    var cleanup: str = std::io::write(icetea::layer::clear_all() + icetea::border::clear_all() + icetea::canvas::clear() + icetea::gfx::delete_all() + icetea::osc::progress_clear() + icetea::show_cursor());
+    var raw2: bol = std::term::raw_mode(false);
+    return 0;
+};

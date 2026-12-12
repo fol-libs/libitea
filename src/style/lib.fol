@@ -67,3 +67,77 @@ fun[exp] bg_rgb(text: str, r: int, g: int, b: int): str = {
     return "\e[48;2;" + std::fmt::int_to_str(r) + ";" + std::fmt::int_to_str(g)
     + ";" + std::fmt::int_to_str(b) + "m" + text + "\e[0m";
 };
+
+// Styled and colored underlines (SGR 4:1..5 + 58:2::r:g:b).
+
+fun[exp] underline_single(text: str): str = { return "\e[4:1m" + text + "\e[4:0m"; };
+fun[exp] underline_double(text: str): str = { return "\e[4:2m" + text + "\e[4:0m"; };
+fun[exp] underline_curly(text: str): str = { return "\e[4:3m" + text + "\e[4:0m"; };
+fun[exp] underline_dotted(text: str): str = { return "\e[4:4m" + text + "\e[4:0m"; };
+fun[exp] underline_dashed(text: str): str = { return "\e[4:5m" + text + "\e[4:0m"; };
+
+fun[exp] underline_styled_rgb(text: str, style_id: int, r: int, g: int, b: int): str = {
+    return "\e[4:" + std::fmt::int_to_str(style_id)
+        + ";58:2::" + std::fmt::int_to_str(r) + ":" + std::fmt::int_to_str(g) + ":" + std::fmt::int_to_str(b)
+        + "m" + text + "\e[4:0;59m";
+};
+
+fun[exp] underline_curly_rgb(text: str, r: int, g: int, b: int): str = {
+    return underline_styled_rgb(text, 3, r, g, b);
+};
+
+// OSC 44101 v2 per-cell foreground/background opacity (0..100).
+
+fun[exp] alpha_ask(): str = { return "\e]44101;ask\e\\"; };
+
+fun[exp] fg_alpha(pct: int): str = {
+    return "\e]44101;use;fg=" + std::fmt::int_to_str(pct) + "\e\\";
+};
+
+fun[exp] bg_alpha(pct: int): str = {
+    return "\e]44101;use;bg=" + std::fmt::int_to_str(pct) + "\e\\";
+};
+
+fun[exp] alpha(fg_pct: int, bg_pct: int): str = {
+    return "\e]44101;use;fg=" + std::fmt::int_to_str(fg_pct)
+        + ";bg=" + std::fmt::int_to_str(bg_pct) + "\e\\";
+};
+
+fun[exp] alpha_end(): str = { return "\e]44101;end\e\\"; };
+fun[exp] alpha_reset(): str = { return "\e]44101;reset\e\\"; };
+
+fun[exp] with_alpha(text: str, fg_pct: int, bg_pct: int): str = {
+    return alpha(fg_pct, bg_pct) + text + alpha_end();
+};
+
+// OSC 66 Kitty text sizing protocol (scale 1..7 + optional fractional/alignment controls).
+
+fun[exp] sized(text: str, scale: int): str = {
+    return "\e]66;s=" + std::fmt::int_to_str(scale) + ";" + text + "\e\\";
+};
+
+fun[exp] sized_ex(text: str, scale: int, width: int, num: int, den: int, valign: int, halign: int): str = {
+    var[mut] meta: str = "s=" + std::fmt::int_to_str(scale);
+    if (width > 0) { meta = meta + ":w=" + std::fmt::int_to_str(width); }
+    if (num > 0 and den > 0) {
+        meta = meta + ":n=" + std::fmt::int_to_str(num) + ":d=" + std::fmt::int_to_str(den);
+    }
+    if (valign > 0) { meta = meta + ":v=" + std::fmt::int_to_str(valign); }
+    if (halign > 0) { meta = meta + ":h=" + std::fmt::int_to_str(halign); }
+    return "\e]66;" + meta + ";" + text + "\e\\";
+};
+
+// OSC 44102 stretch lines (elastic width fill points that reflow dynamically on resize).
+
+fun[exp] stretch_ask(): str = { return "\e]44102;ask\e\\"; };
+fun[exp] stretch_begin(): str = { return "\e]44102;begin\e\\"; };
+fun[exp] stretch_fill(pattern: str): str = { return "\e]44102;fill;" + pattern + "\e\\"; };
+fun[exp] stretch_end(): str = { return "\e]44102;end\e\\"; };
+
+fun[exp] stretch_line(left: str, pattern: str, right: str): str = {
+    return stretch_begin() + left + stretch_fill(pattern) + right + stretch_end();
+};
+
+fun[exp] stretch_center(left: str, mid: str, right: str, pattern: str): str = {
+    return stretch_begin() + left + stretch_fill(pattern) + mid + stretch_fill(pattern) + right + stretch_end();
+};

@@ -1,0 +1,99 @@
+// OSC 44103 independent per-cell pixel borders (supports layer binding to OSC 44200-44204 v2 layers).
+
+use std: pkg = {"std"};
+use osc: loc = {"../osc"};
+
+con[exp] STYLE_SOLID: str = "solid";
+con[exp] STYLE_DASHED: str = "dashed";
+con[exp] STYLE_DOTTED: str = "dotted";
+con[exp] STYLE_DOUBLE: str = "double";
+con[exp] STYLE_ROUNDED: str = "rounded";
+
+fun[exp] ask(): str = { return osc::emit(osc::OSC_BORDERS, "ask"); };
+
+// Patch independent sides ("t", "r", "b", "l", or combinations like "tl") on a single cell.
+fun[exp] cell(layer_ref: str, x: int, y: int, sides: str, color: str, px: int, alpha_pct: int, style: str): str = {
+    var[mut] b: str = "set";
+    if (.len(layer_ref) > 0) { b = b + ";layer=" + layer_ref; }
+    b = b + ";x=" + std::fmt::int_to_str(x) + ";y=" + std::fmt::int_to_str(y) + ";sides=" + sides;
+    if (.len(color) > 0) { b = b + ";color=" + color; }
+    if (px > 0) { b = b + ";px=" + std::fmt::int_to_str(px); }
+    if (alpha_pct >= 0 and alpha_pct <= 100 and alpha_pct != 100) {
+        b = b + ";a=" + std::fmt::int_to_str(alpha_pct);
+    }
+    if (.len(style) > 0) { b = b + ";style=" + style; }
+    return osc::emit(osc::OSC_BORDERS, b);
+};
+
+// Draw a perimeter pixel border around a rectangle (x, y, w, h).
+fun[exp] box(layer_ref: str, x: int, y: int, w: int, h: int, color: str, px: int, alpha_pct: int, style: str): str = {
+    var[mut] b: str = "box";
+    if (.len(layer_ref) > 0) { b = b + ";layer=" + layer_ref; }
+    b = b + ";x=" + std::fmt::int_to_str(x) + ";y=" + std::fmt::int_to_str(y)
+        + ";w=" + std::fmt::int_to_str(w) + ";h=" + std::fmt::int_to_str(h);
+    if (.len(color) > 0) { b = b + ";color=" + color; }
+    if (px > 0) { b = b + ";px=" + std::fmt::int_to_str(px); }
+    if (alpha_pct >= 0 and alpha_pct <= 100 and alpha_pct != 100) {
+        b = b + ";a=" + std::fmt::int_to_str(alpha_pct);
+    }
+    if (.len(style) > 0) { b = b + ";style=" + style; }
+    return osc::emit(osc::OSC_BORDERS, b);
+};
+
+// Draw a horizontal pixel rule along edge ("t" or "b").
+fun[exp] hline(layer_ref: str, x: int, y: int, length: int, edge: str, color: str, px: int): str = {
+    var[mut] b: str = "hline";
+    if (.len(layer_ref) > 0) { b = b + ";layer=" + layer_ref; }
+    b = b + ";x=" + std::fmt::int_to_str(x) + ";y=" + std::fmt::int_to_str(y)
+        + ";len=" + std::fmt::int_to_str(length) + ";edge=" + edge;
+    if (.len(color) > 0) { b = b + ";color=" + color; }
+    if (px > 0) { b = b + ";px=" + std::fmt::int_to_str(px); }
+    return osc::emit(osc::OSC_BORDERS, b);
+};
+
+// Draw a vertical pixel rule along edge ("l" or "r").
+fun[exp] vline(layer_ref: str, x: int, y: int, length: int, edge: str, color: str, px: int): str = {
+    var[mut] b: str = "vline";
+    if (.len(layer_ref) > 0) { b = b + ";layer=" + layer_ref; }
+    b = b + ";x=" + std::fmt::int_to_str(x) + ";y=" + std::fmt::int_to_str(y)
+        + ";len=" + std::fmt::int_to_str(length) + ";edge=" + edge;
+    if (.len(color) > 0) { b = b + ";color=" + color; }
+    if (px > 0) { b = b + ";px=" + std::fmt::int_to_str(px); }
+    return osc::emit(osc::OSC_BORDERS, b);
+};
+
+// Draw a full cell grid (perimeter + interior dividers).
+fun[exp] grid(layer_ref: str, x: int, y: int, w: int, h: int, color: str, px: int): str = {
+    var[mut] b: str = "grid";
+    if (.len(layer_ref) > 0) { b = b + ";layer=" + layer_ref; }
+    b = b + ";x=" + std::fmt::int_to_str(x) + ";y=" + std::fmt::int_to_str(y)
+        + ";w=" + std::fmt::int_to_str(w) + ";h=" + std::fmt::int_to_str(h);
+    if (.len(color) > 0) { b = b + ";color=" + color; }
+    if (px > 0) { b = b + ";px=" + std::fmt::int_to_str(px); }
+    return osc::emit(osc::OSC_BORDERS, b);
+};
+
+// Pen mode attaches the specified border edges to every subsequently printed cell until use_end().
+fun[exp] use_begin(sides: str, color: str, px: int): str = {
+    var[mut] b: str = "use;sides=" + sides;
+    if (.len(color) > 0) { b = b + ";color=" + color; }
+    if (px > 0) { b = b + ";px=" + std::fmt::int_to_str(px); }
+    return osc::emit(osc::OSC_BORDERS, b);
+};
+
+fun[exp] use_end(): str = { return osc::emit(osc::OSC_BORDERS, "end"); };
+
+fun[exp] del(layer_ref: str, x: int, y: int, sides: str): str = {
+    var[mut] b: str = "del";
+    if (.len(layer_ref) > 0) { b = b + ";layer=" + layer_ref; }
+    b = b + ";x=" + std::fmt::int_to_str(x) + ";y=" + std::fmt::int_to_str(y);
+    if (.len(sides) > 0) { b = b + ";sides=" + sides; }
+    return osc::emit(osc::OSC_BORDERS, b);
+};
+
+fun[exp] clear(layer_ref: str): str = {
+    if (.len(layer_ref) == 0) { return osc::emit(osc::OSC_BORDERS, "clear;all"); }
+    return osc::emit(osc::OSC_BORDERS, "clear;layer=" + layer_ref);
+};
+
+fun[exp] clear_all(): str = { return osc::emit(osc::OSC_BORDERS, "clear;all"); };

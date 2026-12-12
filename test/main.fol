@@ -17,6 +17,7 @@ pro[] expect_true(label: str, ok: bol): int = {
 pro[] main(): int = {
     var[mut] bad: int = 0;
 
+    // Core icetea tests.
     bad = bad + expect_true("nl is crlf", icetea::nl() == "\r\n");
     bad = bad + expect_true("quit key q", icetea::is_quit_key(113));
     bad = bad + expect_true("quit key esc", icetea::is_quit_key(27));
@@ -34,6 +35,122 @@ pro[] main(): int = {
     bad = bad + expect_true("spinner initial frame", icetea::spin::view([bor]sp) == "|");
     sp = icetea::spin::tick([mov]sp);
     bad = bad + expect_true("spinner ticked frame", icetea::spin::view([bor]sp) == "/");
+
+    // Caps detection tests (44xxx + OSC 44000;have reply).
+    var ext_env: str = "44000:1,44001:1,44100:1,44101:2,44102:1,44103:1,44200:2,44201:2,44202:2,44203:2,44204:2,44300:1,44400:1,44401:1";
+    var c_term: icetea::caps::Caps = icetea::caps::from_env(ext_env, "term", "", "xterm-kitty");
+    var c_ssh: icetea::caps::Caps = icetea::caps::from_caps_have_body("have;" + ext_env);
+    var c_plain: icetea::caps::Caps = icetea::caps::from_env("", "xterm", "", "xterm-256color");
+    bad = bad + expect_true(
+        "caps parses TERM_EXT_OSC 44xxx versions and OSC 44000;have replies",
+        icetea::caps::has_caps_query([bor]c_term)
+        and icetea::caps::has_layers_v2([bor]c_term)
+        and icetea::caps::has_vectors([bor]c_term)
+        and icetea::caps::has_borders([bor]c_term)
+        and c_term.opacity == 2 and c_term.kitty_gfx and c_term.sync_output
+        and icetea::caps::has_layers_v2([bor]c_ssh)
+        and not icetea::caps::has_layers([bor]c_plain)
+        and not c_plain.kitty_gfx
+    );
+
+    // OSC framing, reply parser, and standard/Kitty/44xxx OSCs.
+    var rep_st: icetea::osc::OscReply = icetea::osc::parse_reply("\e]44200;alloc;id=7;name=modal\e\\");
+    var rep_bel: icetea::osc::OscReply = icetea::osc::parse_reply("\e]44204;hit;layer=3;name=toast;z=950;lx=4;ly=1\x07");
+    var ar: icetea::layer::AllocReply = icetea::layer::parse_alloc([bor]rep_st);
+    var hr: icetea::layer::HitReply = icetea::layer::parse_hit([bor]rep_bel);
+    bad = bad + expect_true(
+        "osc reply parser handles ST/BEL and typed 44200/44204 alloc/hit replies",
+        rep_st.ok and rep_st.code == 44200 and ar.ok and ar.id == 7 and ar.name == "modal"
+        and rep_bel.ok and rep_bel.code == 44204 and hr.hit and hr.layer == 3 and hr.name == "toast" and hr.z == 950 and hr.lx == 4 and hr.ly == 1
+    );
+
+    var nopts: icetea::osc::NotifyOpts = icetea::osc::notify_opts("Build", "0 errors");
+    bad = bad + expect_true(
+        "osc standard/kitty/44xxx emitters match term wire formats",
+        icetea::osc::sync("X") == "\e[?2026hX\e[?2026l"
+        and icetea::osc::caps_ask() == "\e]44000;ask\e\\"
+        and icetea::osc::progress(icetea::osc::PROG_NORMAL, 75) == "\e]9;4;1;75\e\\"
+        and std::strn::contains(icetea::osc::notify([bor]nopts), "\e]99;u=1:d=0:p=title;Build\e\\")
+        and icetea::osc::pointer_push(icetea::osc::PTR_POINTER) == "\e]22;>pointer\e\\"
+        and icetea::osc::palette_ns_set(4, "1=#ff5555") == "\e]44100;set;4;1=#ff5555\e\\"
+        and icetea::osc::lifecycle(icetea::osc::LIFE_WORKING, "compiling") == "\e]44400;set;working;compiling\e\\"
+        and icetea::osc::event_emit("build", "{\"ok\":true}") == "\e]44401;emit;build;{\"ok\":true}\e\\"
+        and icetea::osc::introspect_cell(3, 1, "final", "q1", "bg,layers") == "\e]44001;get;x=3;y=1;layer=final;id=q1;fields=bg,layers\e\\"
+    );
+
+    // Modern style extensions (underlines, OSC 44101, OSC 66, OSC 44102).
+    bad = bad + expect_true(
+        "style modern underlines, OSC 44101 opacity, OSC 66 sizing, and OSC 44102 stretch lines",
+        icetea::style::underline_curly_rgb("err", 247, 118, 142) == "\e[4:3;58:2::247:118:142merr\e[4:0;59m"
+        and icetea::style::with_alpha("hi", 80, 40) == "\e]44101;use;fg=80;bg=40\e\\hi\e]44101;end\e\\"
+        and icetea::style::sized("BIG", 2) == "\e]66;s=2;BIG\e\\"
+        and icetea::style::stretch_line("L ", "─", " R") == "\e]44102;begin\e\\L \e]44102;fill;─\e\\ R\e]44102;end\e\\"
+    );
+
+    // OSC 44200-44204 v2 layer namespace.
+    var[mut] lcfg: icetea::layer::LayerCfg = icetea::layer::default_cfg();
+    lcfg.rw = "40c";
+    lcfg.rh = "10c";
+    lcfg.anchor = "cc";
+    lcfg.clip = 1;
+    lcfg.local = 1;
+    lcfg.panel_bg = "#1e1e2e";
+    lcfg.panel_a = 90;
+    lcfg.radius = 12;
+    lcfg.backdrop_blur = 14;
+    lcfg.blend = icetea::layer::BLEND_SCREEN;
+    lcfg.dur_ms = 180;
+    lcfg.ease = icetea::layer::EASE_OUT;
+    var cfg_seq: str = icetea::layer::cfg("glass", [bor]lcfg);
+    var dl: icetea::layer::DoubleLayer = icetea::layer::new_double("hud", icetea::layer::Z_PANEL, true);
+    bad = bad + expect_true(
+        "layer v2 cfg emits only configured fields and DoubleLayer swaps cleanly",
+        std::strn::contains(cfg_seq, "44200;cfg;layer=glass;clip=1;local=1;anchor=cc;rw=40c;rh=10c;blend=screen;panel_bg=#1e1e2e;panel_a=90;radius=12;backdrop_blur=14;dur=180ms;ease=ease-out")
+        and icetea::layer::alloc("glass", 20, true) == "\e]44200;alloc;name=glass;z=20;pin=1\e\\"
+        and icetea::layer::copy("0", "1", 0, 0, 5, 1, 2, 1, 75, 40) == "\e]44203;copy;src=0;dst=1;x=0;y=0;w=5;h=1;dx=2;dy=1;fa=75;ba=40\e\\"
+        and std::strn::contains(icetea::layer::double_frame([bor]dl, "OK"), "44203;swap;a=hud.front;b=hud.back")
+    );
+
+    // OSC 44103 borders & OSC 44300 vector canvas.
+    var[mut] ro: icetea::canvas::RectOpts = icetea::canvas::rect_opts("card", 2, 1, 20, 6, "#1e2433");
+    ro.fill2 = "#2e3440";
+    ro.grad = icetea::canvas::GRAD_VERT;
+    ro.stroke = "#7aa2f7";
+    ro.sw = 2;
+    ro.r = 8;
+    ro.shadow = 10;
+    ro.z = 0 - 1;
+    ro.hit = true;
+    var rseq: str = icetea::canvas::rect([bor]ro);
+    var bseq: str = icetea::border::box("modal", 0, 0, 30, 8, "#7aa2f7", 1, 80, icetea::border::STYLE_ROUNDED);
+    bad = bad + expect_true(
+        "border OSC 44103 and canvas OSC 44300 emit exact wire sequences",
+        bseq == "\e]44103;box;layer=modal;x=0;y=0;w=30;h=8;color=#7aa2f7;px=1;a=80;style=rounded\e\\"
+        and std::strn::contains(rseq, "44300;rect;id=card;x=2;y=1;w=20;h=6;fill=#1e2433;fill2=#2e3440;grad=v;stroke=#7aa2f7;sw=2;r=8;shadow=10;shx=0;shy=4;z=-1;hit=1")
+    );
+
+    // Kitty Graphics Protocol chunking test (>4096 bytes splits cleanly across m=1 and m=0).
+    var big_b64: str = icetea::text::repeat("AAAA", 1100);
+    var g_small: str = icetea::gfx::png_b64(1, 1, "iVBORw==", 20, 10, 2);
+    var g_big: str = icetea::gfx::png_b64(2, 1, big_b64, 30, 15, 2);
+    bad = bad + expect_true(
+        "gfx emits single-chunk small PNG and multi-chunk >4096B payload",
+        g_small == "\e_Ga=T,f=100,i=1,p=1,c=20,r=10,q=2,m=0;iVBORw==\e\\"
+        and std::strn::contains(g_big, "\e_Ga=T,f=100,i=2,p=1,c=30,r=15,q=2,m=1;")
+        and std::strn::contains(g_big, "\e_Gm=0,q=2;")
+    );
+
+    // High-level UI component GPU vs fallback test.
+    var mod: icetea::ui::Modal = icetea::ui::new_modal("confirm", 30, 6);
+    var base_bg: str = icetea::compose::fill(".", 40, 10);
+    var gpu_out: str = icetea::ui::modal_render([bor]mod, [bor]c_term, base_bg, "Delete?", 5, 2);
+    var fb_out: str = icetea::ui::modal_render([bor]mod, [bor]c_plain, base_bg, "Delete?", 5, 2);
+    bad = bad + expect_true(
+        "ui modal uses OSC 44200 v2 layers on term and falls back to compose::place on plain terminals",
+        std::strn::contains(gpu_out, "\e]44200;alloc;name=confirm;")
+        and not std::strn::contains(fb_out, "\e]44200;")
+        and std::strn::contains(fb_out, "Delete?")
+    );
 
     std::io::echo_str("failures: " + std::fmt::int_to_str(bad));
     return bad;

@@ -78,6 +78,13 @@ pro[] build(): non = {
     var viewport = graph.add_exe({ name = "viewport", root = "examples/viewport/main.fol", fol_model = "memo" });
     var views = graph.add_exe({ name = "views", root = "examples/views/main.fol", fol_model = "memo" });
     var window_size = graph.add_exe({ name = "window_size", root = "examples/window_size/main.fol", fol_model = "memo" });
+    var term_caps = graph.add_exe({ name = "term_caps", root = "examples/term_caps/main.fol", fol_model = "memo" });
+    var osc_layers = graph.add_exe({ name = "osc_layers", root = "examples/osc_layers/main.fol", fol_model = "memo" });
+    var osc_ui = graph.add_exe({ name = "osc_ui", root = "examples/osc_ui/main.fol", fol_model = "memo" });
+    var osc_canvas = graph.add_exe({ name = "osc_canvas", root = "examples/osc_canvas/main.fol", fol_model = "memo" });
+    var osc_typography = graph.add_exe({ name = "osc_typography", root = "examples/osc_typography/main.fol", fol_model = "memo" });
+    var kitty_gfx = graph.add_exe({ name = "kitty_gfx", root = "examples/kitty_gfx/main.fol", fol_model = "memo" });
+    var osc_showcase = graph.add_exe({ name = "osc_showcase", root = "examples/osc_showcase/main.fol", fol_model = "memo" });
     graph.install(lib);
     graph.install(altkeys);
     graph.install(altscreen_toggle);
@@ -149,6 +156,13 @@ pro[] build(): non = {
     graph.install(viewport);
     graph.install(views);
     graph.install(window_size);
+    graph.install(term_caps);
+    graph.install(osc_layers);
+    graph.install(osc_ui);
+    graph.install(osc_canvas);
+    graph.install(osc_typography);
+    graph.install(kitty_gfx);
+    graph.install(osc_showcase);
     graph.add_run("altkeys", altkeys);
     graph.add_run("altscreen_toggle", altscreen_toggle);
     graph.add_run("autocomplete", autocomplete);
@@ -219,6 +233,13 @@ pro[] build(): non = {
     graph.add_run("viewport", viewport);
     graph.add_run("views", views);
     graph.add_run("window_size", window_size);
+    graph.add_run("term_caps", term_caps);
+    graph.add_run("osc_layers", osc_layers);
+    graph.add_run("osc_ui", osc_ui);
+    graph.add_run("osc_canvas", osc_canvas);
+    graph.add_run("osc_typography", osc_typography);
+    graph.add_run("kitty_gfx", kitty_gfx);
+    graph.add_run("osc_showcase", osc_showcase);
     var tests = graph.add_test({
         name = "icetea-test",
         root = "test/main.fol",

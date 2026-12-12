@@ -1,0 +1,76 @@
+// Kitty Graphics Protocol (APC G) emitter with automatic 4096-byte payload chunking.
+
+use std: pkg = {"std"};
+
+con[exp] CHUNK_SIZE: int = 4096;
+
+// Emit a chunked Kitty Graphics APC stream (`ESC _ G <header>,m=1;<chunk> ESC \ ...`).
+fun[] emit_chunked(header: str, b64: str, quiet: int): str = {
+    var total: int = .len(b64);
+    var q_part: str = ",q=" + std::fmt::int_to_str(quiet);
+    if (total <= CHUNK_SIZE) {
+        return "\e_G" + header + q_part + ",m=0;" + b64 + "\e\\";
+    }
+    var[mut] out: str = "";
+    var[mut] off: int = 0;
+    var[mut] first: bol = true;
+    loop (off < total) {
+        var[mut] take: int = CHUNK_SIZE;
+        if (off + take > total) { take = total - off; }
+        var chunk: str = std::strn::sub(b64, off, take);
+        off = off + take;
+        var[mut] more: str = "1";
+        if (off >= total) { more = "0"; }
+        if (first) {
+            out = out + "\e_G" + header + q_part + ",m=" + more + ";" + chunk + "\e\\";
+            first = false;
+        } else {
+            out = out + "\e_Gm=" + more + q_part + ";" + chunk + "\e\\";
+        }
+    }
+    return out;
+};
+
+// Transmit and display a base64-encoded PNG image (`f=100`).
+fun[exp] png_b64(id: int, pid: int, b64: str, cols: int, rows: int, quiet: int): str = {
+    var[mut] h: str = "a=T,f=100,i=" + std::fmt::int_to_str(id);
+    if (pid > 0) { h = h + ",p=" + std::fmt::int_to_str(pid); }
+    if (cols > 0) { h = h + ",c=" + std::fmt::int_to_str(cols); }
+    if (rows > 0) { h = h + ",r=" + std::fmt::int_to_str(rows); }
+    return emit_chunked(h, b64, quiet);
+};
+
+// Transmit and display a local PNG file via base64-encoded file path (`t=f,f=100`).
+fun[exp] png_file_b64(id: int, pid: int, path_b64: str, cols: int, rows: int, quiet: int): str = {
+    var[mut] h: str = "a=T,t=f,f=100,i=" + std::fmt::int_to_str(id);
+    if (pid > 0) { h = h + ",p=" + std::fmt::int_to_str(pid); }
+    if (cols > 0) { h = h + ",c=" + std::fmt::int_to_str(cols); }
+    if (rows > 0) { h = h + ",r=" + std::fmt::int_to_str(rows); }
+    return "\e_G" + h + ",q=" + std::fmt::int_to_str(quiet) + ";" + path_b64 + "\e\\";
+};
+
+// Transmit and display a base64-encoded raw RGBA buffer (`f=32,s=<px_w>,v=<px_h>`).
+fun[exp] rgba_b64(id: int, pid: int, b64: str, px_w: int, px_h: int, cols: int, rows: int, quiet: int): str = {
+    var[mut] h: str = "a=T,f=32,s=" + std::fmt::int_to_str(px_w) + ",v=" + std::fmt::int_to_str(px_h)
+        + ",i=" + std::fmt::int_to_str(id);
+    if (pid > 0) { h = h + ",p=" + std::fmt::int_to_str(pid); }
+    if (cols > 0) { h = h + ",c=" + std::fmt::int_to_str(cols); }
+    if (rows > 0) { h = h + ",r=" + std::fmt::int_to_str(rows); }
+    return emit_chunked(h, b64, quiet);
+};
+
+// Place an already-transmitted image id at the current cursor position with optional z-index.
+fun[exp] place(id: int, pid: int, cols: int, rows: int, z: int): str = {
+    var[mut] h: str = "a=p,i=" + std::fmt::int_to_str(id);
+    if (pid > 0) { h = h + ",p=" + std::fmt::int_to_str(pid); }
+    if (cols > 0) { h = h + ",c=" + std::fmt::int_to_str(cols); }
+    if (rows > 0) { h = h + ",r=" + std::fmt::int_to_str(rows); }
+    if (z != 0) { h = h + ",z=" + std::fmt::int_to_str(z); }
+    return "\e_G" + h + ",q=2;\e\\";
+};
+
+fun[exp] delete_all(): str = { return "\e_Ga=d,d=a,q=2;\e\\"; };
+fun[exp] delete_id(id: int): str = { return "\e_Ga=d,d=i,i=" + std::fmt::int_to_str(id) + ",q=2;\e\\"; };
+fun[exp] delete_placement(id: int, pid: int): str = {
+    return "\e_Ga=d,d=i,i=" + std::fmt::int_to_str(id) + ",p=" + std::fmt::int_to_str(pid) + ",q=2;\e\\";
+};

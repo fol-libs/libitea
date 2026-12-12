@@ -1,0 +1,135 @@
+// Zero-latency terminal capability detection via $TERM_EXT_OSC (44xxx), OSC 44000, $TERM_PROGRAM, and $KITTY_WINDOW_ID.
+
+use std: pkg = {"std"};
+
+typ[exp] Caps: rec = {
+    term_program: str,
+    caps_query: int,
+    cell_query: int,
+    palette_ns: int,
+    opacity: int,
+    stretch: int,
+    borders: int,
+    layers: int,
+    canvas: int,
+    lifecycle: int,
+    events: int,
+    kitty_gfx: bol,
+    kitty_kbd: bol,
+    sync_output: bol,
+    styled_underlines: bol,
+    text_sizing: bol,
+    notifications: bol,
+};
+
+fun[] parse_uint(s: str): int = {
+    var n: int = .len(s);
+    if (n == 0) { return 0; }
+    var[mut] val: int = 0;
+    var[mut] i: int = 0;
+    loop (i < n) {
+        var b: int = std::strn::byte_at(s, i);
+        if (b >= 48 and b <= 57) {
+            val = val * 10 + (b - 48);
+        } else {
+            return val;
+        }
+        i = i + 1;
+    }
+    return val;
+};
+
+// Look up `<code_str>:<ver>` inside a comma-separated TERM_EXT_OSC string.
+fun[exp] ext_version(ext_env: str, code: int): int = {
+    var needle: str = std::fmt::int_to_str(code) + ":";
+    var nlen: int = .len(needle);
+    var total: int = .len(ext_env);
+    var[mut] i: int = 0;
+    loop (i + nlen <= total) {
+        var at_start: bol = (i == 0) or (std::strn::byte_at(ext_env, i - 1) == 44);
+        if (at_start and std::strn::sub(ext_env, i, nlen) == needle) {
+            var[mut] end: int = i + nlen;
+            loop (end < total and std::strn::byte_at(ext_env, end) != 44) {
+                end = end + 1;
+            }
+            return parse_uint(std::strn::sub(ext_env, i + nlen, end - (i + nlen)));
+        }
+        i = i + 1;
+    }
+    return 0;
+};
+
+fun[exp] none(): Caps = {
+    return {
+        term_program = "",
+        caps_query = 0, cell_query = 0,
+        palette_ns = 0, opacity = 0, stretch = 0, borders = 0,
+        layers = 0, canvas = 0, lifecycle = 0, events = 0,
+        kitty_gfx = false, kitty_kbd = false, sync_output = false,
+        styled_underlines = false, text_sizing = false, notifications = false,
+    };
+};
+
+// Deterministic capability parsing for testing, $TERM_EXT_OSC, or OSC 44000;have payloads.
+fun[exp] from_env(ext_osc: str, term_prog: str, kitty_win: str, term_name: str): Caps = {
+    var c_caps: int = ext_version(ext_osc, 44000);
+    var c_query: int = ext_version(ext_osc, 44001);
+    var c_pal: int = ext_version(ext_osc, 44100);
+    var c_op: int = ext_version(ext_osc, 44101);
+    var c_str: int = ext_version(ext_osc, 44102);
+    var c_brd: int = ext_version(ext_osc, 44103);
+    var c_lyr: int = ext_version(ext_osc, 44200);
+    var c_cvs: int = ext_version(ext_osc, 44300);
+    var c_lc: int = ext_version(ext_osc, 44400);
+    var c_ev: int = ext_version(ext_osc, 44401);
+    var is_term: bol = (term_prog == "term") or (.len(ext_osc) > 0);
+    var is_kitty: bol = (term_prog == "kitty") or (.len(kitty_win) > 0) or (term_name == "xterm-kitty");
+    var is_modern: bol = is_term or is_kitty or (term_prog == "WezTerm") or (term_prog == "ghostty") or (term_prog == "foot");
+    return {
+        term_program = term_prog,
+        caps_query = c_caps,
+        cell_query = c_query,
+        palette_ns = c_pal,
+        opacity = c_op,
+        stretch = c_str,
+        borders = c_brd,
+        layers = c_lyr,
+        canvas = c_cvs,
+        lifecycle = c_lc,
+        events = c_ev,
+        kitty_gfx = is_term or is_kitty,
+        kitty_kbd = is_term or is_kitty or (term_prog == "ghostty") or (term_prog == "WezTerm"),
+        sync_output = is_modern,
+        styled_underlines = is_modern,
+        text_sizing = is_term or is_kitty,
+        notifications = is_term or is_kitty,
+    };
+};
+
+// Parse an OSC 44000;have;<spec> reply body into Caps (ideal for SSH sessions where env vars drop).
+fun[exp] from_caps_have_body(body: str): Caps = {
+    if (not std::strn::starts_with(body, "have;")) { return none(); }
+    var spec: str = std::strn::sub(body, 5, .len(body) - 5);
+    return from_env(spec, "term", "", "");
+};
+
+// Inspect current process environment without emitting any blocking terminal query.
+pro[exp] detect(): Caps = {
+    var ext_osc: str = std::os::env("TERM_EXT_OSC");
+    var term_prog: str = std::os::env("TERM_PROGRAM");
+    var kitty_win: str = std::os::env("KITTY_WINDOW_ID");
+    var term_name: str = std::os::env("TERM");
+    return from_env(ext_osc, term_prog, kitty_win, term_name);
+};
+
+fun[exp] has_caps_query(c[bor]: Caps): bol = { return c.caps_query >= 1; };
+fun[exp] has_layers(c[bor]: Caps): bol = { return c.layers >= 1; };
+fun[exp] has_layers_v2(c[bor]: Caps): bol = { return c.layers >= 2; };
+fun[exp] has_borders(c[bor]: Caps): bol = { return c.borders >= 1; };
+fun[exp] has_vectors(c[bor]: Caps): bol = { return c.canvas >= 1; };
+fun[exp] has_opacity(c[bor]: Caps): bol = { return c.opacity >= 1; };
+fun[exp] has_stretch(c[bor]: Caps): bol = { return c.stretch >= 1; };
+fun[exp] has_palette_ns(c[bor]: Caps): bol = { return c.palette_ns >= 1; };
+fun[exp] has_lifecycle(c[bor]: Caps): bol = { return c.lifecycle >= 1; };
+fun[exp] has_events(c[bor]: Caps): bol = { return c.events >= 1; };
+fun[exp] has_introspect(c[bor]: Caps): bol = { return c.cell_query >= 1; };

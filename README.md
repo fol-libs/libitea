@@ -51,6 +51,13 @@ loop (running) {
 | `icetea::render` | line-diff renderer (repaint only changed lines) |
 | `icetea::filepicker` | directory browser |
 | `icetea::md` | compact Markdown styler |
+| `icetea::caps` | zero-latency `$TERM_EXT_OSC` & modern terminal capability detection |
+| `icetea::osc` | OSC framing, Synchronized Output (`?2026`), reply parsing, standard/Kitty OSCs + `term` 44xxx (`44000`/`44001`/`44100`/`44400`/`44401`) |
+| `icetea::layer` | full OSC `44200–44204` v2 multi-layer GPU compositor (`LayerCfg`, `DoubleLayer`, hit-testing, native animations) |
+| `icetea::border` | OSC `44103` per-cell pixel borders (layer-bound) |
+| `icetea::canvas` | OSC `44300` GPU vector primitives (gradient rects, rings, circles, lines, shadows) |
+| `icetea::gfx` | Kitty Graphics Protocol (`APC G`, automatic 4096-byte chunked PNG/file/RGBA) |
+| `icetea::ui` | GPU-native `Modal`, `Toast`, `Drawer`, `ScrollBox`, and `Card` with plain-terminal fallback |
 
 `icetea::render` diffs at cell granularity (changed spans repaint in place);
 `icetea::key` decodes legacy CSI, kitty CSI-u (keyboard-enhancement

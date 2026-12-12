@@ -45,6 +45,14 @@ pro[exp] flip(painter: Renderer, frame: str): Renderer = {
     return { last = fresh };
 };
 
+// Synchronized-output variant of flip() wrapped in CSI ?2026h / ?2026l to eliminate tearing.
+pro[exp] flip_sync(painter: Renderer, frame: str): Renderer = {
+    var s0: str = std::io::write("\e[?2026h");
+    var next: Renderer = flip(painter, frame);
+    var s1: str = std::io::write("\e[?2026l");
+    return next;
+};
+
 // Cell-granular repaint: find the common plain prefix and suffix of the old
 // and new line and rewrite only the changed span, positioned by display
 // width. Falls back to a full-line rewrite when the line carries ANSI codes

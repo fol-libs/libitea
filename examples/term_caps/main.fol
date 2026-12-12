@@ -1,0 +1,32 @@
+use std: pkg = {"std"};
+use icetea: loc = {"../../src"};
+
+// Inspect terminal extended OSC capabilities detected zero-latency from $TERM_EXT_OSC.
+
+fun[] badge(ok: bol): str = {
+    if (ok) { return icetea::style::fg_rgb("● YES", 158, 206, 106); }
+    return icetea::style::fg_rgb("○ no ", 120, 128, 158);
+};
+
+pro[] main(): int = {
+    var c: icetea::caps::Caps = icetea::caps::detect();
+    var p: int = icetea::profile::detect();
+    var[mut] out: str = icetea::clear()
+        + icetea::style::bold(icetea::style::fg_rgb("  icetea::caps — Terminal Protocol Capabilities", 122, 162, 247)) + "\r\n\r\n"
+        + "  Color profile : " + icetea::style::fg_rgb(icetea::profile::name(p), 125, 207, 255) + "\r\n"
+        + "  TERM_PROGRAM  : " + c.term_program + "\r\n\r\n"
+        + "  OSC 44000 Capability Query   : " + badge(icetea::caps::has_caps_query([bor]c)) + " (v" + std::fmt::int_to_str(c.caps_query) + ")\r\n"
+        + "  OSC 44001 Introspection      : " + badge(icetea::caps::has_introspect([bor]c)) + " (v" + std::fmt::int_to_str(c.cell_query) + ")\r\n"
+        + "  OSC 44100 Palette Namespaces : " + badge(icetea::caps::has_palette_ns([bor]c)) + " (v" + std::fmt::int_to_str(c.palette_ns) + ")\r\n"
+        + "  OSC 44101 Per-Cell Opacity   : " + badge(icetea::caps::has_opacity([bor]c)) + " (v" + std::fmt::int_to_str(c.opacity) + ")\r\n"
+        + "  OSC 44102 Stretch Lines      : " + badge(icetea::caps::has_stretch([bor]c)) + " (v" + std::fmt::int_to_str(c.stretch) + ")\r\n"
+        + "  OSC 44103 Pixel Borders      : " + badge(icetea::caps::has_borders([bor]c)) + " (v" + std::fmt::int_to_str(c.borders) + ")\r\n"
+        + "  OSC 44200 Layers v2 (GPU)    : " + badge(icetea::caps::has_layers_v2([bor]c)) + " (v" + std::fmt::int_to_str(c.layers) + ")\r\n"
+        + "  OSC 44300 GPU Vector Canvas  : " + badge(icetea::caps::has_vectors([bor]c)) + " (v" + std::fmt::int_to_str(c.canvas) + ")\r\n"
+        + "  OSC 44400 Lifecycle Status   : " + badge(icetea::caps::has_lifecycle([bor]c)) + " (v" + std::fmt::int_to_str(c.lifecycle) + ")\r\n"
+        + "  OSC 44401 Semantic Event Bus : " + badge(icetea::caps::has_events([bor]c)) + " (v" + std::fmt::int_to_str(c.events) + ")\r\n"
+        + "  Kitty Graphics (APC G)      : " + badge(c.kitty_gfx) + "\r\n"
+        + "  Synchronized Output (?2026) : " + badge(c.sync_output) + "\r\n";
+    var written: str = std::io::write(out);
+    return 0;
+};

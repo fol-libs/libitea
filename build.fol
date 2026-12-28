@@ -1,6 +1,6 @@
 pro[] build(): non = {
     var build = .build();
-    build.meta({ name = "libitea", version = "0.5.1" });
+    build.meta({ name = "libitea", version = "0.6.0" });
     build.add_dep({ alias = "std", source = "internal", target = "standard" });
     var graph = build.graph();
     var lib = graph.add_static_lib({

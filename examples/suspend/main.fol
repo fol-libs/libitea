@@ -1,30 +1,30 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../src"};
+use libitea: loc = {"../../src"};
 
 // Drop to an interactive shell (like ctrl-z + fg), then resume the TUI.
 
 pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
-    var head: str = std::io::write(icetea::clear()
-        + icetea::style::bold("s suspends to a shell, q quits") + icetea::nl());
+    var head: str = std::io::write(libitea::clear()
+        + libitea::style::bold("s suspends to a shell, q quits") + libitea::nl());
     var[mut] running: bol = true;
     var[mut] tty: bol = false;
     var[mut] sink: str = "";
     var[mut] code: int = 0;
     loop (running) {
-        var pressed: int = icetea::key::next();
-        if (icetea::key::is_quit(pressed)) {
+        var pressed: int = libitea::key::next();
+        if (libitea::key::is_quit(pressed)) {
             running = false;
         }
         if (running) {
             if (pressed == 115) {
                 tty = std::term::raw_mode(false);
-                sink = std::io::write(icetea::clear()
-                    + "suspended; `exit` resumes the program" + icetea::nl());
+                sink = std::io::write(libitea::clear()
+                    + "suspended; `exit` resumes the program" + libitea::nl());
                 code = std::os::shell("${SHELL:-sh}");
                 tty = std::term::raw_mode(true);
-                sink = std::io::write(icetea::clear()
-                    + icetea::style::bold("resumed; s suspends, q quits") + icetea::nl());
+                sink = std::io::write(libitea::clear()
+                    + libitea::style::bold("resumed; s suspends, q quits") + libitea::nl());
             }
         }
     }

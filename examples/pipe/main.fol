@@ -1,5 +1,5 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../src"};
+use libitea: loc = {"../../src"};
 
 // Read piped standard input whole, then show it styled (the pipe pattern:
 // `echo hello | pipe`).
@@ -20,11 +20,11 @@ pro[] main(): int = {
         }
     }
     if (.len(captured) == 0) {
-        var shown: str = std::io::write("pipe something in: echo hi | pipe" + icetea::nl());
+        var shown: str = std::io::write("pipe something in: echo hi | pipe" + libitea::nl());
         return 0;
     }
     var shown: str = std::io::write(
-        icetea::layout::border("you piped: " + icetea::style::bold(captured),
-            icetea::layout::ROUNDED) + icetea::nl());
+        libitea::layout::border("you piped: " + libitea::style::bold(captured),
+            libitea::layout::ROUNDED) + libitea::nl());
     return 0;
 };

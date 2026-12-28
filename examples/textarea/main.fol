@@ -1,27 +1,27 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../src"};
+use libitea: loc = {"../../src"};
 
 // Multi-line editor: type, arrows move, enter splits lines, backspace joins;
 // esc finishes and prints what you wrote.
 
-pro[] frame(area[bor]: icetea::textarea::TextArea): int = {
-    var body: str = icetea::style::bold("leave a note") + "\r\n\r\n"
-        + icetea::textarea::view(area) + "\r\n\r\n"
-        + icetea::style::dim("esc finishes, ctrl-c discards");
-    var shown: str = std::io::write(icetea::clear()
-        + icetea::layout::border(body, icetea::layout::ROUNDED) + icetea::nl());
+pro[] frame(area[bor]: libitea::textarea::TextArea): int = {
+    var body: str = libitea::style::bold("leave a note") + "\r\n\r\n"
+        + libitea::textarea::view(area) + "\r\n\r\n"
+        + libitea::style::dim("esc finishes, ctrl-c discards");
+    var shown: str = std::io::write(libitea::clear()
+        + libitea::layout::border(body, libitea::layout::ROUNDED) + libitea::nl());
     return 0;
 };
 
 pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
-    var[mut] area: icetea::textarea::TextArea = icetea::textarea::new();
+    var[mut] area: libitea::textarea::TextArea = libitea::textarea::new();
     var[mut] running: bol = true;
     var[mut] keep: bol = false;
     frame([bor]area);
     loop (running) {
-        var pressed: int = icetea::key::next();
-        if (pressed == icetea::key::ESC) {
+        var pressed: int = libitea::key::next();
+        if (pressed == libitea::key::ESC) {
             running = false;
             keep = true;
         }
@@ -33,16 +33,16 @@ pro[] main(): int = {
             keep = true;
         }
         if (running) {
-            area = icetea::textarea::update([mov]area, pressed);
+            area = libitea::textarea::update([mov]area, pressed);
             frame([bor]area);
         }
     }
     var cooked: bol = std::term::raw_mode(false);
     if (keep) {
-        var shown: str = std::io::write(icetea::nl() + "you wrote:" + icetea::nl()
-            + icetea::textarea::value([bor]area) + icetea::nl());
+        var shown: str = std::io::write(libitea::nl() + "you wrote:" + libitea::nl()
+            + libitea::textarea::value([bor]area) + libitea::nl());
         return 0;
     }
-    var bye: str = std::io::write(icetea::nl());
+    var bye: str = std::io::write(libitea::nl());
     return 0;
 };

@@ -1,12 +1,12 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../src"};
+use libitea: loc = {"../../src"};
 
 // Alt-screen + line-diff renderer: only changed lines repaint each tick.
 // Runs a bouncing marker for 50 ticks or until q.
 
 fun[] scene(pos: int): str = {
     var lane: int = pos % 16;
-    var[mut] built: str = icetea::style::bold(" fullscreen (diff renderer) ") + "\r\n";
+    var[mut] built: str = libitea::style::bold(" fullscreen (diff renderer) ") + "\r\n";
     var[mut] row: int = 0;
     loop (row < 8) {
         var[mut] rowtext: str = " ";
@@ -19,46 +19,46 @@ fun[] scene(pos: int): str = {
                 }
             }
             if (here) {
-                rowtext = rowtext + icetea::style::fg("●", icetea::style::CYAN);
+                rowtext = rowtext + libitea::style::fg("●", libitea::style::CYAN);
             } else {
-                rowtext = rowtext + icetea::style::dim("·");
+                rowtext = rowtext + libitea::style::dim("·");
             }
             col = col + 1;
         }
         built = built + rowtext + "\r\n";
         row = row + 1;
     }
-    return built + icetea::style::dim(" q quits");
+    return built + libitea::style::dim(" q quits");
 };
 
 pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
-    var enter: str = std::io::write(icetea::alt_screen() + icetea::hide_cursor() + icetea::clear());
+    var enter: str = std::io::write(libitea::alt_screen() + libitea::hide_cursor() + libitea::clear());
     var keys: chn[int];
     var ticks: chn[int];
-    [>]icetea::key::feed(keys);
-    [>]icetea::key::feed_ticks(ticks, 50, 60);
-    var[mut] painter: icetea::render::Renderer = icetea::render::new();
+    [>]libitea::key::feed(keys);
+    [>]libitea::key::feed_ticks(ticks, 50, 60);
+    var[mut] painter: libitea::render::Renderer = libitea::render::new();
     var[mut] running: bol = true;
     var[mut] beats: int = 0;
-    painter = icetea::render::flip([mov]painter, scene(0));
+    painter = libitea::render::flip([mov]painter, scene(0));
     loop (running) {
         select {
             when keys as pressed {
-                if (icetea::key::is_quit(pressed)) {
+                if (libitea::key::is_quit(pressed)) {
                     running = false;
                 }
             }
             when ticks as beat {
                 beats = beat;
-                painter = icetea::render::flip([mov]painter, scene(beat));
+                painter = libitea::render::flip([mov]painter, scene(beat));
             }
         };
         if (beats >= 50) {
             running = false;
         }
     }
-    var leave: str = std::io::write(icetea::show_cursor() + icetea::main_screen());
+    var leave: str = std::io::write(libitea::show_cursor() + libitea::main_screen());
     var cooked: bol = std::term::raw_mode(false);
     return 0;
 };

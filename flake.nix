@@ -1,5 +1,5 @@
 {
-  description = "icetea FOL development shell";
+  description = "libitea FOL development shell";
 
   nixConfig = {
     extra-substituters = [ "https://cache.bresilla.com/bresilla" ];

@@ -1,8 +1,8 @@
--- icetea build recipes for oslo make.
+-- libitea build recipes for oslo make.
 
 local make = oslo.make
 
-local NAME = "icetea"
+local NAME = "libitea"
 local VERSION = (function()
   local tag = oslo.run{ "git", "describe", "--tags", "--abbrev=0", capture = true }
   if tag.ok then
@@ -127,7 +127,7 @@ end
 
 make.recipe{
   name = "configs",
-  desc = "install config/ into $XDG_CONFIG_HOME/icetea",
+  desc = "install config/ into $XDG_CONFIG_HOME/libitea",
   params = { { "--dest", desc = "somewhere other than the config directory" } },
   run = function(a)
     local top = project_root()

@@ -1,5 +1,5 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../src"};
+use libitea: loc = {"../../src"};
 
 // Paginator over a long catalog: h/l or arrows flip pages of five items.
 
@@ -17,30 +17,30 @@ fun[] catalog(page: int): str = {
     return built;
 };
 
-pro[] frame(pages[bor]: icetea::pager::Paginator): int = {
-    var body: str = icetea::style::bold("catalog") + "\r\n\r\n"
+pro[] frame(pages[bor]: libitea::pager::Paginator): int = {
+    var body: str = libitea::style::bold("catalog") + "\r\n\r\n"
         + catalog(pages.page) + "\r\n\r\n"
-        + icetea::pager::view(pages) + "  " + icetea::style::dim("h/l flips, q quits");
-    var shown: str = std::io::write(icetea::clear() + body + icetea::nl());
+        + libitea::pager::view(pages) + "  " + libitea::style::dim("h/l flips, q quits");
+    var shown: str = std::io::write(libitea::clear() + body + libitea::nl());
     return 0;
 };
 
 pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
-    var[mut] pages: icetea::pager::Paginator = icetea::pager::new(4);
+    var[mut] pages: libitea::pager::Paginator = libitea::pager::new(4);
     var[mut] running: bol = true;
     frame([bor]pages);
     loop (running) {
-        var pressed: int = icetea::key::next();
-        if (icetea::key::is_quit(pressed)) {
+        var pressed: int = libitea::key::next();
+        if (libitea::key::is_quit(pressed)) {
             running = false;
         }
         if (running) {
-            pages = icetea::pager::update([mov]pages, pressed);
+            pages = libitea::pager::update([mov]pages, pressed);
             frame([bor]pages);
         }
     }
     var cooked: bol = std::term::raw_mode(false);
-    var bye: str = std::io::write(icetea::nl());
+    var bye: str = std::io::write(libitea::nl());
     return 0;
 };

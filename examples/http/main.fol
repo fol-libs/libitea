@@ -1,14 +1,14 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../src"};
+use libitea: loc = {"../../src"};
 
 // HTTP through the shell: fetch a URL with curl in a background task and
 // report the status code when it lands (degrades gracefully offline).
 
 pro[] fetch(results: chn[int]): int = {
     var code: int = std::os::shell(
-        "curl -s -o /dev/null -w '%{http_code}' --max-time 4 https://example.com > /tmp/icetea_http_code 2>/dev/null");
-    var body: str = std::fs::read_file("/tmp/icetea_http_code");
-    var cleanup: int = std::os::shell("rm -f /tmp/icetea_http_code");
+        "curl -s -o /dev/null -w '%{http_code}' --max-time 4 https://example.com > /tmp/libitea_http_code 2>/dev/null");
+    var body: str = std::fs::read_file("/tmp/libitea_http_code");
+    var cleanup: int = std::os::shell("rm -f /tmp/libitea_http_code");
     var[mut] status: int = 0;
     var total: int = .len(body);
     var[mut] index: int = 0;
@@ -28,14 +28,14 @@ pro[] fetch(results: chn[int]): int = {
 pro[] main(): int = {
     var results: chn[int];
     [>]fetch(results);
-    var head: str = std::io::write("fetching https://example.com ..." + icetea::nl());
+    var head: str = std::io::write("fetching https://example.com ..." + libitea::nl());
     var got: opt[int] = results[rx];
     var status: int = got[];
     if (status == 0) {
-        var shown: str = std::io::write("offline (or curl missing)" + icetea::nl());
+        var shown: str = std::io::write("offline (or curl missing)" + libitea::nl());
         return 0;
     }
     var shown: str = std::io::write("status: "
-        + icetea::style::fg(std::fmt::int_to_str(status), icetea::style::GREEN) + icetea::nl());
+        + libitea::style::fg(std::fmt::int_to_str(status), libitea::style::GREEN) + libitea::nl());
     return 0;
 };

@@ -1,14 +1,14 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../src"};
+use libitea: loc = {"../../src"};
 
 // A five-second countdown; q quits early.
 
-pro[] frame(count[bor]: icetea::timer::Timer): int = {
-    var body: str = icetea::style::bold("t-minus") + "\r\n\r\n"
-        + icetea::style::fg(icetea::timer::view(count), icetea::style::YELLOW)
-        + "\r\n\r\n" + icetea::style::dim("q quits");
-    var shown: str = std::io::write(icetea::clear()
-        + icetea::layout::border(body, icetea::layout::DOUBLE) + icetea::nl());
+pro[] frame(count[bor]: libitea::timer::Timer): int = {
+    var body: str = libitea::style::bold("t-minus") + "\r\n\r\n"
+        + libitea::style::fg(libitea::timer::view(count), libitea::style::YELLOW)
+        + "\r\n\r\n" + libitea::style::dim("q quits");
+    var shown: str = std::io::write(libitea::clear()
+        + libitea::layout::border(body, libitea::layout::DOUBLE) + libitea::nl());
     return 0;
 };
 
@@ -16,15 +16,15 @@ pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
     var keys: chn[int];
     var ticks: chn[int];
-    [>]icetea::key::feed(keys);
-    [>]icetea::key::feed_ticks(ticks, 60, 100);
-    var count: icetea::timer::Timer = icetea::timer::new(5000);
+    [>]libitea::key::feed(keys);
+    [>]libitea::key::feed_ticks(ticks, 60, 100);
+    var count: libitea::timer::Timer = libitea::timer::new(5000);
     var[mut] running: bol = true;
     frame([bor]count);
     loop (running) {
         select {
             when keys as pressed {
-                if (icetea::key::is_quit(pressed)) {
+                if (libitea::key::is_quit(pressed)) {
                     running = false;
                 }
             }
@@ -32,11 +32,11 @@ pro[] main(): int = {
                 frame([bor]count);
             }
         };
-        if (icetea::timer::done([bor]count)) {
+        if (libitea::timer::done([bor]count)) {
             running = false;
         }
     }
     var cooked: bol = std::term::raw_mode(false);
-    var shown: str = std::io::write(icetea::nl() + "liftoff!" + icetea::nl());
+    var shown: str = std::io::write(libitea::nl() + "liftoff!" + libitea::nl());
     return 0;
 };

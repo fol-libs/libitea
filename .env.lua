@@ -1,4 +1,4 @@
--- icetea's directory environment.
+-- libitea's directory environment.
 
 oslo.direnv.nix_develop()
 

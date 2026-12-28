@@ -1,20 +1,20 @@
-// icetea -- a bubbletea-style terminal UI library for FOL.
+// libitea -- a bubbletea-style terminal UI library for FOL.
 //
 // Programs follow the Elm architecture: a model record, an update step fed
 // by messages, and a view that renders one frame. FOL's processor pillar
-// supplies the event loop: spawn icetea-provided reader/ticker routines,
+// supplies the event loop: spawn libitea-provided reader/ticker routines,
 // then select over their channels.
 //
 // Namespaces:
-//   icetea          core message vocabulary and program conventions
-//   icetea::key     decoded key input (arrows, function keys, ctrl combos)
-//   icetea::text    plain-text measurement and shaping
-//   icetea::style   colors and attributes (lipgloss-flavored decorators)
-//   icetea::layout  borders and box joining
-//   icetea::spin    spinner widget          icetea::progress  progress bar
-//   icetea::input   text input widget       icetea::list      pick list
-//   icetea::viewport scroll window          icetea::pager     page dots
-//   icetea::stopwatch / icetea::timer       time widgets
+//   libitea          core message vocabulary and program conventions
+//   libitea::key     decoded key input (arrows, function keys, ctrl combos)
+//   libitea::text    plain-text measurement and shaping
+//   libitea::style   colors and attributes (lipgloss-flavored decorators)
+//   libitea::layout  borders and box joining
+//   libitea::spin    spinner widget          libitea::progress  progress bar
+//   libitea::input   text input widget       libitea::list      pick list
+//   libitea::viewport scroll window          libitea::pager     page dots
+//   libitea::stopwatch / libitea::timer       time widgets
 
 use std: pkg = {"std"};
 

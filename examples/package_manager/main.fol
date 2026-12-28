@@ -1,5 +1,5 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../src"};
+use libitea: loc = {"../../src"};
 
 // Package-manager theater: per-package progress lines as installs finish.
 
@@ -18,7 +18,7 @@ fun[] label(item: int): str = {
         return "fol-runtime";
     }
     if (item == 2) {
-        return "icetea";
+        return "libitea";
     }
     if (item == 3) {
         return "boba-compat";
@@ -36,25 +36,25 @@ pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
     var keys: chn[int];
     var done: chn[int];
-    [>]icetea::key::feed(keys);
+    [>]libitea::key::feed(keys);
     [>]install(done);
-    var head: str = std::io::write(icetea::clear()
-        + icetea::style::bold("installing 6 packages") + icetea::nl());
+    var head: str = std::io::write(libitea::clear()
+        + libitea::style::bold("installing 6 packages") + libitea::nl());
     var[mut] running: bol = true;
     var[mut] finished: int = 0;
     var[mut] notice: str = "";
     loop (running) {
         select {
             when keys as pressed {
-                if (icetea::key::is_quit(pressed)) {
+                if (libitea::key::is_quit(pressed)) {
                     running = false;
                 }
             }
             when done as item {
                 finished = item;
-                notice = std::io::write(icetea::style::fg("* ", icetea::style::GREEN)
-                    + label(item) + " " + icetea::progress::bar(item * 100 / 6, 14)
-                    + icetea::nl());
+                notice = std::io::write(libitea::style::fg("* ", libitea::style::GREEN)
+                    + label(item) + " " + libitea::progress::bar(item * 100 / 6, 14)
+                    + libitea::nl());
             }
         };
         if (finished >= 6) {
@@ -62,6 +62,6 @@ pro[] main(): int = {
         }
     }
     var cooked: bol = std::term::raw_mode(false);
-    var bye: str = std::io::write("done." + icetea::nl());
+    var bye: str = std::io::write("done." + libitea::nl());
     return 0;
 };

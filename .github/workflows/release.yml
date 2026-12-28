@@ -40,7 +40,7 @@ jobs:
           tag='${{ inputs.tag || github.ref_name }}'
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
-          echo "name=icetea-${tag#v}-${{ matrix.target }}" >> "$GITHUB_OUTPUT"
+          echo "name=libitea-${tag#v}-${{ matrix.target }}" >> "$GITHUB_OUTPUT"
 
       - name: Build
         run: |

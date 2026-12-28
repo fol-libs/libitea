@@ -1,16 +1,16 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../src"};
+use libitea: loc = {"../../src"};
 
 // Vanish: draw on the alt screen, leave no trace on exit.
 
 pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
-    var enter: str = std::io::write(icetea::alt_screen() + icetea::clear()
-        + icetea::style::bold("everything here vanishes on exit") + icetea::nl()
-        + icetea::style::dim("press any key") + icetea::nl());
+    var enter: str = std::io::write(libitea::alt_screen() + libitea::clear()
+        + libitea::style::bold("everything here vanishes on exit") + libitea::nl()
+        + libitea::style::dim("press any key") + libitea::nl());
     var pressed: int = std::io::read_key();
-    var leave: str = std::io::write(icetea::main_screen());
+    var leave: str = std::io::write(libitea::main_screen());
     var cooked: bol = std::term::raw_mode(false);
-    var bye: str = std::io::write("back on the main screen, history intact" + icetea::nl());
+    var bye: str = std::io::write("back on the main screen, history intact" + libitea::nl());
     return 0;
 };

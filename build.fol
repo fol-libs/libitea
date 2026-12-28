@@ -1,10 +1,10 @@
 pro[] build(): non = {
     var build = .build();
-    build.meta({ name = "icetea", version = "0.5.1" });
+    build.meta({ name = "libitea", version = "0.5.1" });
     build.add_dep({ alias = "std", source = "internal", target = "standard" });
     var graph = build.graph();
     var lib = graph.add_static_lib({
-        name = "icetea",
+        name = "libitea",
         root = "src/lib.fol",
         fol_model = "memo",
     });
@@ -241,7 +241,7 @@ pro[] build(): non = {
     graph.add_run("kitty_gfx", kitty_gfx);
     graph.add_run("osc_showcase", osc_showcase);
     var tests = graph.add_test({
-        name = "icetea-test",
+        name = "libitea-test",
         root = "test/main.fol",
         fol_model = "memo",
     });

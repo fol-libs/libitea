@@ -1,17 +1,17 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../src"};
+use libitea: loc = {"../../src"};
 
 // Table with switchable column layouts: w toggles wide/narrow widths.
 
-pro[] frame(grid[bor]: icetea::table::Table, wide: bol): int = {
+pro[] frame(grid[bor]: libitea::table::Table, wide: bol): int = {
     var[mut] mode: str = "narrow";
     if (wide) {
         mode = "wide";
     }
-    var body: str = icetea::table::view(grid) + "\r\n\r\n"
-        + icetea::style::dim(mode + " layout — w toggles, j/k moves, q quits");
-    var shown: str = std::io::write(icetea::clear()
-        + icetea::layout::border(body, icetea::layout::NORMAL) + icetea::nl());
+    var body: str = libitea::table::view(grid) + "\r\n\r\n"
+        + libitea::style::dim(mode + " layout — w toggles, j/k moves, q quits");
+    var shown: str = std::io::write(libitea::clear()
+        + libitea::layout::border(body, libitea::layout::NORMAL) + libitea::nl());
     return 0;
 };
 
@@ -22,30 +22,30 @@ fun[] rows(): str = {
 pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
     var[mut] wide: bol = false;
-    var[mut] grid: icetea::table::Table = icetea::table::new("city\tpopulation", rows(), "9,11");
+    var[mut] grid: libitea::table::Table = libitea::table::new("city\tpopulation", rows(), "9,11");
     var[mut] running: bol = true;
     frame([bor]grid, wide);
     loop (running) {
-        var pressed: int = icetea::key::next();
-        if (icetea::key::is_quit(pressed)) {
+        var pressed: int = libitea::key::next();
+        if (libitea::key::is_quit(pressed)) {
             running = false;
         }
         if (running) {
             if (pressed == 119) {
                 if (wide) {
                     wide = false;
-                    grid = icetea::table::new("city\tpopulation", rows(), "9,11");
+                    grid = libitea::table::new("city\tpopulation", rows(), "9,11");
                 } else {
                     wide = true;
-                    grid = icetea::table::new("city\tpopulation", rows(), "16,16");
+                    grid = libitea::table::new("city\tpopulation", rows(), "16,16");
                 }
             } else {
-                grid = icetea::table::update([mov]grid, pressed);
+                grid = libitea::table::update([mov]grid, pressed);
             }
             frame([bor]grid, wide);
         }
     }
     var cooked: bol = std::term::raw_mode(false);
-    var bye: str = std::io::write(icetea::nl());
+    var bye: str = std::io::write(libitea::nl());
     return 0;
 };

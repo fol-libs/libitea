@@ -1,14 +1,14 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../src"};
+use libitea: loc = {"../../src"};
 
 // Static progress: advance only on key press (space), the pure-render bar.
 
 pro[] frame(pct: int): int = {
-    var body: str = icetea::style::bold("manual progress") + "\r\n\r\n"
-        + icetea::progress::bar(pct, 30) + "\r\n\r\n"
-        + icetea::style::dim("space advances, q quits");
-    var shown: str = std::io::write(icetea::clear()
-        + icetea::layout::border(body, icetea::layout::NORMAL) + icetea::nl());
+    var body: str = libitea::style::bold("manual progress") + "\r\n\r\n"
+        + libitea::progress::bar(pct, 30) + "\r\n\r\n"
+        + libitea::style::dim("space advances, q quits");
+    var shown: str = std::io::write(libitea::clear()
+        + libitea::layout::border(body, libitea::layout::NORMAL) + libitea::nl());
     return 0;
 };
 
@@ -18,12 +18,12 @@ pro[] main(): int = {
     var[mut] running: bol = true;
     frame(pct);
     loop (running) {
-        var pressed: int = icetea::key::next();
-        if (icetea::key::is_quit(pressed)) {
+        var pressed: int = libitea::key::next();
+        if (libitea::key::is_quit(pressed)) {
             running = false;
         }
         if (running) {
-            if (pressed == icetea::key::SPACE) {
+            if (pressed == libitea::key::SPACE) {
                 pct = pct + 10;
                 if (pct > 100) {
                     pct = 100;
@@ -36,6 +36,6 @@ pro[] main(): int = {
         }
     }
     var cooked: bol = std::term::raw_mode(false);
-    var bye: str = std::io::write(icetea::nl());
+    var bye: str = std::io::write(libitea::nl());
     return 0;
 };

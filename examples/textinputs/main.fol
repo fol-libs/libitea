@@ -1,11 +1,11 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../src"};
+use libitea: loc = {"../../src"};
 
 // Two text inputs; tab switches focus, enter submits both, esc quits.
 
-pro[] frame(name[bor]: icetea::input::TextInput, tea[bor]: icetea::input::TextInput, focus: int): int = {
-    var[mut] first: str = icetea::input::view(name);
-    var[mut] second: str = icetea::input::view(tea);
+pro[] frame(name[bor]: libitea::input::TextInput, tea[bor]: libitea::input::TextInput, focus: int): int = {
+    var[mut] first: str = libitea::input::view(name);
+    var[mut] second: str = libitea::input::view(tea);
     if (focus == 0) {
         first = "> " + first;
         second = "  " + second;
@@ -13,29 +13,29 @@ pro[] frame(name[bor]: icetea::input::TextInput, tea[bor]: icetea::input::TextIn
         first = "  " + first;
         second = "> " + second;
     }
-    var body: str = icetea::style::bold("place an order") + "\r\n\r\n"
+    var body: str = libitea::style::bold("place an order") + "\r\n\r\n"
         + first + "\r\n" + second + "\r\n\r\n"
-        + icetea::style::dim("tab switches, enter submits, esc quits");
-    var shown: str = std::io::write(icetea::clear()
-        + icetea::layout::border(body, icetea::layout::ROUNDED) + icetea::nl());
+        + libitea::style::dim("tab switches, enter submits, esc quits");
+    var shown: str = std::io::write(libitea::clear()
+        + libitea::layout::border(body, libitea::layout::ROUNDED) + libitea::nl());
     return 0;
 };
 
 pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
-    var[mut] name: icetea::input::TextInput = icetea::input::new("name: ");
-    var[mut] tea: icetea::input::TextInput = icetea::input::new("tea:  ");
+    var[mut] name: libitea::input::TextInput = libitea::input::new("name: ");
+    var[mut] tea: libitea::input::TextInput = libitea::input::new("tea:  ");
     var[mut] focus: int = 0;
     var[mut] running: bol = true;
     var[mut] submitted: bol = false;
     frame([bor]name, [bor]tea, focus);
     loop (running) {
-        var pressed: int = icetea::key::next();
-        if (pressed == icetea::key::ENTER) {
+        var pressed: int = libitea::key::next();
+        if (pressed == libitea::key::ENTER) {
             running = false;
             submitted = true;
         }
-        if (pressed == icetea::key::ESC) {
+        if (pressed == libitea::key::ESC) {
             running = false;
         }
         if (pressed == 3) {
@@ -46,13 +46,13 @@ pro[] main(): int = {
             submitted = true;
         }
         if (running) {
-            if (pressed == icetea::key::TAB) {
+            if (pressed == libitea::key::TAB) {
                 focus = (focus + 1) % 2;
             } else {
                 if (focus == 0) {
-                    name = icetea::input::update([mov]name, pressed);
+                    name = libitea::input::update([mov]name, pressed);
                 } else {
-                    tea = icetea::input::update([mov]tea, pressed);
+                    tea = libitea::input::update([mov]tea, pressed);
                 }
             }
             frame([bor]name, [bor]tea, focus);
@@ -60,10 +60,10 @@ pro[] main(): int = {
     }
     var cooked: bol = std::term::raw_mode(false);
     if (submitted) {
-        var shown: str = std::io::write(icetea::nl() + "order: "
-            + [cln]tea.value + " for " + [cln]name.value + icetea::nl());
+        var shown: str = std::io::write(libitea::nl() + "order: "
+            + [cln]tea.value + " for " + [cln]name.value + libitea::nl());
         return 0;
     }
-    var bye: str = std::io::write(icetea::nl());
+    var bye: str = std::io::write(libitea::nl());
     return 0;
 };

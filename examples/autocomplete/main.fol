@@ -1,5 +1,5 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../src"};
+use libitea: loc = {"../../src"};
 
 // Autocomplete: suggestions filter live as you type; tab accepts the top
 // suggestion, enter submits.
@@ -8,60 +8,60 @@ fun[] teas(): str = {
     return "assam\nbancha\nceylon\ndarjeeling\ngenmaicha\ngyokuro\nhojicha\nkukicha\nmatcha\noolong\npu-erh\nsencha";
 };
 
-pro[] frame(field[bor]: icetea::input::TextInput): int = {
+pro[] frame(field[bor]: libitea::input::TextInput): int = {
     var query: str = [cln]field.value;
-    var matches: str = icetea::list::filtered(teas(), query);
-    var body: str = icetea::style::bold("search teas") + "\r\n\r\n"
-        + icetea::input::view(field) + "\r\n\r\n" + icetea::style::dim(matches) + "\r\n\r\n"
-        + icetea::style::dim("tab completes, enter submits, esc quits");
-    var shown: str = std::io::write(icetea::clear()
-        + icetea::layout::border(body, icetea::layout::ROUNDED) + icetea::nl());
+    var matches: str = libitea::list::filtered(teas(), query);
+    var body: str = libitea::style::bold("search teas") + "\r\n\r\n"
+        + libitea::input::view(field) + "\r\n\r\n" + libitea::style::dim(matches) + "\r\n\r\n"
+        + libitea::style::dim("tab completes, enter submits, esc quits");
+    var shown: str = std::io::write(libitea::clear()
+        + libitea::layout::border(body, libitea::layout::ROUNDED) + libitea::nl());
     return 0;
 };
 
 pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
-    var[mut] field: icetea::input::TextInput = icetea::input::new("> ");
+    var[mut] field: libitea::input::TextInput = libitea::input::new("> ");
     var[mut] running: bol = true;
     var[mut] chosen: bol = false;
     frame([bor]field);
     loop (running) {
-        var pressed: int = icetea::key::next();
-        if (pressed == icetea::key::ENTER) {
+        var pressed: int = libitea::key::next();
+        if (pressed == libitea::key::ENTER) {
             running = false;
             chosen = true;
         }
-        if (pressed == icetea::key::ESC) {
+        if (pressed == libitea::key::ESC) {
             running = false;
         }
         if (pressed < 0) {
             running = false;
         }
         if (running) {
-            if (pressed == icetea::key::TAB) {
-                var top: str = icetea::text::line_at(
-                    icetea::list::filtered(teas(), [cln]field.value), 0);
+            if (pressed == libitea::key::TAB) {
+                var top: str = libitea::text::line_at(
+                    libitea::list::filtered(teas(), [cln]field.value), 0);
                 if (.len(top) > 0) {
-                    field = icetea::input::new("> ");
+                    field = libitea::input::new("> ");
                     var total: int = .len(top);
                     var[mut] index: int = 0;
                     loop (index < total) {
-                        field = icetea::input::update([mov]field, std::strn::byte_at(top, index));
+                        field = libitea::input::update([mov]field, std::strn::byte_at(top, index));
                         index = index + 1;
                     }
                 }
             } else {
-                field = icetea::input::update([mov]field, pressed);
+                field = libitea::input::update([mov]field, pressed);
             }
             frame([bor]field);
         }
     }
     var cooked: bol = std::term::raw_mode(false);
     if (chosen) {
-        var shown: str = std::io::write(icetea::nl() + "steeping "
-            + [cln]field.value + icetea::nl());
+        var shown: str = std::io::write(libitea::nl() + "steeping "
+            + [cln]field.value + libitea::nl());
         return 0;
     }
-    var bye: str = std::io::write(icetea::nl());
+    var bye: str = std::io::write(libitea::nl());
     return 0;
 };

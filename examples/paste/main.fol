@@ -1,28 +1,28 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../src"};
+use libitea: loc = {"../../src"};
 
 // Bracketed paste: pasted text arrives between PASTE_START and PASTE_END
 // and is captured whole instead of being replayed as keystrokes.
 
 pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
-    var head: str = std::io::write(icetea::clear() + icetea::paste_on()
-        + icetea::style::bold("paste something; q quits") + icetea::nl());
+    var head: str = std::io::write(libitea::clear() + libitea::paste_on()
+        + libitea::style::bold("paste something; q quits") + libitea::nl());
     var[mut] running: bol = true;
     var[mut] pasting: bol = false;
     var[mut] captured: str = "";
     var[mut] notice: str = "";
     loop (running) {
-        var pressed: int = icetea::key::next();
-        if (pressed == icetea::key::PASTE_START) {
+        var pressed: int = libitea::key::next();
+        if (pressed == libitea::key::PASTE_START) {
             pasting = true;
             captured = "";
         } else {
-            if (pressed == icetea::key::PASTE_END) {
+            if (pressed == libitea::key::PASTE_END) {
                 pasting = false;
                 notice = std::io::write("pasted "
                     + std::fmt::int_to_str(.len(captured)) + " bytes: "
-                    + captured + icetea::nl());
+                    + captured + libitea::nl());
             } else {
                 if (pasting) {
                     if (pressed >= 32) {
@@ -31,14 +31,14 @@ pro[] main(): int = {
                         }
                     }
                 } else {
-                    if (icetea::key::is_quit(pressed)) {
+                    if (libitea::key::is_quit(pressed)) {
                         running = false;
                     }
                 }
             }
         }
     }
-    var tail: str = std::io::write(icetea::paste_off());
+    var tail: str = std::io::write(libitea::paste_off());
     var cooked: bol = std::term::raw_mode(false);
     return 0;
 };

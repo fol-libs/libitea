@@ -1,31 +1,31 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../src"};
+use libitea: loc = {"../../src"};
 
 // Text input: type, move with arrows, backspace; enter or esc/q... enter
 // submits, ctrl-c/esc quit.
 
-pro[] frame(field[bor]: icetea::input::TextInput): int = {
-    var body: str = icetea::style::bold("what's your name?") + "\r\n\r\n"
-        + icetea::input::view(field) + "\r\n\r\n"
-        + icetea::style::dim("enter submits, esc quits");
-    var shown: str = std::io::write(icetea::clear()
-        + icetea::layout::border(body, icetea::layout::ROUNDED) + icetea::nl());
+pro[] frame(field[bor]: libitea::input::TextInput): int = {
+    var body: str = libitea::style::bold("what's your name?") + "\r\n\r\n"
+        + libitea::input::view(field) + "\r\n\r\n"
+        + libitea::style::dim("enter submits, esc quits");
+    var shown: str = std::io::write(libitea::clear()
+        + libitea::layout::border(body, libitea::layout::ROUNDED) + libitea::nl());
     return 0;
 };
 
 pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
-    var[mut] field: icetea::input::TextInput = icetea::input::new("> ");
+    var[mut] field: libitea::input::TextInput = libitea::input::new("> ");
     var[mut] running: bol = true;
     var[mut] submitted: bol = false;
     frame([bor]field);
     loop (running) {
-        var pressed: int = icetea::key::next();
-        if (pressed == icetea::key::ENTER) {
+        var pressed: int = libitea::key::next();
+        if (pressed == libitea::key::ENTER) {
             running = false;
             submitted = true;
         }
-        if (pressed == icetea::key::ESC) {
+        if (pressed == libitea::key::ESC) {
             running = false;
         }
         if (pressed == 3) {
@@ -35,16 +35,16 @@ pro[] main(): int = {
             running = false;
         }
         if (running) {
-            field = icetea::input::update([mov]field, pressed);
+            field = libitea::input::update([mov]field, pressed);
             frame([bor]field);
         }
     }
     var cooked: bol = std::term::raw_mode(false);
     if (submitted) {
-        var shown: str = std::io::write(icetea::nl() + "hello, "
-            + [cln]field.value + "!" + icetea::nl());
+        var shown: str = std::io::write(libitea::nl() + "hello, "
+            + [cln]field.value + "!" + libitea::nl());
         return 0;
     }
-    var bye: str = std::io::write(icetea::nl());
+    var bye: str = std::io::write(libitea::nl());
     return 0;
 };

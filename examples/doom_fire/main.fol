@@ -1,5 +1,5 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../src"};
+use libitea: loc = {"../../src"};
 
 // Doom fire: a rising flame gradient in 256-color, animated on ticks.
 
@@ -29,43 +29,43 @@ fun[] flame(step: int): str = {
                     }
                 }
             }
-            rowtext = rowtext + icetea::style::fg256("█", shade);
+            rowtext = rowtext + libitea::style::fg256("█", shade);
             col = col + 1;
         }
         built = built + rowtext + "\r\n";
         row = row + 1;
     }
-    return built + icetea::style::dim("q quits");
+    return built + libitea::style::dim("q quits");
 };
 
 pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
-    var enter: str = std::io::write(icetea::alt_screen() + icetea::hide_cursor());
+    var enter: str = std::io::write(libitea::alt_screen() + libitea::hide_cursor());
     var keys: chn[int];
     var ticks: chn[int];
-    [>]icetea::key::feed(keys);
-    [>]icetea::key::feed_ticks(ticks, 60, 70);
+    [>]libitea::key::feed(keys);
+    [>]libitea::key::feed_ticks(ticks, 60, 70);
     var[mut] running: bol = true;
     var[mut] beats: int = 0;
     var[mut] sink: str = "";
-    var cls: str = std::io::write(icetea::clear() + flame(0));
+    var cls: str = std::io::write(libitea::clear() + flame(0));
     loop (running) {
         select {
             when keys as pressed {
-                if (icetea::key::is_quit(pressed)) {
+                if (libitea::key::is_quit(pressed)) {
                     running = false;
                 }
             }
             when ticks as beat {
                 beats = beat;
-                sink = std::io::write(icetea::home() + flame(beat));
+                sink = std::io::write(libitea::home() + flame(beat));
             }
         };
         if (beats >= 60) {
             running = false;
         }
     }
-    var leave: str = std::io::write(icetea::show_cursor() + icetea::main_screen());
+    var leave: str = std::io::write(libitea::show_cursor() + libitea::main_screen());
     var cooked: bol = std::term::raw_mode(false);
     return 0;
 };

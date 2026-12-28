@@ -1,5 +1,5 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../src"};
+use libitea: loc = {"../../src"};
 
 // Tabs: left/right or h/l switch panes; q quits.
 
@@ -15,9 +15,9 @@ fun[] tab_bar(active: int): str = {
             label = "  about  ";
         }
         if (index == active) {
-            bar = bar + icetea::style::reverse(icetea::style::bold(label));
+            bar = bar + libitea::style::reverse(libitea::style::bold(label));
         } else {
-            bar = bar + icetea::style::dim(label);
+            bar = bar + libitea::style::dim(label);
         }
         index = index + 1;
     }
@@ -29,16 +29,16 @@ fun[] pane(active: int): str = {
         return "host: teahouse.local\r\nport: 4242\r\nproxy: none";
     }
     if (active == 2) {
-        return "icetea " + icetea::style::dim("0.3.0") + "\r\na bubbletea for FOL";
+        return "libitea " + libitea::style::dim("0.3.0") + "\r\na bubbletea for FOL";
     }
     return "theme: milk oolong\r\nsugar: 50%\r\nice: extra";
 };
 
 pro[] frame(active: int): int = {
     var body: str = tab_bar(active) + "\r\n"
-        + icetea::layout::border(pane(active), icetea::layout::ROUNDED) + "\r\n"
-        + icetea::style::dim("←/→ or h/l switches, q quits");
-    var shown: str = std::io::write(icetea::clear() + body + icetea::nl());
+        + libitea::layout::border(pane(active), libitea::layout::ROUNDED) + "\r\n"
+        + libitea::style::dim("←/→ or h/l switches, q quits");
+    var shown: str = std::io::write(libitea::clear() + body + libitea::nl());
     return 0;
 };
 
@@ -48,18 +48,18 @@ pro[] main(): int = {
     var[mut] running: bol = true;
     frame(active);
     loop (running) {
-        var pressed: int = icetea::key::next();
-        if (icetea::key::is_quit(pressed)) {
+        var pressed: int = libitea::key::next();
+        if (libitea::key::is_quit(pressed)) {
             running = false;
         }
         if (running) {
-            if (pressed == icetea::key::RIGHT) {
+            if (pressed == libitea::key::RIGHT) {
                 active = (active + 1) % 3;
             }
             if (pressed == 108) {
                 active = (active + 1) % 3;
             }
-            if (pressed == icetea::key::LEFT) {
+            if (pressed == libitea::key::LEFT) {
                 active = (active + 2) % 3;
             }
             if (pressed == 104) {
@@ -69,6 +69,6 @@ pro[] main(): int = {
         }
     }
     var cooked: bol = std::term::raw_mode(false);
-    var bye: str = std::io::write(icetea::nl());
+    var bye: str = std::io::write(libitea::nl());
     return 0;
 };

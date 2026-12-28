@@ -345,7 +345,7 @@ pro[exp] feed_events(keys: chn[int], oscs: chn[str]): int = {
 };
 
 // Feed decoded keys into a channel until a quit key passes through.
-// Spawn it: `[>]icetea::key::feed(keys);`
+// Spawn it: `[>]libitea::key::feed(keys);`
 pro[exp] feed(keys: chn[int]): int = {
     var[mut] reading: bol = true;
     loop (reading) {
@@ -361,7 +361,7 @@ pro[exp] feed(keys: chn[int]): int = {
 };
 
 // Feed `count` ticks into a channel, one every `every_ms` milliseconds.
-// Spawn it: `[>]icetea::key::feed_ticks(ticks, 100, 50);`
+// Spawn it: `[>]libitea::key::feed_ticks(ticks, 100, 50);`
 pro[exp] feed_ticks(ticks: chn[int], count: int, every_ms: int): int = {
     var[mut] beat: int = 0;
     loop (beat < count) {
@@ -397,7 +397,7 @@ fun[exp] resize_rows(code: int): int = {
 };
 
 // Poll the terminal size and send a packed resize event when it changes.
-// Spawn it: `[>]icetea::key::feed_resize(sizes, 100, 200);`
+// Spawn it: `[>]libitea::key::feed_resize(sizes, 100, 200);`
 pro[exp] feed_resize(sizes: chn[int], count: int, every_ms: int): int = {
     var[mut] beat: int = 0;
     var[mut] last: int = 0;

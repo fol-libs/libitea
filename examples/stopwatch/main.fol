@@ -1,14 +1,14 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../src"};
+use libitea: loc = {"../../src"};
 
 // Stopwatch: s starts/stops, r resets, q quits; refreshed by ticks.
 
-pro[] frame(watch[bor]: icetea::stopwatch::Stopwatch): int = {
-    var body: str = icetea::style::bold("stopwatch") + "\r\n\r\n"
-        + icetea::style::fg(icetea::stopwatch::view(watch), icetea::style::GREEN)
-        + "\r\n\r\n" + icetea::style::dim("s starts/stops, r resets, q quits");
-    var shown: str = std::io::write(icetea::clear()
-        + icetea::layout::border(body, icetea::layout::THICK) + icetea::nl());
+pro[] frame(watch[bor]: libitea::stopwatch::Stopwatch): int = {
+    var body: str = libitea::style::bold("stopwatch") + "\r\n\r\n"
+        + libitea::style::fg(libitea::stopwatch::view(watch), libitea::style::GREEN)
+        + "\r\n\r\n" + libitea::style::dim("s starts/stops, r resets, q quits");
+    var shown: str = std::io::write(libitea::clear()
+        + libitea::layout::border(body, libitea::layout::THICK) + libitea::nl());
     return 0;
 };
 
@@ -16,27 +16,27 @@ pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
     var keys: chn[int];
     var ticks: chn[int];
-    [>]icetea::key::feed(keys);
-    [>]icetea::key::feed_ticks(ticks, 100, 100);
-    var[mut] watch: icetea::stopwatch::Stopwatch = icetea::stopwatch::new();
+    [>]libitea::key::feed(keys);
+    [>]libitea::key::feed_ticks(ticks, 100, 100);
+    var[mut] watch: libitea::stopwatch::Stopwatch = libitea::stopwatch::new();
     var[mut] running: bol = true;
     var[mut] beats: int = 0;
     frame([bor]watch);
     loop (running) {
         select {
             when keys as pressed {
-                if (icetea::key::is_quit(pressed)) {
+                if (libitea::key::is_quit(pressed)) {
                     running = false;
                 }
                 if (pressed == 115) {
-                    if (icetea::stopwatch::is_running([bor]watch)) {
-                        watch = icetea::stopwatch::stop([mov]watch);
+                    if (libitea::stopwatch::is_running([bor]watch)) {
+                        watch = libitea::stopwatch::stop([mov]watch);
                     } else {
-                        watch = icetea::stopwatch::start([mov]watch);
+                        watch = libitea::stopwatch::start([mov]watch);
                     }
                 }
                 if (pressed == 114) {
-                    watch = icetea::stopwatch::reset();
+                    watch = libitea::stopwatch::reset();
                 }
                 if (running) {
                     frame([bor]watch);
@@ -52,6 +52,6 @@ pro[] main(): int = {
         }
     }
     var cooked: bol = std::term::raw_mode(false);
-    var bye: str = std::io::write(icetea::nl());
+    var bye: str = std::io::write(libitea::nl());
     return 0;
 };

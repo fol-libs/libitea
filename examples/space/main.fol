@@ -1,5 +1,5 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../src"};
+use libitea: loc = {"../../src"};
 
 // Space: fly a ship over a starfield with the arrow keys; q quits.
 
@@ -12,11 +12,11 @@ pro[] frame(ship_col: int, drift: int): int = {
         loop (col < 28) {
             var[mut] glyph: str = " ";
             if ((col * 13 + row * 7 + drift) % 23 == 0) {
-                glyph = icetea::style::dim("*");
+                glyph = libitea::style::dim("*");
             }
             if (row == 7) {
                 if (col == ship_col) {
-                    glyph = icetea::style::fg("^", icetea::style::CYAN);
+                    glyph = libitea::style::fg("^", libitea::style::CYAN);
                 }
             }
             rowtext = rowtext + glyph;
@@ -25,8 +25,8 @@ pro[] frame(ship_col: int, drift: int): int = {
         built = built + rowtext + "\r\n";
         row = row + 1;
     }
-    var shown: str = std::io::write(icetea::clear() + built
-        + icetea::style::dim("←/→ steer, q quits"));
+    var shown: str = std::io::write(libitea::clear() + built
+        + libitea::style::dim("←/→ steer, q quits"));
     return 0;
 };
 
@@ -34,8 +34,8 @@ pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
     var keys: chn[int];
     var ticks: chn[int];
-    [>]icetea::key::feed(keys);
-    [>]icetea::key::feed_ticks(ticks, 80, 80);
+    [>]libitea::key::feed(keys);
+    [>]libitea::key::feed_ticks(ticks, 80, 80);
     var[mut] ship: int = 14;
     var[mut] drift: int = 0;
     var[mut] running: bol = true;
@@ -43,15 +43,15 @@ pro[] main(): int = {
     loop (running) {
         select {
             when keys as pressed {
-                if (icetea::key::is_quit(pressed)) {
+                if (libitea::key::is_quit(pressed)) {
                     running = false;
                 }
-                if (pressed == icetea::key::LEFT) {
+                if (pressed == libitea::key::LEFT) {
                     if (ship > 0) {
                         ship = ship - 1;
                     }
                 }
-                if (pressed == icetea::key::RIGHT) {
+                if (pressed == libitea::key::RIGHT) {
                     if (ship < 27) {
                         ship = ship + 1;
                     }
@@ -69,6 +69,6 @@ pro[] main(): int = {
         }
     }
     var cooked: bol = std::term::raw_mode(false);
-    var bye: str = std::io::write(icetea::nl());
+    var bye: str = std::io::write(libitea::nl());
     return 0;
 };

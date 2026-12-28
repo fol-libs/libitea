@@ -1,47 +1,47 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../src"};
+use libitea: loc = {"../../src"};
 
-// High-level icetea::ui showcase: Drawer + centered Modal + frosted-glass Toast.
+// High-level libitea::ui showcase: Drawer + centered Modal + frosted-glass Toast.
 
 pro[] main(): int = {
     var raw0: bol = std::term::raw_mode(true);
-    var[mut] out: str = icetea::osc::sync_begin() + icetea::clear() + icetea::hide_cursor();
-    out = out + icetea::style::bold(icetea::style::fg_rgb("  icetea::ui — GPU-Native Modal, Drawer & Toast", 122, 162, 247)) + "\r\n\r\n";
+    var[mut] out: str = libitea::osc::sync_begin() + libitea::clear() + libitea::hide_cursor();
+    out = out + libitea::style::bold(libitea::style::fg_rgb("  libitea::ui — GPU-Native Modal, Drawer & Toast", 122, 162, 247)) + "\r\n\r\n";
     var[mut] r: int = 4;
     loop (r <= 20) {
-        out = out + icetea::cursor_to(r, 3)
-            + icetea::style::dim("workspace/src/main.fol  ·  line " + std::fmt::int_to_str(r * 10) + "  ·  icetea GPU UI layer background");
+        out = out + libitea::cursor_to(r, 3)
+            + libitea::style::dim("workspace/src/main.fol  ·  line " + std::fmt::int_to_str(r * 10) + "  ·  libitea GPU UI layer background");
         r = r + 1;
     }
 
-    var dr: icetea::ui::Drawer = icetea::ui::new_drawer("nav_drawer", icetea::ui::EDGE_LEFT, 24);
-    var dr_body: str = icetea::cursor_to(2, 3) + icetea::style::bold(icetea::style::fg_rgb("EXPLORER", 187, 154, 247))
-        + icetea::cursor_to(4, 3) + icetea::style::fg_rgb("▸ src/", 125, 207, 255)
-        + icetea::cursor_to(5, 5) + "caps/lib.fol"
-        + icetea::cursor_to(6, 5) + "osc/lib.fol"
-        + icetea::cursor_to(7, 5) + "layer/lib.fol"
-        + icetea::cursor_to(8, 5) + "border/lib.fol"
-        + icetea::cursor_to(9, 5) + "canvas/lib.fol"
-        + icetea::cursor_to(10, 5) + "gfx/lib.fol"
-        + icetea::cursor_to(11, 5) + "ui/lib.fol";
-    out = out + icetea::ui::drawer_open([bor]dr, dr_body, 0);
+    var dr: libitea::ui::Drawer = libitea::ui::new_drawer("nav_drawer", libitea::ui::EDGE_LEFT, 24);
+    var dr_body: str = libitea::cursor_to(2, 3) + libitea::style::bold(libitea::style::fg_rgb("EXPLORER", 187, 154, 247))
+        + libitea::cursor_to(4, 3) + libitea::style::fg_rgb("▸ src/", 125, 207, 255)
+        + libitea::cursor_to(5, 5) + "caps/lib.fol"
+        + libitea::cursor_to(6, 5) + "osc/lib.fol"
+        + libitea::cursor_to(7, 5) + "layer/lib.fol"
+        + libitea::cursor_to(8, 5) + "border/lib.fol"
+        + libitea::cursor_to(9, 5) + "canvas/lib.fol"
+        + libitea::cursor_to(10, 5) + "gfx/lib.fol"
+        + libitea::cursor_to(11, 5) + "ui/lib.fol";
+    out = out + libitea::ui::drawer_open([bor]dr, dr_body, 0);
 
-    var mod: icetea::ui::Modal = icetea::ui::new_modal("confirm_modal", 46, 9);
-    var mod_body: str = icetea::cursor_to(2, 4) + icetea::style::bold(icetea::style::fg_rgb("Deploy release v0.6.0?", 247, 118, 142))
-        + icetea::cursor_to(4, 4) + "All 7 namespaces & unit tests passed."
-        + icetea::cursor_to(5, 4) + icetea::style::dim("Backdrop dims grid & captures pointer.")
-        + icetea::cursor_to(7, 4) + icetea::style::bg_rgb(" [Cancel] ", 49, 50, 68)
-        + "   " + icetea::style::bold(icetea::style::bg_rgb(" [Deploy] ", 158, 206, 106));
-    out = out + icetea::ui::modal_open([bor]mod, mod_body, 0);
+    var mod: libitea::ui::Modal = libitea::ui::new_modal("confirm_modal", 46, 9);
+    var mod_body: str = libitea::cursor_to(2, 4) + libitea::style::bold(libitea::style::fg_rgb("Deploy release v0.6.0?", 247, 118, 142))
+        + libitea::cursor_to(4, 4) + "All 7 namespaces & unit tests passed."
+        + libitea::cursor_to(5, 4) + libitea::style::dim("Backdrop dims grid & captures pointer.")
+        + libitea::cursor_to(7, 4) + libitea::style::bg_rgb(" [Cancel] ", 49, 50, 68)
+        + "   " + libitea::style::bold(libitea::style::bg_rgb(" [Deploy] ", 158, 206, 106));
+    out = out + libitea::ui::modal_open([bor]mod, mod_body, 0);
 
-    var toast: icetea::ui::Toast = icetea::ui::new_toast("build_toast", 36, 3);
-    var toast_body: str = icetea::cursor_to(2, 3)
-        + icetea::style::fg_rgb("● OK", 158, 206, 106) + "  Built icetea (0 errors)";
-    out = out + icetea::ui::toast_show([bor]toast, toast_body, 0);
+    var toast: libitea::ui::Toast = libitea::ui::new_toast("build_toast", 36, 3);
+    var toast_body: str = libitea::cursor_to(2, 3)
+        + libitea::style::fg_rgb("● OK", 158, 206, 106) + "  Built libitea (0 errors)";
+    out = out + libitea::ui::toast_show([bor]toast, toast_body, 0);
 
-    out = out + icetea::osc::sync_end();
+    out = out + libitea::osc::sync_end();
     var shown: str = std::io::write(out);
-    var drained: int = icetea::osc::drain_replies_ms(30);
+    var drained: int = libitea::osc::drain_replies_ms(30);
     var raw1: bol = std::term::raw_mode(false);
     return 0;
 };

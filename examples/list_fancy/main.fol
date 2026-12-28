@@ -1,5 +1,5 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../src"};
+use libitea: loc = {"../../src"};
 
 // Fancy list: press / to filter, type the query, enter applies, esc clears;
 // j/k moves, enter picks, q quits.
@@ -8,7 +8,7 @@ fun[] catalog(): str = {
     return "sencha\ngyokuro\nmatcha\ngenmaicha\nhojicha\nkukicha\nbancha\noolong\npu-erh\nassam\nceylon\ndarjeeling";
 };
 
-pro[] frame(picker[bor]: icetea::list::List, query: str, filtering: bol): int = {
+pro[] frame(picker[bor]: libitea::list::List, query: str, filtering: bol): int = {
     var[mut] footer: str = "/ filters, j/k moves, enter picks, q quits";
     if (filtering) {
         footer = "filter: " + query + "_";
@@ -17,34 +17,34 @@ pro[] frame(picker[bor]: icetea::list::List, query: str, filtering: bol): int = 
             footer = "filter '" + query + "' (esc clears) " + footer;
         }
     }
-    var body: str = icetea::style::bold("tea catalog") + "\r\n\r\n"
-        + icetea::list::view(picker) + "\r\n\r\n" + icetea::style::dim(footer);
-    var shown: str = std::io::write(icetea::clear()
-        + icetea::layout::border(body, icetea::layout::ROUNDED) + icetea::nl());
+    var body: str = libitea::style::bold("tea catalog") + "\r\n\r\n"
+        + libitea::list::view(picker) + "\r\n\r\n" + libitea::style::dim(footer);
+    var shown: str = std::io::write(libitea::clear()
+        + libitea::layout::border(body, libitea::layout::ROUNDED) + libitea::nl());
     return 0;
 };
 
 pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
-    var[mut] picker: icetea::list::List = icetea::list::new(catalog());
+    var[mut] picker: libitea::list::List = libitea::list::new(catalog());
     var[mut] query: str = "";
     var[mut] filtering: bol = false;
     var[mut] running: bol = true;
     var[mut] picked: bol = false;
     frame([bor]picker, query, filtering);
     loop (running) {
-        var pressed: int = icetea::key::next();
+        var pressed: int = libitea::key::next();
         if (filtering) {
-            if (pressed == icetea::key::ENTER) {
+            if (pressed == libitea::key::ENTER) {
                 filtering = false;
-                picker = icetea::list::new(icetea::list::filtered(catalog(), query));
+                picker = libitea::list::new(libitea::list::filtered(catalog(), query));
             } else {
-                if (pressed == icetea::key::ESC) {
+                if (pressed == libitea::key::ESC) {
                     filtering = false;
                     query = "";
-                    picker = icetea::list::new(catalog());
+                    picker = libitea::list::new(catalog());
                 } else {
-                    if (pressed == icetea::key::BACKSPACE) {
+                    if (pressed == libitea::key::BACKSPACE) {
                         var query_len: int = .len(query);
                         if (query_len > 0) {
                             query = std::strn::sub(query, 0, query_len - 1);
@@ -66,18 +66,18 @@ pro[] main(): int = {
                 filtering = true;
                 query = "";
             } else {
-                if (pressed == icetea::key::ENTER) {
+                if (pressed == libitea::key::ENTER) {
                     running = false;
                     picked = true;
                 } else {
-                    if (pressed == icetea::key::ESC) {
+                    if (pressed == libitea::key::ESC) {
                         query = "";
-                        picker = icetea::list::new(catalog());
+                        picker = libitea::list::new(catalog());
                     } else {
-                        if (icetea::key::is_quit(pressed)) {
+                        if (libitea::key::is_quit(pressed)) {
                             running = false;
                         } else {
-                            picker = icetea::list::update([mov]picker, pressed);
+                            picker = libitea::list::update([mov]picker, pressed);
                         }
                     }
                 }
@@ -89,10 +89,10 @@ pro[] main(): int = {
     }
     var cooked: bol = std::term::raw_mode(false);
     if (picked) {
-        var shown: str = std::io::write(icetea::nl() + "steeping "
-            + icetea::list::selected([bor]picker) + icetea::nl());
+        var shown: str = std::io::write(libitea::nl() + "steeping "
+            + libitea::list::selected([bor]picker) + libitea::nl());
         return 0;
     }
-    var bye: str = std::io::write(icetea::nl());
+    var bye: str = std::io::write(libitea::nl());
     return 0;
 };

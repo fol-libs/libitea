@@ -1,17 +1,17 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../src"};
+use libitea: loc = {"../../src"};
 
 // Terminal facts: sets the window title, reports size and color profile.
 
 pro[] main(): int = {
-    var title: str = std::io::write(icetea::set_title("icetea"));
-    var level: int = icetea::profile::detect();
-    var body: str = icetea::style::bold("your terminal") + "\r\n\r\n"
+    var title: str = std::io::write(libitea::set_title("libitea"));
+    var level: int = libitea::profile::detect();
+    var body: str = libitea::style::bold("your terminal") + "\r\n\r\n"
         + "size:  " + std::fmt::int_to_str(std::term::cols())
         + "x" + std::fmt::int_to_str(std::term::rows()) + "\r\n"
-        + "color: " + icetea::profile::name(level) + "\r\n"
-        + "title: set to \e[3micetea\e[0m";
+        + "color: " + libitea::profile::name(level) + "\r\n"
+        + "title: set to \e[3mlibitea\e[0m";
     var shown: str = std::io::write(
-        icetea::layout::border(body, icetea::layout::DOUBLE) + icetea::nl());
+        libitea::layout::border(body, libitea::layout::DOUBLE) + libitea::nl());
     return 0;
 };

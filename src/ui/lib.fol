@@ -1,5 +1,5 @@
 // High-level GPU-native UI components (Modal, Toast, Drawer, ScrollBox, Card) built on
-// OSC 44200-44204 v2 + OSC 44103, with graceful fallback to flat icetea::layout/compose on plain terminals.
+// OSC 44200-44204 v2 + OSC 44103, with graceful fallback to flat libitea::layout/compose on plain terminals.
 
 use std: pkg = {"std"};
 use caps: loc = {"../caps"};

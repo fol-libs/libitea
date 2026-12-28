@@ -1,12 +1,12 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../src"};
+use libitea: loc = {"../../src"};
 
 pro[] frame(count: int): int = {
-    var body: str = icetea::style::bold("counter") + "\r\n\r\n"
-        + "value: " + icetea::style::fg(std::fmt::int_to_str(count), icetea::style::CYAN)
-        + "\r\n\r\n" + icetea::style::dim("j/k or arrows, q quits");
-    var shown: str = std::io::write(icetea::clear()
-        + icetea::layout::border(body, icetea::layout::NORMAL) + icetea::nl());
+    var body: str = libitea::style::bold("counter") + "\r\n\r\n"
+        + "value: " + libitea::style::fg(std::fmt::int_to_str(count), libitea::style::CYAN)
+        + "\r\n\r\n" + libitea::style::dim("j/k or arrows, q quits");
+    var shown: str = std::io::write(libitea::clear()
+        + libitea::layout::border(body, libitea::layout::NORMAL) + libitea::nl());
     return 0;
 };
 
@@ -16,27 +16,27 @@ pro[] main(): int = {
     var[mut] running: bol = true;
     frame(count);
     loop (running) {
-        var pressed: int = icetea::key::next();
-        if (icetea::key::is_quit(pressed)) {
+        var pressed: int = libitea::key::next();
+        if (libitea::key::is_quit(pressed)) {
             running = false;
         }
         if (running) {
             if (pressed == 107) {
                 count = count + 1;
             }
-            if (pressed == icetea::key::UP) {
+            if (pressed == libitea::key::UP) {
                 count = count + 1;
             }
             if (pressed == 106) {
                 count = count - 1;
             }
-            if (pressed == icetea::key::DOWN) {
+            if (pressed == libitea::key::DOWN) {
                 count = count - 1;
             }
             frame(count);
         }
     }
     var cooked: bol = std::term::raw_mode(false);
-    var bye: str = std::io::write(icetea::nl());
+    var bye: str = std::io::write(libitea::nl());
     return 0;
 };

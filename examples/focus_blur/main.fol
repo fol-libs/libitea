@@ -1,39 +1,39 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../src"};
+use libitea: loc = {"../../src"};
 
 // Focus reporting: the frame shows whether the terminal window has focus.
 
 pro[] frame(focused: bol): int = {
-    var[mut] state: str = icetea::style::fg("focused", icetea::style::GREEN);
+    var[mut] state: str = libitea::style::fg("focused", libitea::style::GREEN);
     if (focused == false) {
-        state = icetea::style::dim("blurred");
+        state = libitea::style::dim("blurred");
     }
-    var shown: str = std::io::write(icetea::clear()
-        + icetea::layout::border("window is " + state, icetea::layout::ROUNDED)
-        + "\r\n" + icetea::style::dim("switch windows to test; q quits") + icetea::nl());
+    var shown: str = std::io::write(libitea::clear()
+        + libitea::layout::border("window is " + state, libitea::layout::ROUNDED)
+        + "\r\n" + libitea::style::dim("switch windows to test; q quits") + libitea::nl());
     return 0;
 };
 
 pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
-    var head: str = std::io::write(icetea::focus_on());
+    var head: str = std::io::write(libitea::focus_on());
     var[mut] running: bol = true;
     frame(true);
     loop (running) {
-        var pressed: int = icetea::key::next();
-        if (pressed == icetea::key::FOCUS) {
+        var pressed: int = libitea::key::next();
+        if (pressed == libitea::key::FOCUS) {
             frame(true);
         } else {
-            if (pressed == icetea::key::BLUR) {
+            if (pressed == libitea::key::BLUR) {
                 frame(false);
             } else {
-                if (icetea::key::is_quit(pressed)) {
+                if (libitea::key::is_quit(pressed)) {
                     running = false;
                 }
             }
         }
     }
-    var tail: str = std::io::write(icetea::focus_off());
+    var tail: str = std::io::write(libitea::focus_off());
     var cooked: bol = std::term::raw_mode(false);
     return 0;
 };

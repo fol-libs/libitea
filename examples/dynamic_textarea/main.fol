@@ -1,26 +1,26 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../src"};
+use libitea: loc = {"../../src"};
 
 // A textarea that reports its own geometry as you type; esc finishes.
 
-pro[] frame(area[bor]: icetea::textarea::TextArea): int = {
-    var content: str = icetea::textarea::value(area);
-    var body: str = icetea::textarea::view(area) + "\r\n\r\n"
-        + icetea::style::dim(std::fmt::int_to_str(icetea::text::count_lines(content))
+pro[] frame(area[bor]: libitea::textarea::TextArea): int = {
+    var content: str = libitea::textarea::value(area);
+    var body: str = libitea::textarea::view(area) + "\r\n\r\n"
+        + libitea::style::dim(std::fmt::int_to_str(libitea::text::count_lines(content))
             + " lines, " + std::fmt::int_to_str(.len(content)) + " bytes — esc quits");
-    var shown: str = std::io::write(icetea::clear()
-        + icetea::layout::border(body, icetea::layout::ROUNDED) + icetea::nl());
+    var shown: str = std::io::write(libitea::clear()
+        + libitea::layout::border(body, libitea::layout::ROUNDED) + libitea::nl());
     return 0;
 };
 
 pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
-    var[mut] area: icetea::textarea::TextArea = icetea::textarea::new();
+    var[mut] area: libitea::textarea::TextArea = libitea::textarea::new();
     var[mut] running: bol = true;
     frame([bor]area);
     loop (running) {
-        var pressed: int = icetea::key::next();
-        if (pressed == icetea::key::ESC) {
+        var pressed: int = libitea::key::next();
+        if (pressed == libitea::key::ESC) {
             running = false;
         }
         if (pressed == 3) {
@@ -30,11 +30,11 @@ pro[] main(): int = {
             running = false;
         }
         if (running) {
-            area = icetea::textarea::update([mov]area, pressed);
+            area = libitea::textarea::update([mov]area, pressed);
             frame([bor]area);
         }
     }
     var cooked: bol = std::term::raw_mode(false);
-    var bye: str = std::io::write(icetea::nl());
+    var bye: str = std::io::write(libitea::nl());
     return 0;
 };

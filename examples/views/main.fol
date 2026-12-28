@@ -1,35 +1,35 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../src"};
+use libitea: loc = {"../../src"};
 
 // Multi-view flow: a menu view leads to a detail view and back (the views
 // pattern -- one model, several screens).
 
-pro[] menu(picker[bor]: icetea::list::List): int = {
-    var body: str = icetea::style::bold("teahouse menu") + "\r\n\r\n"
-        + icetea::list::view(picker) + "\r\n\r\n"
-        + icetea::style::dim("enter opens, q quits");
-    var shown: str = std::io::write(icetea::clear()
-        + icetea::layout::border(body, icetea::layout::NORMAL) + icetea::nl());
+pro[] menu(picker[bor]: libitea::list::List): int = {
+    var body: str = libitea::style::bold("teahouse menu") + "\r\n\r\n"
+        + libitea::list::view(picker) + "\r\n\r\n"
+        + libitea::style::dim("enter opens, q quits");
+    var shown: str = std::io::write(libitea::clear()
+        + libitea::layout::border(body, libitea::layout::NORMAL) + libitea::nl());
     return 0;
 };
 
 pro[] detail(name: str): int = {
-    var body: str = icetea::style::bold(name) + "\r\n\r\n"
-        + icetea::md::render("- steeped fresh\n- served **hot** or over ice\n- pairs with `mochi`")
-        + "\r\n\r\n" + icetea::style::dim("esc goes back, q quits");
-    var shown: str = std::io::write(icetea::clear()
-        + icetea::layout::border(body, icetea::layout::DOUBLE) + icetea::nl());
+    var body: str = libitea::style::bold(name) + "\r\n\r\n"
+        + libitea::md::render("- steeped fresh\n- served **hot** or over ice\n- pairs with `mochi`")
+        + "\r\n\r\n" + libitea::style::dim("esc goes back, q quits");
+    var shown: str = std::io::write(libitea::clear()
+        + libitea::layout::border(body, libitea::layout::DOUBLE) + libitea::nl());
     return 0;
 };
 
 pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
-    var[mut] picker: icetea::list::List = icetea::list::new("matcha latte\nhojicha float\noolong tonic");
+    var[mut] picker: libitea::list::List = libitea::list::new("matcha latte\nhojicha float\noolong tonic");
     var[mut] screen: int = 0;
     var[mut] running: bol = true;
     menu([bor]picker);
     loop (running) {
-        var pressed: int = icetea::key::next();
+        var pressed: int = libitea::key::next();
         if (pressed == 113) {
             running = false;
         }
@@ -41,15 +41,15 @@ pro[] main(): int = {
         }
         if (running) {
             if (screen == 0) {
-                if (pressed == icetea::key::ENTER) {
+                if (pressed == libitea::key::ENTER) {
                     screen = 1;
-                    detail(icetea::list::selected([bor]picker));
+                    detail(libitea::list::selected([bor]picker));
                 } else {
-                    picker = icetea::list::update([mov]picker, pressed);
+                    picker = libitea::list::update([mov]picker, pressed);
                     menu([bor]picker);
                 }
             } else {
-                if (pressed == icetea::key::ESC) {
+                if (pressed == libitea::key::ESC) {
                     screen = 0;
                     menu([bor]picker);
                 }
@@ -57,6 +57,6 @@ pro[] main(): int = {
         }
     }
     var cooked: bol = std::term::raw_mode(false);
-    var bye: str = std::io::write(icetea::nl());
+    var bye: str = std::io::write(libitea::nl());
     return 0;
 };

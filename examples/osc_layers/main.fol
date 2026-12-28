@@ -1,86 +1,86 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../src"};
+use libitea: loc = {"../../src"};
 
 // OSC 44200-44204 v2 multi-layer showcase: underlay card, scaled affine layer, frosted blur overlay, and blend modes.
 
 pro[] main(): int = {
     var raw0: bol = std::term::raw_mode(true);
-    var[mut] out: str = icetea::osc::sync_begin() + icetea::clear() + icetea::hide_cursor();
-    out = out + icetea::style::bold(icetea::style::fg_rgb("  icetea::layer — OSC 44200-44204 v2 Multi-Layer Compositor", 122, 162, 247)) + "\r\n";
-    out = out + icetea::style::stretch_line("  ", "─", "  ") + "\r\n\r\n";
+    var[mut] out: str = libitea::osc::sync_begin() + libitea::clear() + libitea::hide_cursor();
+    out = out + libitea::style::bold(libitea::style::fg_rgb("  libitea::layer — OSC 44200-44204 v2 Multi-Layer Compositor", 122, 162, 247)) + "\r\n";
+    out = out + libitea::style::stretch_line("  ", "─", "  ") + "\r\n\r\n";
 
     // Colorful background bars on layer 0 so frosted glass and blend modes are clearly visible.
     var[mut] row: int = 5;
     loop (row <= 18) {
-        out = out + icetea::cursor_to(row, 4)
-            + icetea::style::fg_rgb("▓▓▓", 247, 118, 142)
-            + icetea::style::fg_rgb("▓▓▓", 224, 175, 104)
-            + icetea::style::fg_rgb("▓▓▓", 158, 206, 106)
-            + icetea::style::fg_rgb("▓▓▓", 125, 207, 255)
-            + icetea::style::fg_rgb("▓▓▓", 122, 162, 247)
-            + icetea::style::fg_rgb("▓▓▓", 187, 154, 247)
+        out = out + libitea::cursor_to(row, 4)
+            + libitea::style::fg_rgb("▓▓▓", 247, 118, 142)
+            + libitea::style::fg_rgb("▓▓▓", 224, 175, 104)
+            + libitea::style::fg_rgb("▓▓▓", 158, 206, 106)
+            + libitea::style::fg_rgb("▓▓▓", 125, 207, 255)
+            + libitea::style::fg_rgb("▓▓▓", 122, 162, 247)
+            + libitea::style::fg_rgb("▓▓▓", 187, 154, 247)
             + "  Base layer 0 text row " + std::fmt::int_to_str(row);
         row = row + 1;
     }
 
     // 1. Underlay card (z < 0) behind base text.
-    var[mut] ucfg: icetea::layer::LayerCfg = icetea::layer::default_cfg();
+    var[mut] ucfg: libitea::layer::LayerCfg = libitea::layer::default_cfg();
     ucfg.rx = "2c"; ucfg.ry = "3c"; ucfg.rw = "50c"; ucfg.rh = "17c";
     ucfg.clip = 1; ucfg.panel_bg = "#1b2038"; ucfg.panel_a = 88; ucfg.radius = 12; ucfg.shadow = 10; ucfg.shadow_a = 40;
-    out = out + icetea::layer::alloc("under", icetea::layer::Z_UNDERLAY, true)
-        + icetea::layer::cfg("under", [bor]ucfg)
-        + icetea::border::box("under", 0, 0, 50, 17, "#3b4261", 1, 80, icetea::border::STYLE_ROUNDED);
+    out = out + libitea::layer::alloc("under", libitea::layer::Z_UNDERLAY, true)
+        + libitea::layer::cfg("under", [bor]ucfg)
+        + libitea::border::box("under", 0, 0, 50, 17, "#3b4261", 1, 80, libitea::border::STYLE_ROUNDED);
 
     // 2. Frosted-glass overlay card gliding over the colored bars.
-    var[mut] gcfg: icetea::layer::LayerCfg = icetea::layer::default_cfg();
+    var[mut] gcfg: libitea::layer::LayerCfg = libitea::layer::default_cfg();
     gcfg.rx = "10c"; gcfg.ry = "6c"; gcfg.rw = "38c"; gcfg.rh = "9c";
     gcfg.clip = 1; gcfg.local = 1; gcfg.own_cursor = 1;
     gcfg.panel_bg = "#1a1b26"; gcfg.panel_a = 55; gcfg.radius = 14;
     gcfg.backdrop_blur = 14; gcfg.shadow = 16; gcfg.shadow_a = 50;
-    out = out + icetea::layer::alloc("glass", icetea::layer::Z_PANEL, true)
-        + icetea::layer::cfg("glass", [bor]gcfg)
-        + icetea::layer::use_begin("glass")
-        + icetea::cursor_to(2, 4) + icetea::style::bold(icetea::style::fg_rgb("FROSTED GLASS (blur=14)", 255, 255, 255))
-        + icetea::cursor_to(4, 4) + icetea::style::fg_rgb("Built purely with icetea::layer", 125, 207, 255)
-        + icetea::cursor_to(5, 4) + icetea::style::fg_rgb("Works on Wayland & bare-metal KMS", 158, 206, 106)
-        + icetea::layer::use_end()
-        + icetea::border::box("glass", 0, 0, 38, 9, "#7dcfff", 1, 85, icetea::border::STYLE_ROUNDED);
+    out = out + libitea::layer::alloc("glass", libitea::layer::Z_PANEL, true)
+        + libitea::layer::cfg("glass", [bor]gcfg)
+        + libitea::layer::use_begin("glass")
+        + libitea::cursor_to(2, 4) + libitea::style::bold(libitea::style::fg_rgb("FROSTED GLASS (blur=14)", 255, 255, 255))
+        + libitea::cursor_to(4, 4) + libitea::style::fg_rgb("Built purely with libitea::layer", 125, 207, 255)
+        + libitea::cursor_to(5, 4) + libitea::style::fg_rgb("Works on Wayland & bare-metal KMS", 158, 206, 106)
+        + libitea::layer::use_end()
+        + libitea::border::box("glass", 0, 0, 38, 9, "#7dcfff", 1, 85, libitea::border::STYLE_ROUNDED);
 
     // 3. Scaled affine card on the right.
-    var[mut] scfg: icetea::layer::LayerCfg = icetea::layer::default_cfg();
+    var[mut] scfg: libitea::layer::LayerCfg = libitea::layer::default_cfg();
     scfg.rx = "56c"; scfg.ry = "4c"; scfg.rw = "30c"; scfg.rh = "6c";
     scfg.clip = 1; scfg.local = 1; scfg.own_cursor = 1;
     scfg.panel_bg = "#2a1f3d"; scfg.panel_a = 92; scfg.radius = 12; scfg.sx = 115; scfg.sy = 112;
-    out = out + icetea::layer::alloc("scaled", icetea::layer::Z_PANEL + 10, true)
-        + icetea::layer::cfg("scaled", [bor]scfg)
-        + icetea::layer::use_begin("scaled")
-        + icetea::cursor_to(2, 3) + icetea::style::bold(icetea::style::fg_rgb("SCALED 1.15x × 1.12x", 187, 154, 247))
-        + icetea::cursor_to(4, 3) + "Sub-pixel GPU transform"
-        + icetea::layer::use_end()
-        + icetea::border::box("scaled", 0, 0, 30, 6, "#bb9af7", 1, 85, icetea::border::STYLE_ROUNDED);
+    out = out + libitea::layer::alloc("scaled", libitea::layer::Z_PANEL + 10, true)
+        + libitea::layer::cfg("scaled", [bor]scfg)
+        + libitea::layer::use_begin("scaled")
+        + libitea::cursor_to(2, 3) + libitea::style::bold(libitea::style::fg_rgb("SCALED 1.15x × 1.12x", 187, 154, 247))
+        + libitea::cursor_to(4, 3) + "Sub-pixel GPU transform"
+        + libitea::layer::use_end()
+        + libitea::border::box("scaled", 0, 0, 30, 6, "#bb9af7", 1, 85, libitea::border::STYLE_ROUNDED);
 
     // 4. Additive & Screen blend pills below.
-    var[mut] b1: icetea::layer::LayerCfg = icetea::layer::default_cfg();
+    var[mut] b1: libitea::layer::LayerCfg = libitea::layer::default_cfg();
     b1.rx = "56c"; b1.ry = "13c"; b1.rw = "30c"; b1.rh = "3c";
-    b1.clip = 1; b1.local = 1; b1.own_cursor = 1; b1.panel_bg = "#2e4c7d"; b1.panel_a = 80; b1.blend = icetea::layer::BLEND_ADD; b1.radius = 8;
-    out = out + icetea::layer::alloc("blend_add", icetea::layer::Z_PANEL + 20, true)
-        + icetea::layer::cfg("blend_add", [bor]b1)
-        + icetea::layer::use_begin("blend_add")
-        + icetea::cursor_to(2, 3) + icetea::style::bold("BLEND: ADD")
-        + icetea::layer::use_end();
+    b1.clip = 1; b1.local = 1; b1.own_cursor = 1; b1.panel_bg = "#2e4c7d"; b1.panel_a = 80; b1.blend = libitea::layer::BLEND_ADD; b1.radius = 8;
+    out = out + libitea::layer::alloc("blend_add", libitea::layer::Z_PANEL + 20, true)
+        + libitea::layer::cfg("blend_add", [bor]b1)
+        + libitea::layer::use_begin("blend_add")
+        + libitea::cursor_to(2, 3) + libitea::style::bold("BLEND: ADD")
+        + libitea::layer::use_end();
 
-    var[mut] b2: icetea::layer::LayerCfg = icetea::layer::default_cfg();
+    var[mut] b2: libitea::layer::LayerCfg = libitea::layer::default_cfg();
     b2.rx = "56c"; b2.ry = "17c"; b2.rw = "30c"; b2.rh = "3c";
-    b2.clip = 1; b2.local = 1; b2.own_cursor = 1; b2.panel_bg = "#2b634b"; b2.panel_a = 82; b2.blend = icetea::layer::BLEND_SCREEN; b2.radius = 8;
-    out = out + icetea::layer::alloc("blend_scr", icetea::layer::Z_PANEL + 20, true)
-        + icetea::layer::cfg("blend_scr", [bor]b2)
-        + icetea::layer::use_begin("blend_scr")
-        + icetea::cursor_to(2, 3) + icetea::style::bold("BLEND: SCREEN")
-        + icetea::layer::use_end();
+    b2.clip = 1; b2.local = 1; b2.own_cursor = 1; b2.panel_bg = "#2b634b"; b2.panel_a = 82; b2.blend = libitea::layer::BLEND_SCREEN; b2.radius = 8;
+    out = out + libitea::layer::alloc("blend_scr", libitea::layer::Z_PANEL + 20, true)
+        + libitea::layer::cfg("blend_scr", [bor]b2)
+        + libitea::layer::use_begin("blend_scr")
+        + libitea::cursor_to(2, 3) + libitea::style::bold("BLEND: SCREEN")
+        + libitea::layer::use_end();
 
-    out = out + icetea::osc::sync_end();
+    out = out + libitea::osc::sync_end();
     var shown: str = std::io::write(out);
-    var drained: int = icetea::osc::drain_replies_ms(30);
+    var drained: int = libitea::osc::drain_replies_ms(30);
     var raw1: bol = std::term::raw_mode(false);
     return 0;
 };

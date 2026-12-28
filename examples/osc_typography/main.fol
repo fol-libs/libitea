@@ -1,40 +1,40 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../src"};
+use libitea: loc = {"../../src"};
 
 // Modern typography & styling: OSC 66 text sizing, OSC 44101 opacity, OSC 44102 stretch lines,
 // styled/colored underlines, OSC 8 hyperlinks, and OSC 44100 palette namespaces.
 
 pro[] main(): int = {
-    var[mut] out: str = icetea::osc::sync_begin() + icetea::clear() + icetea::hide_cursor();
-    out = out + icetea::style::stretch_center(
-        "  " + icetea::style::bold(icetea::style::fg_rgb("ICETEA", 122, 162, 247)) + " ",
-        " " + icetea::style::fg_rgb("OSC 66 · 44101 · 44102 · SGR 4:x", 125, 207, 255) + " ",
-        " " + icetea::style::fg_rgb("v0.6", 158, 206, 106) + "  ",
+    var[mut] out: str = libitea::osc::sync_begin() + libitea::clear() + libitea::hide_cursor();
+    out = out + libitea::style::stretch_center(
+        "  " + libitea::style::bold(libitea::style::fg_rgb("LIBITEA", 122, 162, 247)) + " ",
+        " " + libitea::style::fg_rgb("OSC 66 · 44101 · 44102 · SGR 4:x", 125, 207, 255) + " ",
+        " " + libitea::style::fg_rgb("v0.6", 158, 206, 106) + "  ",
         "─"
     ) + "\r\n\r\n";
 
-    out = out + "  " + icetea::style::fg_rgb(icetea::style::sized("2x Scaled OSC 66 Headline", 2), 187, 154, 247) + "\r\n\r\n\r\n";
-    out = out + "  " + icetea::style::fg_rgb(icetea::style::sized("3x DISPLAY", 3), 158, 206, 106) + "\r\n\r\n\r\n\r\n";
+    out = out + "  " + libitea::style::fg_rgb(libitea::style::sized("2x Scaled OSC 66 Headline", 2), 187, 154, 247) + "\r\n\r\n\r\n";
+    out = out + "  " + libitea::style::fg_rgb(libitea::style::sized("3x DISPLAY", 3), 158, 206, 106) + "\r\n\r\n\r\n\r\n";
 
     out = out + "  Styled & Colored Underlines:\r\n  "
-        + icetea::style::underline_curly_rgb("Curly Error", 247, 118, 142) + "   "
-        + icetea::style::underline_styled_rgb("Double OK", 2, 158, 206, 106) + "   "
-        + icetea::style::underline_styled_rgb("Dotted Info", 4, 125, 207, 255) + "   "
-        + icetea::style::underline_styled_rgb("Dashed Warn", 5, 224, 175, 104) + "\r\n\r\n";
+        + libitea::style::underline_curly_rgb("Curly Error", 247, 118, 142) + "   "
+        + libitea::style::underline_styled_rgb("Double OK", 2, 158, 206, 106) + "   "
+        + libitea::style::underline_styled_rgb("Dotted Info", 4, 125, 207, 255) + "   "
+        + libitea::style::underline_styled_rgb("Dashed Warn", 5, 224, 175, 104) + "\r\n\r\n";
 
     out = out + "  OSC 44101 Per-Cell Opacity Ramp:\r\n  "
-        + icetea::style::with_alpha(icetea::style::bg_rgb(" 100% ", 122, 162, 247), 100, 100) + " "
-        + icetea::style::with_alpha(icetea::style::bg_rgb("  75% ", 122, 162, 247), 85, 75) + " "
-        + icetea::style::with_alpha(icetea::style::bg_rgb("  50% ", 122, 162, 247), 70, 50) + " "
-        + icetea::style::with_alpha(icetea::style::bg_rgb("  25% ", 122, 162, 247), 55, 25) + "\r\n\r\n";
+        + libitea::style::with_alpha(libitea::style::bg_rgb(" 100% ", 122, 162, 247), 100, 100) + " "
+        + libitea::style::with_alpha(libitea::style::bg_rgb("  75% ", 122, 162, 247), 85, 75) + " "
+        + libitea::style::with_alpha(libitea::style::bg_rgb("  50% ", 122, 162, 247), 70, 50) + " "
+        + libitea::style::with_alpha(libitea::style::bg_rgb("  25% ", 122, 162, 247), 55, 25) + "\r\n\r\n";
 
     out = out + "  OSC 8 Hyperlink: "
-        + icetea::style::fg_rgb(icetea::osc::hyperlink("https://github.com/termworks/term", "termworks/term"), 125, 207, 255)
+        + libitea::style::fg_rgb(libitea::osc::hyperlink("https://github.com/termworks/term", "termworks/term"), 125, 207, 255)
         + "\r\n";
 
-    out = out + icetea::osc::progress(icetea::osc::PROG_NORMAL, 80)
-        + icetea::osc::lifecycle(icetea::osc::LIFE_DONE, "typography rendered")
-        + icetea::osc::sync_end();
+    out = out + libitea::osc::progress(libitea::osc::PROG_NORMAL, 80)
+        + libitea::osc::lifecycle(libitea::osc::LIFE_DONE, "typography rendered")
+        + libitea::osc::sync_end();
     var shown: str = std::io::write(out);
     return 0;
 };

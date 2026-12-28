@@ -1,5 +1,5 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../src"};
+use libitea: loc = {"../../src"};
 
 // The Program pattern, FOL-shaped: Model-Update-View as pure routines that
 // never touch the terminal, and a runner loop that owns the lifecycle
@@ -14,7 +14,7 @@ fun[] init(): Model = {
 
 fun[] update(state: Model, pressed: int): Model = {
     var count: int = [cpy]state.count;
-    if (icetea::key::is_quit(pressed)) {
+    if (libitea::key::is_quit(pressed)) {
         return { count = count, done = true };
     }
     if (pressed == 107) {
@@ -27,11 +27,11 @@ fun[] update(state: Model, pressed: int): Model = {
 };
 
 fun[] view(state[bor]: Model): str = {
-    return icetea::layout::border(
-        icetea::style::bold("mvu counter") + "\r\n\r\n"
+    return libitea::layout::border(
+        libitea::style::bold("mvu counter") + "\r\n\r\n"
             + "value: " + std::fmt::int_to_str(state.count) + "\r\n\r\n"
-            + icetea::style::dim("j/k changes, q quits"),
-        icetea::layout::ROUNDED);
+            + libitea::style::dim("j/k changes, q quits"),
+        libitea::layout::ROUNDED);
 };
 
 // -------------------------------------------------------------- the runner
@@ -41,15 +41,15 @@ pro[] main(): int = {
     var[mut] state: Model = init();
     var[mut] running: bol = true;
     loop (running) {
-        var shown: str = std::io::write(icetea::clear() + view([bor]state) + icetea::nl());
-        var pressed: int = icetea::key::next();
+        var shown: str = std::io::write(libitea::clear() + view([bor]state) + libitea::nl());
+        var pressed: int = libitea::key::next();
         state = update([mov]state, pressed);
         if ([cpy]state.done) {
             running = false;
         }
     }
     var cooked: bol = std::term::raw_mode(false);
-    var bye: str = std::io::write(icetea::nl());
+    var bye: str = std::io::write(libitea::nl());
     std::io::echo_int([cpy]state.count);
     return 0;
 };

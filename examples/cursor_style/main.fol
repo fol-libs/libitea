@@ -1,33 +1,33 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../src"};
+use libitea: loc = {"../../src"};
 
 // Cycle the cursor shape with space (block, underline, bar); q quits.
 
 pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
     var[mut] shape: int = 2;
-    var head: str = std::io::write(icetea::clear()
-        + icetea::style::bold("cursor styles") + icetea::nl()
-        + icetea::style::dim("space cycles, q quits") + icetea::nl()
-        + icetea::cursor_style(shape));
+    var head: str = std::io::write(libitea::clear()
+        + libitea::style::bold("cursor styles") + libitea::nl()
+        + libitea::style::dim("space cycles, q quits") + libitea::nl()
+        + libitea::cursor_style(shape));
     var[mut] running: bol = true;
     var[mut] sink: str = "";
     loop (running) {
-        var pressed: int = icetea::key::next();
-        if (icetea::key::is_quit(pressed)) {
+        var pressed: int = libitea::key::next();
+        if (libitea::key::is_quit(pressed)) {
             running = false;
         }
         if (running) {
-            if (pressed == icetea::key::SPACE) {
+            if (pressed == libitea::key::SPACE) {
                 shape = shape + 2;
                 if (shape > 6) {
                     shape = 2;
                 }
-                sink = std::io::write(icetea::cursor_style(shape));
+                sink = std::io::write(libitea::cursor_style(shape));
             }
         }
     }
-    var restore: str = std::io::write(icetea::cursor_style(1));
+    var restore: str = std::io::write(libitea::cursor_style(1));
     var cooked: bol = std::term::raw_mode(false);
     return 0;
 };

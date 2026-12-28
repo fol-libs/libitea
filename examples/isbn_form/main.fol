@@ -1,5 +1,5 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../src"};
+use libitea: loc = {"../../src"};
 
 // Validated input: only digits and dashes accepted, live length check,
 // enter submits when the digit count reaches ten or thirteen.
@@ -20,32 +20,32 @@ fun[] digit_count(value: str): int = {
     return digits;
 };
 
-pro[] frame(field[bor]: icetea::input::TextInput): int = {
+pro[] frame(field[bor]: libitea::input::TextInput): int = {
     var digits: int = digit_count([cln]field.value);
     var[mut] status: str = std::fmt::int_to_str(digits) + " digits";
     if (digits == 10) {
-        status = icetea::style::fg("valid ISBN-10", icetea::style::GREEN);
+        status = libitea::style::fg("valid ISBN-10", libitea::style::GREEN);
     }
     if (digits == 13) {
-        status = icetea::style::fg("valid ISBN-13", icetea::style::GREEN);
+        status = libitea::style::fg("valid ISBN-13", libitea::style::GREEN);
     }
-    var body: str = icetea::style::bold("enter an ISBN") + "\r\n\r\n"
-        + icetea::input::view(field) + "\r\n" + status + "\r\n\r\n"
-        + icetea::style::dim("digits and dashes only; enter submits, esc quits");
-    var shown: str = std::io::write(icetea::clear()
-        + icetea::layout::border(body, icetea::layout::ROUNDED) + icetea::nl());
+    var body: str = libitea::style::bold("enter an ISBN") + "\r\n\r\n"
+        + libitea::input::view(field) + "\r\n" + status + "\r\n\r\n"
+        + libitea::style::dim("digits and dashes only; enter submits, esc quits");
+    var shown: str = std::io::write(libitea::clear()
+        + libitea::layout::border(body, libitea::layout::ROUNDED) + libitea::nl());
     return 0;
 };
 
 pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
-    var[mut] field: icetea::input::TextInput = icetea::input::new("isbn: ");
+    var[mut] field: libitea::input::TextInput = libitea::input::new("isbn: ");
     var[mut] running: bol = true;
     var[mut] accepted: bol = false;
     frame([bor]field);
     loop (running) {
-        var pressed: int = icetea::key::next();
-        if (pressed == icetea::key::ENTER) {
+        var pressed: int = libitea::key::next();
+        if (pressed == libitea::key::ENTER) {
             var digits: int = digit_count([cln]field.value);
             if (digits == 10) {
                 running = false;
@@ -56,7 +56,7 @@ pro[] main(): int = {
                 accepted = true;
             }
         }
-        if (pressed == icetea::key::ESC) {
+        if (pressed == libitea::key::ESC) {
             running = false;
         }
         if (pressed < 0) {
@@ -72,27 +72,27 @@ pro[] main(): int = {
             if (pressed == 45) {
                 allow = true;
             }
-            if (pressed == icetea::key::BACKSPACE) {
+            if (pressed == libitea::key::BACKSPACE) {
                 allow = true;
             }
-            if (pressed == icetea::key::LEFT) {
+            if (pressed == libitea::key::LEFT) {
                 allow = true;
             }
-            if (pressed == icetea::key::RIGHT) {
+            if (pressed == libitea::key::RIGHT) {
                 allow = true;
             }
             if (allow) {
-                field = icetea::input::update([mov]field, pressed);
+                field = libitea::input::update([mov]field, pressed);
             }
             frame([bor]field);
         }
     }
     var cooked: bol = std::term::raw_mode(false);
     if (accepted) {
-        var shown: str = std::io::write(icetea::nl() + "registered "
-            + [cln]field.value + icetea::nl());
+        var shown: str = std::io::write(libitea::nl() + "registered "
+            + [cln]field.value + libitea::nl());
         return 0;
     }
-    var bye: str = std::io::write(icetea::nl());
+    var bye: str = std::io::write(libitea::nl());
     return 0;
 };

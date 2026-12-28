@@ -1,36 +1,36 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../src"};
+use libitea: loc = {"../../src"};
 
 // Markdown in the terminal: the compact styler in a scrollable viewport.
 
 fun[] doc(): str = {
-    return "# icetea\n\nA **FOL** port of *Bubble Tea*.\n\n## Features\n\n- The Elm Architecture\n- A `style` layer\n- A widget set\n- `select`-driven event loops\n\n## Brewing\n\nSteep **whole leaves** in `85` degree water.\nNever boil *matcha*.\n\n## Colors\n\nHeadings, bullets, and `inline code`\nall get their own look.\n\n## The End\n\nPress *q* to leave.";
+    return "# libitea\n\nA **FOL** port of *Bubble Tea*.\n\n## Features\n\n- The Elm Architecture\n- A `style` layer\n- A widget set\n- `select`-driven event loops\n\n## Brewing\n\nSteep **whole leaves** in `85` degree water.\nNever boil *matcha*.\n\n## Colors\n\nHeadings, bullets, and `inline code`\nall get their own look.\n\n## The End\n\nPress *q* to leave.";
 };
 
-pro[] frame(port[bor]: icetea::viewport::Viewport): int = {
-    var body: str = icetea::viewport::view(port) + "\r\n"
-        + icetea::style::reverse(" " + icetea::viewport::status(port) + "  j/k scrolls, q quits ");
-    var shown: str = std::io::write(icetea::clear()
-        + icetea::layout::border(body, icetea::layout::ROUNDED) + icetea::nl());
+pro[] frame(port[bor]: libitea::viewport::Viewport): int = {
+    var body: str = libitea::viewport::view(port) + "\r\n"
+        + libitea::style::reverse(" " + libitea::viewport::status(port) + "  j/k scrolls, q quits ");
+    var shown: str = std::io::write(libitea::clear()
+        + libitea::layout::border(body, libitea::layout::ROUNDED) + libitea::nl());
     return 0;
 };
 
 pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
-    var[mut] port: icetea::viewport::Viewport = icetea::viewport::new(icetea::md::render(doc()), 10);
+    var[mut] port: libitea::viewport::Viewport = libitea::viewport::new(libitea::md::render(doc()), 10);
     var[mut] running: bol = true;
     frame([bor]port);
     loop (running) {
-        var pressed: int = icetea::key::next();
-        if (icetea::key::is_quit(pressed)) {
+        var pressed: int = libitea::key::next();
+        if (libitea::key::is_quit(pressed)) {
             running = false;
         }
         if (running) {
-            port = icetea::viewport::update([mov]port, pressed);
+            port = libitea::viewport::update([mov]port, pressed);
             frame([bor]port);
         }
     }
     var cooked: bol = std::term::raw_mode(false);
-    var bye: str = std::io::write(icetea::nl());
+    var bye: str = std::io::write(libitea::nl());
     return 0;
 };

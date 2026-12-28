@@ -1,43 +1,43 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../src"};
+use libitea: loc = {"../../src"};
 
 // Pick a flavor: j/k or arrows move, enter picks, q quits.
 
-pro[] frame(picker[bor]: icetea::list::List): int = {
-    var body: str = icetea::style::bold("pick a flavor") + "\r\n\r\n"
-        + icetea::list::view(picker) + "\r\n\r\n"
-        + icetea::style::dim("j/k moves, enter picks, q quits");
-    var shown: str = std::io::write(icetea::clear()
-        + icetea::layout::border(body, icetea::layout::NORMAL) + icetea::nl());
+pro[] frame(picker[bor]: libitea::list::List): int = {
+    var body: str = libitea::style::bold("pick a flavor") + "\r\n\r\n"
+        + libitea::list::view(picker) + "\r\n\r\n"
+        + libitea::style::dim("j/k moves, enter picks, q quits");
+    var shown: str = std::io::write(libitea::clear()
+        + libitea::layout::border(body, libitea::layout::NORMAL) + libitea::nl());
     return 0;
 };
 
 pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
-    var[mut] picker: icetea::list::List = icetea::list::new("matcha\ntaro\nhojicha\nsesame\nlychee");
+    var[mut] picker: libitea::list::List = libitea::list::new("matcha\ntaro\nhojicha\nsesame\nlychee");
     var[mut] running: bol = true;
     var[mut] picked: bol = false;
     frame([bor]picker);
     loop (running) {
-        var pressed: int = icetea::key::next();
-        if (pressed == icetea::key::ENTER) {
+        var pressed: int = libitea::key::next();
+        if (pressed == libitea::key::ENTER) {
             running = false;
             picked = true;
         }
-        if (icetea::key::is_quit(pressed)) {
+        if (libitea::key::is_quit(pressed)) {
             running = false;
         }
         if (running) {
-            picker = icetea::list::update([mov]picker, pressed);
+            picker = libitea::list::update([mov]picker, pressed);
             frame([bor]picker);
         }
     }
     var cooked: bol = std::term::raw_mode(false);
     if (picked) {
-        var shown: str = std::io::write(icetea::nl() + "you picked "
-            + icetea::list::selected([bor]picker) + "!" + icetea::nl());
+        var shown: str = std::io::write(libitea::nl() + "you picked "
+            + libitea::list::selected([bor]picker) + "!" + libitea::nl());
         return 0;
     }
-    var bye: str = std::io::write(icetea::nl());
+    var bye: str = std::io::write(libitea::nl());
     return 0;
 };

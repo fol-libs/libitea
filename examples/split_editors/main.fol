@@ -1,32 +1,32 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../src"};
+use libitea: loc = {"../../src"};
 
 // Two editors side by side; tab switches focus, esc finishes.
 
-pro[] frame(left[bor]: icetea::textarea::TextArea, right[bor]: icetea::textarea::TextArea, focus: int): int = {
-    var[mut] left_pane: str = icetea::layout::border(icetea::textarea::view(left), icetea::layout::NORMAL);
-    var[mut] right_pane: str = icetea::layout::border(icetea::textarea::view(right), icetea::layout::NORMAL);
+pro[] frame(left[bor]: libitea::textarea::TextArea, right[bor]: libitea::textarea::TextArea, focus: int): int = {
+    var[mut] left_pane: str = libitea::layout::border(libitea::textarea::view(left), libitea::layout::NORMAL);
+    var[mut] right_pane: str = libitea::layout::border(libitea::textarea::view(right), libitea::layout::NORMAL);
     if (focus == 0) {
-        left_pane = icetea::layout::border(icetea::textarea::view(left), icetea::layout::THICK);
+        left_pane = libitea::layout::border(libitea::textarea::view(left), libitea::layout::THICK);
     } else {
-        right_pane = icetea::layout::border(icetea::textarea::view(right), icetea::layout::THICK);
+        right_pane = libitea::layout::border(libitea::textarea::view(right), libitea::layout::THICK);
     }
-    var body: str = icetea::layout::join_horizontal(left_pane, right_pane, 2)
-        + "\r\n" + icetea::style::dim("tab switches, esc quits");
-    var shown: str = std::io::write(icetea::clear() + body + icetea::nl());
+    var body: str = libitea::layout::join_horizontal(left_pane, right_pane, 2)
+        + "\r\n" + libitea::style::dim("tab switches, esc quits");
+    var shown: str = std::io::write(libitea::clear() + body + libitea::nl());
     return 0;
 };
 
 pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
-    var[mut] left: icetea::textarea::TextArea = icetea::textarea::new();
-    var[mut] right: icetea::textarea::TextArea = icetea::textarea::new();
+    var[mut] left: libitea::textarea::TextArea = libitea::textarea::new();
+    var[mut] right: libitea::textarea::TextArea = libitea::textarea::new();
     var[mut] focus: int = 0;
     var[mut] running: bol = true;
     frame([bor]left, [bor]right, focus);
     loop (running) {
-        var pressed: int = icetea::key::next();
-        if (pressed == icetea::key::ESC) {
+        var pressed: int = libitea::key::next();
+        if (pressed == libitea::key::ESC) {
             running = false;
         }
         if (pressed == 3) {
@@ -36,19 +36,19 @@ pro[] main(): int = {
             running = false;
         }
         if (running) {
-            if (pressed == icetea::key::TAB) {
+            if (pressed == libitea::key::TAB) {
                 focus = (focus + 1) % 2;
             } else {
                 if (focus == 0) {
-                    left = icetea::textarea::update([mov]left, pressed);
+                    left = libitea::textarea::update([mov]left, pressed);
                 } else {
-                    right = icetea::textarea::update([mov]right, pressed);
+                    right = libitea::textarea::update([mov]right, pressed);
                 }
             }
             frame([bor]left, [bor]right, focus);
         }
     }
     var cooked: bol = std::term::raw_mode(false);
-    var bye: str = std::io::write(icetea::nl());
+    var bye: str = std::io::write(libitea::nl());
     return 0;
 };

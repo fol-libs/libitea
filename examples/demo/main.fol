@@ -1,21 +1,21 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../src"};
+use libitea: loc = {"../../src"};
 
 // A non-interactive tour of the widget set: renders one composed frame with
 // borders, joins, colors, a progress bar, a list, and page dots, then exits.
 // Run it anywhere -- it needs no tty.
 
 pro[] main(): int = {
-    var title: str = icetea::style::bold(icetea::style::fg("icetea", icetea::style::MAGENTA))
-        + " " + icetea::style::dim("widget tour");
-    var picker: icetea::list::List = icetea::list::new("matcha\ntaro\nhojicha");
-    var pages: icetea::pager::Paginator = icetea::pager::new(4);
-    var left: str = icetea::layout::border(icetea::list::view([bor]picker), icetea::layout::ROUNDED);
-    var right: str = icetea::layout::border(
-        icetea::progress::bar(64, 16) + "\r\n" + icetea::pager::view([bor]pages),
-        icetea::layout::NORMAL);
-    var body: str = icetea::layout::join_vertical(title,
-        icetea::layout::join_horizontal(left, right, 2));
-    var shown: str = std::io::write(body + icetea::nl());
+    var title: str = libitea::style::bold(libitea::style::fg("libitea", libitea::style::MAGENTA))
+        + " " + libitea::style::dim("widget tour");
+    var picker: libitea::list::List = libitea::list::new("matcha\ntaro\nhojicha");
+    var pages: libitea::pager::Paginator = libitea::pager::new(4);
+    var left: str = libitea::layout::border(libitea::list::view([bor]picker), libitea::layout::ROUNDED);
+    var right: str = libitea::layout::border(
+        libitea::progress::bar(64, 16) + "\r\n" + libitea::pager::view([bor]pages),
+        libitea::layout::NORMAL);
+    var body: str = libitea::layout::join_vertical(title,
+        libitea::layout::join_horizontal(left, right, 2));
+    var shown: str = std::io::write(body + libitea::nl());
     return 0;
 };

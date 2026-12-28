@@ -1,7 +1,7 @@
 *.exe
 *.test
 *.out
-/icetea
+/libitea
 /coverage.out
 /.fol
 /bin

@@ -1,33 +1,33 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../src"};
+use libitea: loc = {"../../src"};
 
 // Clickable regions: three buttons on fixed rows; click one to press it.
 
 pro[] frame(lit: int): int = {
-    var[mut] body: str = icetea::style::bold("click a button (q quits)") + "\r\n\r\n";
+    var[mut] body: str = libitea::style::bold("click a button (q quits)") + "\r\n\r\n";
     var[mut] index: int = 0;
     loop (index < 3) {
         var[mut] label: str = "  [ button " + std::fmt::int_to_str(index + 1) + " ]";
         if (index == lit) {
-            label = "  " + icetea::style::reverse("[ button " + std::fmt::int_to_str(index + 1) + " ]");
+            label = "  " + libitea::style::reverse("[ button " + std::fmt::int_to_str(index + 1) + " ]");
         }
         body = body + label + "\r\n";
         index = index + 1;
     }
-    var shown: str = std::io::write(icetea::clear() + body);
+    var shown: str = std::io::write(libitea::clear() + body);
     return 0;
 };
 
 pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
-    var head: str = std::io::write(icetea::mouse_on());
+    var head: str = std::io::write(libitea::mouse_on());
     var[mut] lit: int = 0 - 1;
     var[mut] running: bol = true;
     frame(lit);
     loop (running) {
-        var pressed: int = icetea::key::next();
-        if (icetea::key::is_mouse(pressed)) {
-            var row: int = icetea::key::mouse_y(pressed);
+        var pressed: int = libitea::key::next();
+        if (libitea::key::is_mouse(pressed)) {
+            var row: int = libitea::key::mouse_y(pressed);
             if (row >= 3) {
                 if (row <= 5) {
                     lit = row - 3;
@@ -35,12 +35,12 @@ pro[] main(): int = {
                 }
             }
         } else {
-            if (icetea::key::is_quit(pressed)) {
+            if (libitea::key::is_quit(pressed)) {
                 running = false;
             }
         }
     }
-    var tail: str = std::io::write(icetea::mouse_off());
+    var tail: str = std::io::write(libitea::mouse_off());
     var cooked: bol = std::term::raw_mode(false);
     return 0;
 };

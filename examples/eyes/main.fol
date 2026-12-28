@@ -1,5 +1,5 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../src"};
+use libitea: loc = {"../../src"};
 
 // Eyes that follow the mouse pointer; q quits.
 
@@ -40,29 +40,29 @@ pro[] frame(x: int, y: int): int = {
         }
         row = row + 1;
     }
-    var one: str = icetea::layout::border(eye, icetea::layout::ROUNDED);
-    var pair: str = icetea::layout::join_horizontal(one, one, 1);
-    var shown: str = std::io::write(icetea::clear() + pair + "\r\n"
-        + icetea::style::dim("move the mouse; q quits") + icetea::nl());
+    var one: str = libitea::layout::border(eye, libitea::layout::ROUNDED);
+    var pair: str = libitea::layout::join_horizontal(one, one, 1);
+    var shown: str = std::io::write(libitea::clear() + pair + "\r\n"
+        + libitea::style::dim("move the mouse; q quits") + libitea::nl());
     return 0;
 };
 
 pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
-    var head: str = std::io::write(icetea::mouse_on());
+    var head: str = std::io::write(libitea::mouse_on());
     var[mut] running: bol = true;
     frame(1, 1);
     loop (running) {
-        var pressed: int = icetea::key::next();
-        if (icetea::key::is_mouse(pressed)) {
-            frame(icetea::key::mouse_x(pressed), icetea::key::mouse_y(pressed));
+        var pressed: int = libitea::key::next();
+        if (libitea::key::is_mouse(pressed)) {
+            frame(libitea::key::mouse_x(pressed), libitea::key::mouse_y(pressed));
         } else {
-            if (icetea::key::is_quit(pressed)) {
+            if (libitea::key::is_quit(pressed)) {
                 running = false;
             }
         }
     }
-    var tail: str = std::io::write(icetea::mouse_off());
+    var tail: str = std::io::write(libitea::mouse_off());
     var cooked: bol = std::term::raw_mode(false);
     return 0;
 };

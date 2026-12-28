@@ -1,5 +1,5 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../src"};
+use libitea: loc = {"../../src"};
 
 // Cell-buffer rendering: a moving dot repainted through the span-diff
 // renderer -- only the cells that changed are rewritten each tick.
@@ -32,32 +32,32 @@ fun[] scene(step: int): str = {
 
 pro[] main(): int = {
     var raw: bol = std::term::raw_mode(true);
-    var enter: str = std::io::write(icetea::alt_screen() + icetea::hide_cursor() + icetea::clear());
+    var enter: str = std::io::write(libitea::alt_screen() + libitea::hide_cursor() + libitea::clear());
     var keys: chn[int];
     var ticks: chn[int];
-    [>]icetea::key::feed(keys);
-    [>]icetea::key::feed_ticks(ticks, 60, 50);
-    var[mut] painter: icetea::render::Renderer = icetea::render::new();
+    [>]libitea::key::feed(keys);
+    [>]libitea::key::feed_ticks(ticks, 60, 50);
+    var[mut] painter: libitea::render::Renderer = libitea::render::new();
     var[mut] running: bol = true;
     var[mut] beats: int = 0;
-    painter = icetea::render::flip([mov]painter, scene(0));
+    painter = libitea::render::flip([mov]painter, scene(0));
     loop (running) {
         select {
             when keys as pressed {
-                if (icetea::key::is_quit(pressed)) {
+                if (libitea::key::is_quit(pressed)) {
                     running = false;
                 }
             }
             when ticks as beat {
                 beats = beat;
-                painter = icetea::render::flip([mov]painter, scene(beat));
+                painter = libitea::render::flip([mov]painter, scene(beat));
             }
         };
         if (beats >= 60) {
             running = false;
         }
     }
-    var leave: str = std::io::write(icetea::show_cursor() + icetea::main_screen());
+    var leave: str = std::io::write(libitea::show_cursor() + libitea::main_screen());
     var cooked: bol = std::term::raw_mode(false);
     return 0;
 };

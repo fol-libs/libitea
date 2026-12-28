@@ -1,5 +1,5 @@
 use std: pkg = {"std"};
-use icetea: loc = {"../../src"};
+use libitea: loc = {"../../src"};
 
 // Query the terminal: send a Device Attributes request and print the raw
 // reply bytes (empty when no terminal answers).
@@ -22,9 +22,9 @@ pro[] main(): int = {
     }
     var cooked: bol = std::term::raw_mode(false);
     if (.len(reply) == 0) {
-        var shown: str = std::io::write("no reply (not a terminal)" + icetea::nl());
+        var shown: str = std::io::write("no reply (not a terminal)" + libitea::nl());
         return 0;
     }
-    var shown: str = std::io::write("DA reply bytes: " + reply + icetea::nl());
+    var shown: str = std::io::write("DA reply bytes: " + reply + libitea::nl());
     return 0;
 };

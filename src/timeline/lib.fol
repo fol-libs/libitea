@@ -1,0 +1,105 @@
+// Vertical event and deployment timeline widget with timestamps, status nodes, and details.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+
+con[exp] STATUS_DONE: int = 0;
+con[exp] STATUS_ACTIVE: int = 1;
+con[exp] STATUS_PENDING: int = 2;
+con[exp] STATUS_ERR: int = 3;
+
+typ[exp] TimelineEvent: rec = {
+    time: str,
+    title: str,
+    detail: str,
+    tag: str,
+    status: int,
+};
+
+typ[exp] Timeline: rec = {
+    title: str,
+    events: vec[TimelineEvent],
+    width: int,
+};
+
+fun[exp] item(time: str, title: str, detail: str, tag: str, status: int): TimelineEvent = {
+    return { time = time, title = title, detail = detail, tag = tag, status = status };
+};
+
+fun[exp] new(title: str, events: vec[TimelineEvent]): Timeline = {
+    return { title = title, events = [mov]events, width = 54 };
+};
+
+pro[exp] view(tl[bor]: Timeline, th[bor]: theme::Theme): str = {
+    var n: int = .len(tl.events);
+    if (n == 0) { return theme::paint_muted(th, "(no events)"); };
+
+    var[mut] tw: int = 5;
+    var[mut] i: int = 0;
+    while (i < n) {
+        var w: int = text::width(tl.events[i].time);
+        if (w > tw) { tw = w; };
+        i = i + 1;
+    };
+
+    var[mut] out: str = "";
+    if (.len(tl.title) > 0) {
+        out = theme::paint_title(th, tl.title) + "\n";
+    };
+
+    var body_max: int = .max(16, tl.width - tw - 6);
+    var blank_t: str = text::repeat(" ", tw);
+    i = 0;
+    while (i < n) {
+        var ev: TimelineEvent = [cln]tl.events[i];
+        var[mut] node: str = "";
+        var[mut] rail: str = "";
+        var[mut] tag_col: libcolr::Color = th.muted_fg;
+        if (ev.status == STATUS_DONE) {
+            node = theme::paint_fg_bold(th, th.ok, "●");
+            rail = theme::paint_fg(th, th.ok, "│");
+            tag_col = th.ok;
+        } else if (ev.status == STATUS_ACTIVE) {
+            node = theme::paint_accent(th, "◉");
+            rail = theme::paint_accent(th, "│");
+            tag_col = th.accent;
+        } else if (ev.status == STATUS_ERR) {
+            node = theme::paint_fg_bold(th, th.err, "✗");
+            rail = theme::paint_fg(th, th.err, "┆");
+            tag_col = th.err;
+        } else {
+            node = theme::paint_muted(th, "○");
+            rail = theme::paint_border(th, "┆");
+            tag_col = th.muted_fg;
+        };
+
+        var time_s: str = theme::paint_muted(th, text::pad_left(ev.time, tw));
+        var[mut] tag_s: str = "";
+        var[mut] tag_w: int = 0;
+        if (.len(ev.tag) > 0) {
+            tag_s = "  " + theme::paint_fg(th, tag_col, "[" + ev.tag + "]");
+            tag_w = text::width(ev.tag) + 4;
+        };
+        var fit_title: str = text::truncate(ev.title, .max(8, body_max - tag_w), "…");
+        var[mut] title_s: str = theme::paint_text(th, fit_title);
+        if (ev.status == STATUS_ACTIVE) { title_s = theme::paint_bold(th, fit_title); }
+        else if (ev.status == STATUS_PENDING) { title_s = theme::paint_muted(th, fit_title); }
+        else if (ev.status == STATUS_ERR) { title_s = theme::paint_err(th, fit_title); };
+
+        if (i > 0) { out = out + "\n"; };
+        out = out + time_s + "  " + node + "  " + title_s + tag_s;
+
+        var[mut] conn: str = " ";
+        if (i < n - 1) { conn = rail; };
+        if (.len(ev.detail) > 0) {
+            out = out + "\n" + blank_t + "  " + conn + "  "
+            + theme::paint_muted(th, text::truncate(ev.detail, body_max, "…"));
+        } else if (i < n - 1) {
+            out = out + "\n" + blank_t + "  " + conn;
+        };
+        i = i + 1;
+    };
+    return out;
+};

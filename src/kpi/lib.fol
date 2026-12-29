@@ -1,0 +1,95 @@
+// KPI / Stat metric card widget with bold value, trend delta badge, and inline sparkline.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+use box: loc = {"../box"};
+use sparkline: loc = {"../sparkline"};
+
+con[exp] TREND_FLAT: int = 0;
+con[exp] TREND_UP: int = 1;
+con[exp] TREND_DOWN: int = 2;
+
+typ[exp] Kpi: rec = {
+    title: str,
+    value: str,
+    delta: str,
+    trend: int,
+    good_up: bol,
+    caption: str,
+    spark: vec[flt],
+    width: int,
+    focused: bol,
+};
+
+fun[exp] new(title: str, value: str, delta: str, trend: int): Kpi = {
+    return {
+        title = title,
+        value = value,
+        delta = delta,
+        trend = trend,
+        good_up = true,
+        caption = "",
+        spark = {},
+        width = 28,
+        focused = false,
+    };
+};
+
+fun[exp] with_spark(k: Kpi, values: vec[flt]): Kpi = {
+    var[mut] out: Kpi = k;
+    out.spark = [mov]values;
+    return out;
+};
+
+fun[exp] with_caption(k: Kpi, cap: str): Kpi = {
+    var[mut] out: Kpi = k;
+    out.caption = cap;
+    return out;
+};
+
+fun[exp] with_good_up(k: Kpi, good: bol): Kpi = {
+    var[mut] out: Kpi = k;
+    out.good_up = good;
+    return out;
+};
+
+pro[exp] view(k[bor]: Kpi, th[bor]: theme::Theme): str = {
+    var inner_w: int = .max(18, k.width - 4);
+    var[mut] d_col: libcolr::Color = th.muted_fg;
+    var[mut] d_arrow: str = "→";
+    if (k.trend == TREND_UP) {
+        d_arrow = "▲";
+        if (k.good_up) { d_col = th.ok; } else { d_col = th.err; };
+    } else if (k.trend == TREND_DOWN) {
+        d_arrow = "▼";
+        if (k.good_up) { d_col = th.err; } else { d_col = th.ok; };
+    };
+
+    var[mut] delta_s: str = "";
+    if (.len(k.delta) > 0) {
+        delta_s = theme::paint_fg_bold(th, d_col, d_arrow + " " + k.delta);
+    };
+    var val_s: str = theme::paint_title(th, k.value);
+    var gap: int = .max(1, inner_w - text::width(val_s) - text::width(delta_s));
+    var[mut] rows: vec[str] = {};
+    rows.push(val_s + text::repeat(" ", gap) + delta_s);
+
+    if (.len(k.spark) > 0) {
+        var[mut] sp: sparkline::Sparkline = sparkline::new("", [cln]k.spark);
+        sp.show_stats = false;
+        sp.use_heat = not k.good_up;
+        rows.push(sparkline::view([bor]sp, th));
+    };
+
+    if (.len(k.caption) > 0) {
+        rows.push(theme::paint_muted(th, text::truncate(k.caption, inner_w, "…")));
+    };
+
+    var[mut] opts: box::FrameOpts = box::frame_opts();
+    opts.title = k.title;
+    opts.width = k.width;
+    opts.focused = k.focused;
+    return box::frame(text::join_lines([bor]rows), [bor]opts, th);
+};

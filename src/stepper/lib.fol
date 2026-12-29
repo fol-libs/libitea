@@ -1,0 +1,150 @@
+// Multi-step wizard stepper widget supporting horizontal and vertical rail layouts.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+use event: loc = {"../event"};
+
+con[exp] STEP_PENDING: int = 0;
+con[exp] STEP_ACTIVE: int = 1;
+con[exp] STEP_DONE: int = 2;
+con[exp] STEP_ERR: int = 3;
+
+typ[exp] StepItem: rec = {
+    title: str,
+    desc: str,
+    state: int,
+};
+
+typ[exp] Stepper: rec = {
+    steps: vec[StepItem],
+    current: int,
+    vertical: bol,
+};
+
+fun[exp] step(title: str, desc: str, state: int): StepItem = {
+    return { title = title, desc = desc, state = state };
+};
+
+fun[exp] new(titles: vec[str], current: int): Stepper = {
+    var n: int = .len(titles);
+    var cur: int = libcolr::math::clamp_int(current, 0, .max(0, n - 1));
+    var[mut] items: vec[StepItem] = {};
+    var[mut] i: int = 0;
+    while (i < n) {
+        var[mut] st: int = STEP_PENDING;
+        if (i < cur) { st = STEP_DONE; }
+        else if (i == cur) { st = STEP_ACTIVE; };
+        items.push(step(titles[i], "", st));
+        i = i + 1;
+    };
+    return { steps = [mov]items, current = cur, vertical = false };
+};
+
+fun[exp] from_steps(items: vec[StepItem], vertical: bol): Stepper = {
+    var[mut] cur: int = 0;
+    var[mut] i: int = 0;
+    while (i < .len(items)) {
+        if (items[i].state == STEP_ACTIVE) { cur = i; break; };
+        i = i + 1;
+    };
+    return { steps = [mov]items, current = cur, vertical = vertical };
+};
+
+fun[exp] set_current(s: Stepper, idx: int): Stepper = {
+    var n: int = .len(s.steps);
+    if (n == 0) { return s; };
+    var[mut] out: Stepper = s;
+    var cur: int = libcolr::math::clamp_int(idx, 0, n - 1);
+    out.current = cur;
+    var[mut] i: int = 0;
+    while (i < n) {
+        if (out.steps[i].state != STEP_ERR) {
+            if (i < cur) { out.steps[i].state = STEP_DONE; }
+            else if (i == cur) { out.steps[i].state = STEP_ACTIVE; }
+            else { out.steps[i].state = STEP_PENDING; };
+        };
+        i = i + 1;
+    };
+    return out;
+};
+
+fun[exp] update(s: Stepper, ev: event::Event): Stepper = {
+    if (event::is_right([bor]ev) or event::is_down([bor]ev)) {
+        return set_current(s, s.current + 1);
+    };
+    if (event::is_left([bor]ev) or event::is_up([bor]ev)) {
+        return set_current(s, s.current - 1);
+    };
+    return s;
+};
+
+pro[exp] view(s[bor]: Stepper, th[bor]: theme::Theme): str = {
+    var n: int = .len(s.steps);
+    if (n == 0) { return ""; };
+
+    if (s.vertical) {
+        var[mut] out: str = "";
+        var[mut] i: int = 0;
+        while (i < n) {
+            var it: StepItem = [cln]s.steps[i];
+            var[mut] glyph: str = "";
+            var[mut] lbl: str = "";
+            var[mut] rail: str = "";
+            if (it.state == STEP_DONE) {
+                glyph = theme::paint_fg_bold(th, th.ok, "✓");
+                lbl = theme::paint_text(th, it.title);
+                rail = theme::paint_fg(th, th.ok, "┃");
+            } else if (it.state == STEP_ACTIVE) {
+                glyph = theme::paint_accent(th, "◉");
+                lbl = theme::paint_accent(th, it.title);
+                rail = theme::paint_border(th, "│");
+            } else if (it.state == STEP_ERR) {
+                glyph = theme::paint_fg_bold(th, th.err, "✗");
+                lbl = theme::paint_err(th, it.title);
+                rail = theme::paint_fg(th, th.err, "┆");
+            } else {
+                glyph = theme::paint_muted(th, "○");
+                lbl = theme::paint_muted(th, it.title);
+                rail = theme::paint_border(th, "┆");
+            };
+            if (i > 0) { out = out + "\n"; };
+            out = out + glyph + "  " + lbl;
+            if (.len(it.desc) > 0) {
+                var[mut] d_rail: str = " ";
+                if (i < n - 1) { d_rail = rail; };
+                out = out + "\n" + d_rail + "  " + theme::paint_muted(th, it.desc);
+            } else if (i < n - 1) {
+                out = out + "\n" + rail;
+            };
+            i = i + 1;
+        };
+        return out;
+    };
+
+    var[mut] row: str = "";
+    var[mut] i: int = 0;
+    while (i < n) {
+        var it: StepItem = [cln]s.steps[i];
+        var num_s: str = std::fmt::int_to_str(i + 1) + ". ";
+        if (it.state == STEP_DONE) {
+            row = row + theme::paint_fg_bold(th, th.ok, "✓") + " " + theme::paint_text(th, num_s + it.title);
+        } else if (it.state == STEP_ACTIVE) {
+            row = row + theme::paint_accent(th, "◉ " + num_s + it.title);
+        } else if (it.state == STEP_ERR) {
+            row = row + theme::paint_fg_bold(th, th.err, "✗ " + num_s + it.title);
+        } else {
+            row = row + theme::paint_muted(th, "○ " + num_s + it.title);
+        };
+        if (i < n - 1) {
+            if (it.state == STEP_DONE) {
+                row = row + " " + theme::paint_fg(th, th.ok, "━━━") + " ";
+            } else {
+                row = row + " " + theme::paint_border(th, "───") + " ";
+            };
+        };
+        i = i + 1;
+    };
+    return row;
+};

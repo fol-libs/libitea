@@ -1,0 +1,165 @@
+// Unicode box-and-arrow Flowchart / DAG renderer and participant-lifeline UML Sequence Diagram renderer.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+use box: loc = {"../box"};
+
+typ[exp] FlowNode: rec = {
+    label: str,
+    edge_label: str,
+    tone_ansi: int,
+    decision: bol,
+};
+
+typ[exp] Flowchart: rec = {
+    title: str,
+    nodes: vec[FlowNode],
+};
+
+typ[exp] SeqMsg: rec = {
+    from_idx: int,
+    to_idx: int,
+    label: str,
+    dashed: bol,
+    is_err: bol,
+};
+
+typ[exp] Sequence: rec = {
+    title: str,
+    actors: vec[str],
+    messages: vec[SeqMsg],
+};
+
+fun[exp] node(label: str, edge_label: str, tone_ansi: int, decision: bol): FlowNode = {
+    return { label = label, edge_label = edge_label, tone_ansi = tone_ansi, decision = decision };
+};
+
+fun[exp] new_flow(title: str, nodes: vec[FlowNode]): Flowchart = {
+    return { title = title, nodes = [mov]nodes };
+};
+
+fun[exp] msg(from_idx: int, to_idx: int, label: str, dashed: bol, is_err: bol): SeqMsg = {
+    return { from_idx = from_idx, to_idx = to_idx, label = label, dashed = dashed, is_err = is_err };
+};
+
+fun[exp] new_seq(title: str, actors: vec[str], messages: vec[SeqMsg]): Sequence = {
+    return { title = title, actors = [mov]actors, messages = [mov]messages };
+};
+
+// Horizontal box-and-arrow flowchart pipeline with semantic node shapes and inline edge labels.
+pro[exp] view_flow(fc[bor]: Flowchart, th[bor]: theme::Theme): str = {
+    var nn: int = .len(fc.nodes);
+    if (nn == 0) { return theme::paint_muted(th, "(empty flowchart)"); };
+    var[mut] r0: str = "";
+    var[mut] r1: str = "";
+    var[mut] r2: str = "";
+    var[mut] i: int = 0;
+    while (i < nn) {
+        var nd: FlowNode = [cln]fc.nodes[i];
+        var bw: int = text::width(nd.label) + 2;
+        var ansi_i: int = .max(1, nd.tone_ansi);
+        var bdr_c: libcolr::Color = theme::tone_color(ansi_i, 76, libcolr::TONE_MODE_OKLCH);
+        var bg_c: libcolr::Color = theme::tone_color(ansi_i, 218, libcolr::TONE_MODE_OKLAB);
+        var fg_c: libcolr::Color = theme::tone_color(ansi_i, 32, libcolr::TONE_MODE_OKLCH);
+        var st_b: libcolr::Style = libcolr::style_fg_bg(fg_c, bg_c);
+        var st_bold: libcolr::Style = libcolr::style_with_attr([bor]st_b, libcolr::ATTR_BOLD, true);
+        if (nd.decision) {
+            r0 = r0 + theme::paint_fg(th, bdr_c, "┏" + text::repeat("━", bw) + "┓");
+            r1 = r1 + theme::paint_fg(th, bdr_c, "┃") + theme::paint(th, [bor]st_bold, " " + nd.label + " ") + theme::paint_fg(th, bdr_c, "┃");
+            r2 = r2 + theme::paint_fg(th, bdr_c, "┗" + text::repeat("━", bw) + "┛");
+        } else {
+            r0 = r0 + theme::paint_fg(th, bdr_c, "╭" + text::repeat("─", bw) + "╮");
+            r1 = r1 + theme::paint_fg(th, bdr_c, "│") + theme::paint(th, [bor]st_bold, " " + nd.label + " ") + theme::paint_fg(th, bdr_c, "│");
+            r2 = r2 + theme::paint_fg(th, bdr_c, "╰" + text::repeat("─", bw) + "╯");
+        };
+        if (i + 1 < nn) {
+            var ew: int = .max(4, text::width(nd.edge_label) + 2);
+            var el_pad: int = .max(0, ew - text::width(nd.edge_label));
+            var lp: int = el_pad / 2;
+            r0 = r0 + text::repeat(" ", lp) + theme::paint_muted(th, nd.edge_label) + text::repeat(" ", el_pad - lp);
+            r1 = r1 + theme::paint_accent(th, text::repeat("─", ew - 1) + "▶");
+            r2 = r2 + text::repeat(" ", ew);
+        };
+        i = i + 1;
+    };
+
+    var[mut] opts: box::FrameOpts = box::frame_opts();
+    opts.title = fc.title;
+    opts.gradient_title = true;
+    return box::frame(r0 + "\n" + r1 + "\n" + r2, [bor]opts, th);
+};
+
+// Multi-actor lifeline sequence diagram with sync/async arrows and error markers.
+pro[exp] view_seq(sq[bor]: Sequence, th[bor]: theme::Theme): str = {
+    var na: int = .len(sq.actors);
+    if (na < 2) { return theme::paint_muted(th, "(need >= 2 actors)"); };
+    var col_w: int = 13;
+
+    // Actor header row
+    var[mut] hdr: str = "";
+    var[mut] i: int = 0;
+    while (i < na) {
+        var ansi_i: int = (i % 5) + 2;
+        var pill: str = theme::paint_toned_pill(th, ansi_i, 32, 214, libcolr::TONE_MODE_OKLCH, sq.actors[i]);
+        var pad: int = .max(1, col_w - text::width(pill));
+        hdr = hdr + pill + text::repeat(" ", pad);
+        i = i + 1;
+    };
+
+    var[mut] out: str = hdr;
+    var[mut] mi: int = 0;
+    while (mi < .len(sq.messages)) {
+        var m: SeqMsg = [cln]sq.messages[mi];
+        var a0: int = libcolr::math::clamp_int(m.from_idx, 0, na - 1);
+        var a1: int = libcolr::math::clamp_int(m.to_idx, 0, na - 1);
+        var lo: int = .min(a0, a1);
+        var hi: int = .max(a0, a1);
+        var go_right: bol = a1 >= a0;
+
+        // Label row above arrow
+        var[mut] lrow: str = "";
+        var[mut] arow: str = "";
+        var[mut] c: int = 0;
+        while (c < na) {
+            var mid_off: int = 3;
+            var rem_w: int = col_w - mid_off - 1;
+            var[mut] life: str = theme::paint_border(th, "┆");
+            if (c == a0 or c == a1) { life = theme::paint_accent(th, "┃"); };
+
+            if (c < lo or c >= hi) {
+                lrow = lrow + text::repeat(" ", mid_off) + theme::paint_border(th, "┆") + text::repeat(" ", rem_w);
+                arow = arow + text::repeat(" ", mid_off) + life + text::repeat(" ", rem_w);
+            } else {
+                var span_w: int = ((hi - lo) * col_w) - 1;
+                var fit_lbl: str = text::fit(m.label, .max(4, span_w - 2), text::ALIGN_CENTER);
+                var shaft_ch: str = "─";
+                var[mut] sc: str = shaft_ch;
+                if (m.dashed) { sc = "┄"; };
+                var[mut] arrow_s: str = text::repeat(sc, .max(1, span_w - 1)) + "▶";
+                if (not go_right) { arrow_s = "◀" + text::repeat(sc, .max(1, span_w - 1)); };
+                if (m.is_err) {
+                    lrow = lrow + text::repeat(" ", mid_off) + theme::paint_border(th, "┆") + " " + theme::paint_err(th, fit_lbl) + " ";
+                    arow = arow + text::repeat(" ", mid_off) + life + theme::paint_fg_bold(th, th.err, arrow_s);
+                } else if (m.dashed) {
+                    lrow = lrow + text::repeat(" ", mid_off) + theme::paint_border(th, "┆") + " " + theme::paint_muted(th, fit_lbl) + " ";
+                    arow = arow + text::repeat(" ", mid_off) + life + theme::paint_ok(th, arrow_s);
+                } else {
+                    lrow = lrow + text::repeat(" ", mid_off) + theme::paint_border(th, "┆") + " " + theme::paint_text(th, fit_lbl) + " ";
+                    arow = arow + text::repeat(" ", mid_off) + life + theme::paint_accent(th, arrow_s);
+                };
+                c = hi - 1;
+            };
+            c = c + 1;
+        };
+        out = out + "\n" + lrow + "\n" + arow;
+        mi = mi + 1;
+    };
+
+    var[mut] opts: box::FrameOpts = box::frame_opts();
+    opts.title = sq.title;
+    opts.gradient_title = true;
+    opts.footer = "───▶ sync • ◀┄┄┄ reply";
+    return box::frame(out, [bor]opts, th);
+};

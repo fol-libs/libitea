@@ -1,0 +1,85 @@
+// KeyMap and short/full help bar widget with styled keycaps.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+
+typ[exp] KeyBinding: rec = {
+    keys: str,
+    desc: str,
+    category: str,
+    enabled: bol,
+};
+
+typ[exp] KeyMap: rec = {
+    bindings: vec[KeyBinding],
+    show_all: bol,
+    sep: str,
+};
+
+fun[exp] binding(keys: str, desc: str): KeyBinding = {
+    return { keys = keys, desc = desc, category = "", enabled = true };
+};
+
+fun[exp] binding_cat(keys: str, desc: str, category: str): KeyBinding = {
+    return { keys = keys, desc = desc, category = category, enabled = true };
+};
+
+fun[exp] new(bindings: vec[KeyBinding]): KeyMap = {
+    return { bindings = [mov]bindings, show_all = false, sep = "  •  " };
+};
+
+fun[exp] toggle_full(km: KeyMap): KeyMap = {
+    var[mut] out: KeyMap = km;
+    out.show_all = not out.show_all;
+    return out;
+};
+
+pro[exp] view_short(km[bor]: KeyMap, th[bor]: theme::Theme): str = {
+    var[mut] out: str = "";
+    var[mut] count: int = 0;
+    var[mut] i: int = 0;
+    while (i < .len(km.bindings)) {
+        var b: KeyBinding = [cln]km.bindings[i];
+        if (b.enabled) {
+            if (count > 0) { out = out + theme::paint_muted(th, km.sep); };
+            out = out + theme::paint_soft_pill(th, th.accent, b.keys)
+            + " " + theme::paint_muted(th, b.desc);
+            count = count + 1;
+        };
+        i = i + 1;
+    };
+    return out;
+};
+
+pro[exp] view_full(km[bor]: KeyMap, th[bor]: theme::Theme): str = {
+    var[mut] max_k: int = 4;
+    var[mut] i: int = 0;
+    while (i < .len(km.bindings)) {
+        var w: int = text::width(km.bindings[i].keys) + 2;
+        if (w > max_k) { max_k = w; };
+        i = i + 1;
+    };
+    var[mut] lines: vec[str] = {};
+    i = 0;
+    while (i < .len(km.bindings)) {
+        var b: KeyBinding = [cln]km.bindings[i];
+        if (b.enabled) {
+            var cap: str = theme::paint_border(th, "[") + theme::paint_accent(th, b.keys) + theme::paint_border(th, "]");
+            var padded: str = text::pad_right(cap, max_k + 2);
+            var[mut] row: str = padded + theme::paint_text(th, b.desc);
+            if (.len(b.category) > 0) {
+                row = row + "  " + theme::paint_muted(th, "· " + b.category);
+            };
+            lines.push(row);
+        };
+        i = i + 1;
+    };
+    return text::join_lines([bor]lines);
+};
+
+pro[exp] view(km[bor]: KeyMap, th[bor]: theme::Theme): str = {
+    if (km.show_all) { return view_full(km, th); };
+    return view_short(km, th);
+};

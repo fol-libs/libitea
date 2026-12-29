@@ -1,249 +1,100 @@
 pro[] build(): non = {
     var build = .build();
-    build.meta({ name = "libitea", version = "0.6.0" });
+    build.meta({
+        name = "libitea",
+        version = "0.7.0",
+        kind = "lib",
+        description = "Pure-FOL styled ANSI widget library powered by libcolr",
+        license = "MIT",
+    });
     build.add_dep({ alias = "std", source = "internal", target = "standard" });
+    build.add_dep({
+        alias = "libcolr",
+        source = "git",
+        target = "git+https://github.com/fol-libs/libcolr.git",
+        version = "tag:v0.1.0",
+    });
+    build.add_dep({
+        alias = "libftui",
+        source = "git",
+        target = "git+https://github.com/fol-libs/libftui.git",
+        version = "tag:v0.1.0",
+    });
     var graph = build.graph();
+    var target = graph.standard_target();
+    var optimize = graph.standard_optimize();
+    var root = graph.add_module({ name = "root", root = "src/lib.fol" });
     var lib = graph.add_static_lib({
         name = "libitea",
         root = "src/lib.fol",
         fol_model = "memo",
+        target = target,
+        optimize = optimize,
     });
-    var altkeys = graph.add_exe({ name = "altkeys", root = "examples/altkeys/main.fol", fol_model = "memo" });
-    var altscreen_toggle = graph.add_exe({ name = "altscreen_toggle", root = "examples/altscreen_toggle/main.fol", fol_model = "memo" });
-    var autocomplete = graph.add_exe({ name = "autocomplete", root = "examples/autocomplete/main.fol", fol_model = "memo" });
-    var canvas = graph.add_exe({ name = "canvas", root = "examples/canvas/main.fol", fol_model = "memo" });
-    var capability = graph.add_exe({ name = "capability", root = "examples/capability/main.fol", fol_model = "memo" });
-    var cellbuffer = graph.add_exe({ name = "cellbuffer", root = "examples/cellbuffer/main.fol", fol_model = "memo" });
-    var chat = graph.add_exe({ name = "chat", root = "examples/chat/main.fol", fol_model = "memo" });
-    var clickable = graph.add_exe({ name = "clickable", root = "examples/clickable/main.fol", fol_model = "memo" });
-    var colorprofile = graph.add_exe({ name = "colorprofile", root = "examples/colorprofile/main.fol", fol_model = "memo" });
-    var composable_views = graph.add_exe({ name = "composable_views", root = "examples/composable_views/main.fol", fol_model = "memo" });
-    var counter = graph.add_exe({ name = "counter", root = "examples/counter/main.fol", fol_model = "memo" });
-    var cursor_style = graph.add_exe({ name = "cursor_style", root = "examples/cursor_style/main.fol", fol_model = "memo" });
-    var debounce = graph.add_exe({ name = "debounce", root = "examples/debounce/main.fol", fol_model = "memo" });
-    var demo = graph.add_exe({ name = "demo", root = "examples/demo/main.fol", fol_model = "memo" });
-    var doom_fire = graph.add_exe({ name = "doom_fire", root = "examples/doom_fire/main.fol", fol_model = "memo" });
-    var dynamic_textarea = graph.add_exe({ name = "dynamic_textarea", root = "examples/dynamic_textarea/main.fol", fol_model = "memo" });
-    var exec = graph.add_exe({ name = "exec", root = "examples/exec/main.fol", fol_model = "memo" });
-    var eyes = graph.add_exe({ name = "eyes", root = "examples/eyes/main.fol", fol_model = "memo" });
-    var filepicker = graph.add_exe({ name = "filepicker", root = "examples/filepicker/main.fol", fol_model = "memo" });
-    var focus_blur = graph.add_exe({ name = "focus_blur", root = "examples/focus_blur/main.fol", fol_model = "memo" });
-    var fullscreen = graph.add_exe({ name = "fullscreen", root = "examples/fullscreen/main.fol", fol_model = "memo" });
-    var glamour = graph.add_exe({ name = "glamour", root = "examples/glamour/main.fol", fol_model = "memo" });
-    var hello = graph.add_exe({ name = "hello", root = "examples/hello/main.fol", fol_model = "memo" });
-    var help = graph.add_exe({ name = "help", root = "examples/help/main.fol", fol_model = "memo" });
-    var http = graph.add_exe({ name = "http", root = "examples/http/main.fol", fol_model = "memo" });
-    var input = graph.add_exe({ name = "input", root = "examples/input/main.fol", fol_model = "memo" });
-    var isbn_form = graph.add_exe({ name = "isbn_form", root = "examples/isbn_form/main.fol", fol_model = "memo" });
-    var keyboard_enhancements = graph.add_exe({ name = "keyboard_enhancements", root = "examples/keyboard_enhancements/main.fol", fol_model = "memo" });
-    var keys = graph.add_exe({ name = "keys", root = "examples/keys/main.fol", fol_model = "memo" });
-    var list = graph.add_exe({ name = "list", root = "examples/list/main.fol", fol_model = "memo" });
-    var list_default = graph.add_exe({ name = "list_default", root = "examples/list_default/main.fol", fol_model = "memo" });
-    var list_fancy = graph.add_exe({ name = "list_fancy", root = "examples/list_fancy/main.fol", fol_model = "memo" });
-    var mouse = graph.add_exe({ name = "mouse", root = "examples/mouse/main.fol", fol_model = "memo" });
-    var package_manager = graph.add_exe({ name = "package_manager", root = "examples/package_manager/main.fol", fol_model = "memo" });
-    var pager = graph.add_exe({ name = "pager", root = "examples/pager/main.fol", fol_model = "memo" });
-    var paginator = graph.add_exe({ name = "paginator", root = "examples/paginator/main.fol", fol_model = "memo" });
-    var paste = graph.add_exe({ name = "paste", root = "examples/paste/main.fol", fol_model = "memo" });
-    var pipe = graph.add_exe({ name = "pipe", root = "examples/pipe/main.fol", fol_model = "memo" });
-    var prevent_quit = graph.add_exe({ name = "prevent_quit", root = "examples/prevent_quit/main.fol", fol_model = "memo" });
-    var program = graph.add_exe({ name = "program", root = "examples/program/main.fol", fol_model = "memo" });
-    var progress = graph.add_exe({ name = "progress", root = "examples/progress/main.fol", fol_model = "memo" });
-    var progress_animated = graph.add_exe({ name = "progress_animated", root = "examples/progress_animated/main.fol", fol_model = "memo" });
-    var progress_download = graph.add_exe({ name = "progress_download", root = "examples/progress_download/main.fol", fol_model = "memo" });
-    var progress_static = graph.add_exe({ name = "progress_static", root = "examples/progress_static/main.fol", fol_model = "memo" });
-    var query_term = graph.add_exe({ name = "query_term", root = "examples/query_term/main.fol", fol_model = "memo" });
-    var realtime = graph.add_exe({ name = "realtime", root = "examples/realtime/main.fol", fol_model = "memo" });
-    var result = graph.add_exe({ name = "result", root = "examples/result/main.fol", fol_model = "memo" });
-    var send_msg = graph.add_exe({ name = "send_msg", root = "examples/send_msg/main.fol", fol_model = "memo" });
-    var sequence = graph.add_exe({ name = "sequence", root = "examples/sequence/main.fol", fol_model = "memo" });
-    var set_terminal_color = graph.add_exe({ name = "set_terminal_color", root = "examples/set_terminal_color/main.fol", fol_model = "memo" });
-    var simple = graph.add_exe({ name = "simple", root = "examples/simple/main.fol", fol_model = "memo" });
-    var space = graph.add_exe({ name = "space", root = "examples/space/main.fol", fol_model = "memo" });
-    var spinner = graph.add_exe({ name = "spinner", root = "examples/spinner/main.fol", fol_model = "memo" });
-    var spinners = graph.add_exe({ name = "spinners", root = "examples/spinners/main.fol", fol_model = "memo" });
-    var splash = graph.add_exe({ name = "splash", root = "examples/splash/main.fol", fol_model = "memo" });
-    var split_editors = graph.add_exe({ name = "split_editors", root = "examples/split_editors/main.fol", fol_model = "memo" });
-    var stopwatch = graph.add_exe({ name = "stopwatch", root = "examples/stopwatch/main.fol", fol_model = "memo" });
-    var suspend = graph.add_exe({ name = "suspend", root = "examples/suspend/main.fol", fol_model = "memo" });
-    var table = graph.add_exe({ name = "table", root = "examples/table/main.fol", fol_model = "memo" });
-    var table_resize = graph.add_exe({ name = "table_resize", root = "examples/table_resize/main.fol", fol_model = "memo" });
-    var tabs = graph.add_exe({ name = "tabs", root = "examples/tabs/main.fol", fol_model = "memo" });
-    var textarea = graph.add_exe({ name = "textarea", root = "examples/textarea/main.fol", fol_model = "memo" });
-    var textinputs = graph.add_exe({ name = "textinputs", root = "examples/textinputs/main.fol", fol_model = "memo" });
-    var timer = graph.add_exe({ name = "timer", root = "examples/timer/main.fol", fol_model = "memo" });
-    var title = graph.add_exe({ name = "title", root = "examples/title/main.fol", fol_model = "memo" });
-    var tui_daemon_combo = graph.add_exe({ name = "tui_daemon_combo", root = "examples/tui_daemon_combo/main.fol", fol_model = "memo" });
-    var vanish = graph.add_exe({ name = "vanish", root = "examples/vanish/main.fol", fol_model = "memo" });
-    var viewport = graph.add_exe({ name = "viewport", root = "examples/viewport/main.fol", fol_model = "memo" });
-    var views = graph.add_exe({ name = "views", root = "examples/views/main.fol", fol_model = "memo" });
-    var window_size = graph.add_exe({ name = "window_size", root = "examples/window_size/main.fol", fol_model = "memo" });
-    var term_caps = graph.add_exe({ name = "term_caps", root = "examples/term_caps/main.fol", fol_model = "memo" });
-    var osc_layers = graph.add_exe({ name = "osc_layers", root = "examples/osc_layers/main.fol", fol_model = "memo" });
-    var osc_ui = graph.add_exe({ name = "osc_ui", root = "examples/osc_ui/main.fol", fol_model = "memo" });
-    var osc_canvas = graph.add_exe({ name = "osc_canvas", root = "examples/osc_canvas/main.fol", fol_model = "memo" });
-    var osc_typography = graph.add_exe({ name = "osc_typography", root = "examples/osc_typography/main.fol", fol_model = "memo" });
-    var kitty_gfx = graph.add_exe({ name = "kitty_gfx", root = "examples/kitty_gfx/main.fol", fol_model = "memo" });
-    var osc_showcase = graph.add_exe({ name = "osc_showcase", root = "examples/osc_showcase/main.fol", fol_model = "memo" });
-    graph.install(lib);
-    graph.install(altkeys);
-    graph.install(altscreen_toggle);
-    graph.install(autocomplete);
-    graph.install(canvas);
-    graph.install(capability);
-    graph.install(cellbuffer);
-    graph.install(chat);
-    graph.install(clickable);
-    graph.install(colorprofile);
-    graph.install(composable_views);
-    graph.install(counter);
-    graph.install(cursor_style);
-    graph.install(debounce);
-    graph.install(demo);
-    graph.install(doom_fire);
-    graph.install(dynamic_textarea);
-    graph.install(exec);
-    graph.install(eyes);
-    graph.install(filepicker);
-    graph.install(focus_blur);
-    graph.install(fullscreen);
-    graph.install(glamour);
-    graph.install(hello);
-    graph.install(help);
-    graph.install(http);
-    graph.install(input);
-    graph.install(isbn_form);
-    graph.install(keyboard_enhancements);
-    graph.install(keys);
-    graph.install(list);
-    graph.install(list_default);
-    graph.install(list_fancy);
-    graph.install(mouse);
-    graph.install(package_manager);
-    graph.install(pager);
-    graph.install(paginator);
-    graph.install(paste);
-    graph.install(pipe);
-    graph.install(prevent_quit);
-    graph.install(program);
-    graph.install(progress);
-    graph.install(progress_animated);
-    graph.install(progress_download);
-    graph.install(progress_static);
-    graph.install(query_term);
-    graph.install(realtime);
-    graph.install(result);
-    graph.install(send_msg);
-    graph.install(sequence);
-    graph.install(set_terminal_color);
-    graph.install(simple);
-    graph.install(space);
-    graph.install(spinner);
-    graph.install(spinners);
-    graph.install(splash);
-    graph.install(split_editors);
-    graph.install(stopwatch);
-    graph.install(suspend);
-    graph.install(table);
-    graph.install(table_resize);
-    graph.install(tabs);
-    graph.install(textarea);
-    graph.install(textinputs);
-    graph.install(timer);
-    graph.install(title);
-    graph.install(tui_daemon_combo);
-    graph.install(vanish);
-    graph.install(viewport);
-    graph.install(views);
-    graph.install(window_size);
-    graph.install(term_caps);
-    graph.install(osc_layers);
-    graph.install(osc_ui);
-    graph.install(osc_canvas);
-    graph.install(osc_typography);
-    graph.install(kitty_gfx);
-    graph.install(osc_showcase);
-    graph.add_run("altkeys", altkeys);
-    graph.add_run("altscreen_toggle", altscreen_toggle);
-    graph.add_run("autocomplete", autocomplete);
-    graph.add_run("canvas", canvas);
-    graph.add_run("capability", capability);
-    graph.add_run("cellbuffer", cellbuffer);
-    graph.add_run("chat", chat);
-    graph.add_run("clickable", clickable);
-    graph.add_run("colorprofile", colorprofile);
-    graph.add_run("composable_views", composable_views);
-    graph.add_run("counter", counter);
-    graph.add_run("cursor_style", cursor_style);
-    graph.add_run("debounce", debounce);
-    graph.add_run("demo", demo);
-    graph.add_run("doom_fire", doom_fire);
-    graph.add_run("dynamic_textarea", dynamic_textarea);
-    graph.add_run("exec", exec);
-    graph.add_run("eyes", eyes);
-    graph.add_run("filepicker", filepicker);
-    graph.add_run("focus_blur", focus_blur);
-    graph.add_run("fullscreen", fullscreen);
-    graph.add_run("glamour", glamour);
-    graph.add_run("hello", hello);
-    graph.add_run("help", help);
-    graph.add_run("http", http);
-    graph.add_run("input", input);
-    graph.add_run("isbn_form", isbn_form);
-    graph.add_run("keyboard_enhancements", keyboard_enhancements);
-    graph.add_run("keys", keys);
-    graph.add_run("list", list);
-    graph.add_run("list_default", list_default);
-    graph.add_run("list_fancy", list_fancy);
-    graph.add_run("mouse", mouse);
-    graph.add_run("package_manager", package_manager);
-    graph.add_run("pager", pager);
-    graph.add_run("paginator", paginator);
-    graph.add_run("paste", paste);
-    graph.add_run("pipe", pipe);
-    graph.add_run("prevent_quit", prevent_quit);
-    graph.add_run("program", program);
-    graph.add_run("progress", progress);
-    graph.add_run("progress_animated", progress_animated);
-    graph.add_run("progress_download", progress_download);
-    graph.add_run("progress_static", progress_static);
-    graph.add_run("query_term", query_term);
-    graph.add_run("realtime", realtime);
-    graph.add_run("result", result);
-    graph.add_run("send_msg", send_msg);
-    graph.add_run("sequence", sequence);
-    graph.add_run("set_terminal_color", set_terminal_color);
-    graph.add_run("simple", simple);
-    graph.add_run("space", space);
-    graph.add_run("spinner", spinner);
-    graph.add_run("spinners", spinners);
-    graph.add_run("splash", splash);
-    graph.add_run("split_editors", split_editors);
-    graph.add_run("stopwatch", stopwatch);
-    graph.add_run("suspend", suspend);
-    graph.add_run("table", table);
-    graph.add_run("table_resize", table_resize);
-    graph.add_run("tabs", tabs);
-    graph.add_run("textarea", textarea);
-    graph.add_run("textinputs", textinputs);
-    graph.add_run("timer", timer);
-    graph.add_run("title", title);
-    graph.add_run("tui_daemon_combo", tui_daemon_combo);
-    graph.add_run("vanish", vanish);
-    graph.add_run("viewport", viewport);
-    graph.add_run("views", views);
-    graph.add_run("window_size", window_size);
-    graph.add_run("term_caps", term_caps);
-    graph.add_run("osc_layers", osc_layers);
-    graph.add_run("osc_ui", osc_ui);
-    graph.add_run("osc_canvas", osc_canvas);
-    graph.add_run("osc_typography", osc_typography);
-    graph.add_run("kitty_gfx", kitty_gfx);
-    graph.add_run("osc_showcase", osc_showcase);
+    var gallery = graph.add_exe({
+        name = "gallery",
+        root = "examples/gallery/main.fol",
+        fol_model = "memo",
+        target = target,
+        optimize = optimize,
+    });
+    var showcase = graph.add_exe({
+        name = "showcase",
+        root = "examples/showcase/main.fol",
+        fol_model = "memo",
+        target = target,
+        optimize = optimize,
+    });
+    var forms = graph.add_exe({
+        name = "forms",
+        root = "examples/forms/main.fol",
+        fol_model = "memo",
+        target = target,
+        optimize = optimize,
+    });
+    var dashboard = graph.add_exe({
+        name = "dashboard",
+        root = "examples/dashboard/main.fol",
+        fol_model = "memo",
+        target = target,
+        optimize = optimize,
+    });
+    var themes = graph.add_exe({
+        name = "themes",
+        root = "examples/themes/main.fol",
+        fol_model = "memo",
+        target = target,
+        optimize = optimize,
+    });
+    var audit = graph.add_exe({
+        name = "audit",
+        root = "examples/audit/main.fol",
+        fol_model = "memo",
+        target = target,
+        optimize = optimize,
+    });
     var tests = graph.add_test({
         name = "libitea-test",
         root = "test/main.fol",
         fol_model = "memo",
+        target = target,
+        optimize = optimize,
     });
+    build.export_module({ name = "root", module = root });
+    build.export_artifact({ name = "libitea", artifact = lib });
+    graph.install(lib);
+    graph.install(gallery);
+    graph.install(showcase);
+    graph.install(forms);
+    graph.install(dashboard);
+    graph.install(themes);
+    graph.install(audit);
+    graph.add_run(gallery);
+    graph.add_run("gallery", gallery);
+    graph.add_run("showcase", showcase);
+    graph.add_run("forms", forms);
+    graph.add_run("dashboard", dashboard);
+    graph.add_run("themes", themes);
+    graph.add_run("audit", audit);
     return;
 };

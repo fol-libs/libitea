@@ -1,0 +1,99 @@
+// Numeric range slider widget with OKLCH gradient fill track and thumb indicator.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+use event: loc = {"../event"};
+
+typ[exp] Slider: rec = {
+    label: str,
+    min: flt,
+    max: flt,
+    step: flt,
+    value: flt,
+    width: int,
+    unit: str,
+    focused: bol,
+};
+
+fun[exp] new(label: str, min_v: flt, max_v: flt, step: flt, value: flt): Slider = {
+    var[mut] v: flt = value;
+    if (v < min_v) { v = min_v; };
+    if (v > max_v) { v = max_v; };
+    return {
+        label = label,
+        min = min_v,
+        max = max_v,
+        step = step,
+        value = v,
+        width = 24,
+        unit = "",
+        focused = true,
+    };
+};
+
+fun[exp] set_value(sl: Slider, v: flt): Slider = {
+    var[mut] out: Slider = sl;
+    var[mut] clamped: flt = v;
+    if (clamped < out.min) { clamped = out.min; };
+    if (clamped > out.max) { clamped = out.max; };
+    out.value = clamped;
+    return out;
+};
+
+fun[exp] ratio(sl[bor]: Slider): flt = {
+    if (sl.max <= sl.min) { return 0.0; };
+    var r: flt = (sl.value - sl.min) / (sl.max - sl.min);
+    if (r < 0.0) { return 0.0; };
+    if (r > 1.0) { return 1.0; };
+    return r;
+};
+
+fun[exp] update(sl: Slider, ev: event::Event): Slider = {
+    if (not sl.focused) { return sl; };
+    if (event::is_left([bor]ev)) { return set_value(sl, sl.value - sl.step); };
+    if (event::is_right([bor]ev)) { return set_value(sl, sl.value + sl.step); };
+    if (event::is_pgdn([bor]ev)) { return set_value(sl, sl.value - (sl.step * 5.0)); };
+    if (event::is_pgup([bor]ev)) { return set_value(sl, sl.value + (sl.step * 5.0)); };
+    if (event::is_home([bor]ev)) { return set_value(sl, sl.min); };
+    if (event::is_end([bor]ev)) { return set_value(sl, sl.max); };
+    return sl;
+};
+
+pro[exp] view(sl[bor]: Slider, th[bor]: theme::Theme): str = {
+    var w: int = .max(6, sl.width);
+    var r: flt = ratio(sl);
+    var thumb_pos: int = libcolr::math::clamp_int(.flt_to_int((r * .int_to_flt(w - 1)) + 0.5), 0, w - 1);
+
+    var[mut] track: str = "";
+    var[mut] i: int = 0;
+    while (i < w) {
+        if (i == thumb_pos) {
+            var[mut] tc: libcolr::Color = libcolr::gradient_sample([bor]th.grad_accent, r);
+            if (sl.focused) {
+                if (not libcolr::color_is_default([bor]th.panel_bg)) {
+                    if (th.is_dark) { tc = tc.lighten_oklch(0.10); }
+                    else { tc = tc.darken_oklch(0.10); };
+                };
+                track = track + theme::paint_fg_bold(th, tc, "◉");
+            } else {
+                track = track + theme::paint_fg_bold(th, tc, "●");
+            };
+        } else if (i < thumb_pos) {
+            var t: flt = .int_to_flt(i) / .int_to_flt(.max(1, w - 1));
+            var c: libcolr::Color = libcolr::gradient_sample([bor]th.grad_accent, t);
+            track = track + theme::paint_fg(th, c, "━");
+        } else {
+            track = track + theme::paint_border(th, "─");
+        };
+        i = i + 1;
+    };
+
+    var val_s: str = std::fmt::float_to_str(sl.value, 1) + sl.unit;
+    var[mut] out: str = "";
+    if (.len(sl.label) > 0) {
+        out = theme::paint_text(th, sl.label) + "  ";
+    };
+    return out + track + "  " + theme::paint_accent(th, val_s);
+};

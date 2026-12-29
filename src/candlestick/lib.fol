@@ -1,0 +1,143 @@
+// Financial OHLC candlestick chart with hairline wicks, solid/half-block bodies, price axis, and volume strip.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+use box: loc = {"../box"};
+
+typ[exp] Candle: rec = {
+    open: flt,
+    high: flt,
+    low: flt,
+    close: flt,
+    volume: flt,
+};
+
+typ[exp] Candlestick: rec = {
+    title: str,
+    symbol: str,
+    candles: vec[Candle],
+    height: int,
+    show_volume: bol,
+};
+
+fun[exp] candle(o: flt, h: flt, l: flt, c: flt, vol: flt): Candle = {
+    return { open = o, high = h, low = l, close = c, volume = libcolr::math::max_flt(0.0, vol) };
+};
+
+fun[exp] new(title: str, symbol: str, candles: vec[Candle]): Candlestick = {
+    return { title = title, symbol = symbol, candles = [mov]candles, height = 8, show_volume = true };
+};
+
+fun vol_block(r: flt): str = {
+    var lv: int = libcolr::math::clamp_int(.flt_to_int((r * 8.0) + 0.5), 1, 8);
+    if (lv == 1) { return "▁"; };
+    if (lv == 2) { return "▂"; };
+    if (lv == 3) { return "▃"; };
+    if (lv == 4) { return "▄"; };
+    if (lv == 5) { return "▅"; };
+    if (lv == 6) { return "▆"; };
+    if (lv == 7) { return "▇"; };
+    return "█";
+};
+
+pro[exp] view(cs[bor]: Candlestick, th[bor]: theme::Theme): str = {
+    var nc: int = .len(cs.candles);
+    if (nc == 0) { return theme::paint_muted(th, "(no candles)"); };
+    var[mut] lo: flt = cs.candles[0].low;
+    var[mut] hi: flt = cs.candles[0].high;
+    var[mut] max_vol: flt = 1.0;
+    var[mut] i: int = 0;
+    while (i < nc) {
+        if (cs.candles[i].low < lo) { lo = cs.candles[i].low; };
+        if (cs.candles[i].high > hi) { hi = cs.candles[i].high; };
+        if (cs.candles[i].volume > max_vol) { max_vol = cs.candles[i].volume; };
+        i = i + 1;
+    };
+    var span: flt = libcolr::math::max_flt(0.001, hi - lo);
+    var ch: int = .max(4, cs.height);
+    var sub_h: int = ch * 2;
+    var hi_s: str = std::fmt::float_to_str(hi, 1);
+    var lo_s: str = std::fmt::float_to_str(lo, 1);
+    var mid_s: str = std::fmt::float_to_str((hi + lo) * 0.5, 1);
+    var ax_w: int = .max(5, .max(text::width(hi_s), text::width(lo_s))) + 1;
+
+    var[mut] out: str = "";
+    var[mut] r: int = 0;
+    while (r < ch) {
+        var sub_top: int = r * 2;
+        var sub_bot: int = sub_top + 1;
+        var[mut] row_s: str = "";
+        i = 0;
+        while (i < nc) {
+            var c: Candle = [cln]cs.candles[i];
+            var bull: bol = c.close >= c.open;
+            var col: libcolr::Color = th.ok;
+            var[mut] paint_c: libcolr::Color = col;
+            if (not bull) { paint_c = th.err; };
+            var b_top_v: flt = libcolr::math::max_flt(c.open, c.close);
+            var b_bot_v: flt = libcolr::math::min_flt(c.open, c.close);
+            var y_hi: int = libcolr::math::clamp_int((sub_h - 1) - .flt_to_int((((c.high - lo) / span) * .int_to_flt(sub_h - 1)) + 0.5), 0, sub_h - 1);
+            var y_lo: int = libcolr::math::clamp_int((sub_h - 1) - .flt_to_int((((c.low - lo) / span) * .int_to_flt(sub_h - 1)) + 0.5), 0, sub_h - 1);
+            var y_bt: int = libcolr::math::clamp_int((sub_h - 1) - .flt_to_int((((b_top_v - lo) / span) * .int_to_flt(sub_h - 1)) + 0.5), 0, sub_h - 1);
+            var y_bb: int = libcolr::math::clamp_int((sub_h - 1) - .flt_to_int((((b_bot_v - lo) / span) * .int_to_flt(sub_h - 1)) + 0.5), 0, sub_h - 1);
+
+            var top_body: bol = sub_top >= y_bt and sub_top <= y_bb;
+            var bot_body: bol = sub_bot >= y_bt and sub_bot <= y_bb;
+            var top_wick: bol = sub_top >= y_hi and sub_top <= y_lo;
+            var bot_wick: bol = sub_bot >= y_hi and sub_bot <= y_lo;
+
+            var[mut] g: str = " ";
+            if (top_body and bot_body) { g = "█"; }
+            else if (top_body) { g = "▀"; }
+            else if (bot_body) { g = "▄"; }
+            else if (top_wick and bot_wick) { g = "│"; }
+            else if (top_wick) { g = "╵"; }
+            else if (bot_wick) { g = "╷"; };
+
+            if (g == " ") {
+                if (r == ch / 2) { row_s = row_s + theme::paint_border(th, "┄") + " "; }
+                else { row_s = row_s + "  "; };
+            } else {
+                row_s = row_s + theme::paint_fg(th, paint_c, g) + " ";
+            };
+            i = i + 1;
+        };
+
+        var[mut] lbl: str = "";
+        if (r == 0) { lbl = hi_s; }
+        else if (r == ch / 2) { lbl = mid_s; }
+        else if (r == ch - 1) { lbl = lo_s; };
+        if (r > 0) { out = out + "\n"; };
+        out = out + row_s + theme::paint_border(th, "│") + theme::paint_muted(th, text::pad_left(lbl, ax_w));
+        r = r + 1;
+    };
+
+    if (cs.show_volume) {
+        var[mut] vrow: str = "";
+        i = 0;
+        while (i < nc) {
+            var c: Candle = [cln]cs.candles[i];
+            var col: libcolr::Color = th.ok;
+            var[mut] vc: libcolr::Color = col;
+            if (c.close < c.open) { vc = th.err; };
+            var vr: flt = libcolr::math::clamp01(c.volume / max_vol);
+            vrow = vrow + theme::paint_fg(th, vc, vol_block(vr)) + " ";
+            i = i + 1;
+        };
+        out = out + "\n" + theme::paint_border(th, text::repeat("─", nc * 2) + "┴" + text::repeat("─", ax_w))
+        + "\n" + vrow + theme::paint_muted(th, " vol");
+    };
+
+    var last_c: Candle = [cln]cs.candles[nc - 1];
+    var delta: flt = last_c.close - cs.candles[0].open;
+    var[mut] sign_s: str = "+";
+    if (delta < 0.0) { sign_s = ""; };
+
+    var[mut] opts: box::FrameOpts = box::frame_opts();
+    opts.title = cs.title + " · " + cs.symbol;
+    opts.gradient_title = true;
+    opts.footer = "last " + std::fmt::float_to_str(last_c.close, 2) + " (" + sign_s + std::fmt::float_to_str(delta, 2) + ")";
+    return box::frame(out, [bor]opts, th);
+};

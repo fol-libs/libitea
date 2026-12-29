@@ -1,0 +1,130 @@
+// Segmented AI context-window and token-budget bar with auto-compact threshold marker, cache ratio, and cost.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+use box: loc = {"../box"};
+
+typ[exp] TokenBucket: rec = {
+    label: str,
+    tokens: int,
+    tone_ansi: int,
+};
+
+typ[exp] TokenBar: rec = {
+    model: str,
+    buckets: vec[TokenBucket],
+    limit_tokens: int,
+    compact_pct: flt,
+    cache_hit_pct: int,
+    cost_str: str,
+    width: int,
+};
+
+fun[exp] bucket(label: str, tokens: int, tone_ansi: int): TokenBucket = {
+    return { label = label, tokens = .max(0, tokens), tone_ansi = tone_ansi };
+};
+
+fun[exp] new(model: str, buckets: vec[TokenBucket], limit_tokens: int): TokenBar = {
+    return {
+        model = model,
+        buckets = [mov]buckets,
+        limit_tokens = .max(1, limit_tokens),
+        compact_pct = 0.80,
+        cache_hit_pct = 0,
+        cost_str = "",
+        width = 66,
+    };
+};
+
+fun fmt_k(tok: int): str = {
+    if (tok >= 1000) {
+        return std::fmt::float_to_str(.int_to_flt(tok) / 1000.0, 1) + "k";
+    };
+    return std::fmt::int_to_str(tok);
+};
+
+pro[exp] view(tb[bor]: TokenBar, th[bor]: theme::Theme): str = {
+    var inner_w: int = .max(36, tb.width - 4);
+    var nb: int = .len(tb.buckets);
+    var[mut] used: int = 0;
+    var[mut] i: int = 0;
+    while (i < nb) {
+        used = used + tb.buckets[i].tokens;
+        i = i + 1;
+    };
+    var used_pct: int = libcolr::math::clamp_int((used * 100) / tb.limit_tokens, 0, 100);
+    var free_tok: int = .max(0, tb.limit_tokens - used);
+    var cmp_x: int = libcolr::math::clamp_int(.flt_to_int((tb.compact_pct * .int_to_flt(inner_w)) + 0.5), 1, inner_w - 1);
+
+    // Segmented capacity bar with OSC 44105 color1..6 tones
+    var[mut] bar: str = "";
+    var[mut] filled: int = 0;
+    i = 0;
+    while (i < nb) {
+        var b: TokenBucket = [cln]tb.buckets[i];
+        var cells: int = libcolr::math::clamp_int((b.tokens * inner_w) / tb.limit_tokens, 0, inner_w - filled);
+        if (b.tokens > 0 and cells == 0 and filled < inner_w) { cells = 1; };
+        var[mut] k: int = 0;
+        while (k < cells and filled < inner_w) {
+            if (filled == cmp_x) {
+                bar = bar + theme::paint_fg_bold(th, th.warn, "┃");
+            } else if (b.tone_ansi >= 0) {
+                bar = bar + theme::paint_toned(th, b.tone_ansi, 84, libcolr::TONE_MODE_OKLCH, false, "█");
+            } else {
+                bar = bar + theme::paint_accent(th, "█");
+            };
+            filled = filled + 1;
+            k = k + 1;
+        };
+        i = i + 1;
+    };
+    while (filled < inner_w) {
+        if (filled == cmp_x) {
+            bar = bar + theme::paint_fg_bold(th, th.warn, "│");
+        } else {
+            bar = bar + theme::paint_border(th, "░");
+        };
+        filled = filled + 1;
+    };
+
+    // Auto-compact pointer line
+    var cmp_lbl: str = "▲ compact " + std::fmt::int_to_str(.flt_to_int((tb.compact_pct * 100.0) + 0.5)) + "%";
+    var ptr_pad: int = libcolr::math::clamp_int(cmp_x, 0, .max(0, inner_w - text::width(cmp_lbl)));
+    var ptr_line: str = text::repeat(" ", ptr_pad) + theme::paint_warn(th, cmp_lbl);
+
+    // Bucket legend
+    var[mut] leg: str = "";
+    i = 0;
+    while (i < nb) {
+        var b: TokenBucket = [cln]tb.buckets[i];
+        if (i > 0) { leg = leg + "  "; };
+        var dot: str = theme::paint_toned(th, .max(1, b.tone_ansi), 76, libcolr::TONE_MODE_OKLCH, true, "■");
+        leg = leg + dot + " " + theme::paint_text(th, b.label) + " " + theme::paint_muted(th, fmt_k(b.tokens));
+        i = i + 1;
+    };
+    if (text::width(leg) + 12 <= inner_w) {
+        leg = leg + "  " + theme::paint_border(th, "░") + " " + theme::paint_muted(th, "Free " + fmt_k(free_tok));
+    };
+
+    var[mut] out: str = bar + "\n" + ptr_line + "\n" + leg;
+    if (tb.cache_hit_pct > 0 or .len(tb.cost_str) > 0) {
+        var[mut] meta: str = "";
+        if (tb.cache_hit_pct > 0) {
+            meta = theme::paint_ok(th, "Cache " + std::fmt::int_to_str(tb.cache_hit_pct) + "% hit");
+        };
+        if (.len(tb.cost_str) > 0) {
+            if (.len(meta) > 0) { meta = meta + theme::paint_muted(th, " • "); };
+            meta = meta + theme::paint_accent(th, "Session " + tb.cost_str);
+        };
+        out = out + "\n" + meta;
+    };
+
+    var[mut] opts: box::FrameOpts = box::frame_opts();
+    opts.title = "Context · " + tb.model;
+    opts.width = tb.width;
+    opts.gradient_title = true;
+    opts.footer = fmt_k(used) + " / " + fmt_k(tb.limit_tokens) + " (" + std::fmt::int_to_str(used_pct) + "%)";
+    return box::frame(out, [bor]opts, th);
+};

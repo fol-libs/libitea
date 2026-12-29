@@ -1,0 +1,97 @@
+// Latency and frequency distribution histogram with fractional eighth-block bars, OKLCH tail heat, and percentile callouts.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+use box: loc = {"../box"};
+
+typ[exp] HistBucket: rec = {
+    label: str,
+    count: int,
+    callout: str,
+};
+
+typ[exp] Histogram: rec = {
+    title: str,
+    buckets: vec[HistBucket],
+    summary: str,
+    width: int,
+    use_heat: bol,
+};
+
+fun[exp] bucket(label: str, count: int, callout: str): HistBucket = {
+    return { label = label, count = .max(0, count), callout = callout };
+};
+
+fun[exp] new(title: str, buckets: vec[HistBucket], summary: str): Histogram = {
+    return { title = title, buckets = [mov]buckets, summary = summary, width = 62, use_heat = true };
+};
+
+fun eighth_block(rem: int): str = {
+    if (rem <= 0) { return ""; };
+    if (rem == 1) { return "▏"; };
+    if (rem == 2) { return "▎"; };
+    if (rem == 3) { return "▍"; };
+    if (rem == 4) { return "▌"; };
+    if (rem == 5) { return "▋"; };
+    if (rem == 6) { return "▊"; };
+    return "▉";
+};
+
+pro[exp] view(h[bor]: Histogram, th[bor]: theme::Theme): str = {
+    var n: int = .len(h.buckets);
+    if (n == 0) { return theme::paint_muted(th, "(no buckets)"); };
+    var[mut] max_c: int = 1;
+    var[mut] total: int = 0;
+    var[mut] i: int = 0;
+    while (i < n) {
+        if (h.buckets[i].count > max_c) { max_c = h.buckets[i].count; };
+        total = total + h.buckets[i].count;
+        i = i + 1;
+    };
+
+    var inner_w: int = .max(40, h.width - 4);
+    var lbl_w: int = 11;
+    var cnt_w: int = 7;
+    var tag_w: int = 7;
+    var bar_w: int = .max(10, inner_w - lbl_w - cnt_w - tag_w - 4);
+
+    var[mut] out: str = "";
+    i = 0;
+    while (i < n) {
+        var b: HistBucket = [cln]h.buckets[i];
+        var ratio: flt = libcolr::math::clamp01(.int_to_flt(b.count) / .int_to_flt(max_c));
+        var eighths: int = .flt_to_int((ratio * .int_to_flt(bar_w * 8)) + 0.5);
+        var full: int = eighths / 8;
+        var rem: int = eighths % 8;
+        var pos_t: flt = .int_to_flt(i) / .int_to_flt(.max(1, n - 1));
+        var[mut] col: libcolr::Color = libcolr::gradient_sample([bor]th.grad_accent, pos_t);
+        if (h.use_heat) {
+            col = libcolr::gradient_sample([bor]th.grad_heat, pos_t);
+        };
+        var bar_s: str = theme::paint_fg(th, col, text::repeat("█", full) + eighth_block(rem));
+        var[mut] bar_vis: int = full;
+        if (rem > 0) { bar_vis = full + 1; };
+        var bar_pad: str = text::repeat(" ", .max(0, bar_w - bar_vis));
+
+        var[mut] tag_s: str = text::repeat(" ", tag_w);
+        if (.len(b.callout) > 0) {
+            tag_s = theme::paint_fg_bold(th, col, text::fit("◄ " + b.callout, tag_w, text::ALIGN_LEFT));
+        };
+
+        var cnt_s: str = "[" + text::pad_left(std::fmt::int_to_str(b.count), cnt_w - 2) + "]";
+        if (i > 0) { out = out + "\n"; };
+        out = out + theme::paint_muted(th, text::pad_left(b.label, lbl_w))
+        + " " + theme::paint_text(th, cnt_s)
+        + " " + bar_s + bar_pad + " " + tag_s;
+        i = i + 1;
+    };
+
+    var[mut] opts: box::FrameOpts = box::frame_opts();
+    opts.title = h.title;
+    opts.width = h.width;
+    opts.gradient_title = true;
+    opts.footer = "n=" + std::fmt::int_to_str(total) + " • " + h.summary;
+    return box::frame(out, [bor]opts, th);
+};

@@ -1,0 +1,47 @@
+// Theme showcase demonstrating libcolr OKLCH seed derivation, OSC 44105 tones, OSC 44101 glass, and NO_COLOR.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use libitea: loc = {"../../src"};
+
+pro[] render_sample(th[bor]: libitea::theme::Theme): str = {
+    var prog: libitea::progress::Progress = libitea::progress::set_percent(libitea::progress::new(18), 0.68);
+    var body: str = libitea::badge::solid("Solid", libitea::badge::TONE_ACCENT, th)
+    + " " + libitea::badge::soft("Soft", libitea::badge::TONE_OK, th)
+    + " " + libitea::badge::outline("Warn", libitea::badge::TONE_WARN, th)
+    + "\n" + libitea::progress::view([bor]prog, th);
+    var[mut] c: libitea::card::Card = libitea::card::new(th.name, body);
+    c.width = 34;
+    c.gradient_title = true;
+    if (not th.is_dark) { c.fill_bg = true; };
+    return libitea::card::view([bor]c, th);
+};
+
+pro[] main(): int = {
+    var t_dark: libitea::theme::Theme = libitea::theme::theme_dark();
+    var t_light: libitea::theme::Theme = libitea::theme::theme_light();
+    var t_tokyo: libitea::theme::Theme = libitea::theme::theme_tokyo_night();
+    var t_cat: libitea::theme::Theme = libitea::theme::theme_catppuccin();
+    var t_nord: libitea::theme::Theme = libitea::theme::theme_nord();
+    var t_rose: libitea::theme::Theme = libitea::theme::theme_named(libitea::theme::theme_from_seed(libcolr::color_rgb(244, 63, 94), true), "seed:rose");
+    var[mut] t_toned: libitea::theme::Theme = libitea::theme::theme_ansi_toned(4);
+    t_toned.policy = libitea::theme::policy_smart();
+    var t_plain: libitea::theme::Theme = libitea::theme::theme_named(
+        libitea::theme::theme_with_policy(libitea::theme::theme_dark(), libcolr::policy_plain()),
+        "plain (NO_COLOR)"
+    );
+
+    var row1: vec[str] = { render_sample([bor]t_dark), render_sample([bor]t_light) };
+    var row2: vec[str] = { render_sample([bor]t_tokyo), render_sample([bor]t_cat) };
+    var row3: vec[str] = { render_sample([bor]t_nord), render_sample([bor]t_rose) };
+    var row4: vec[str] = { render_sample([bor]t_toned), render_sample([bor]t_plain) };
+
+    std::io::echo_str(libitea::box::join_horizontal(2, [bor]row1));
+    std::io::echo_str("");
+    std::io::echo_str(libitea::box::join_horizontal(2, [bor]row2));
+    std::io::echo_str("");
+    std::io::echo_str(libitea::box::join_horizontal(2, [bor]row3));
+    std::io::echo_str("");
+    std::io::echo_str(libitea::box::join_horizontal(2, [bor]row4));
+    return 0;
+};

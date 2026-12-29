@@ -1,0 +1,62 @@
+// Badge, chip, keycap, and status dot primitives with WCAG contrast and soft OKLab tints.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+
+con[exp] TONE_NEUTRAL: int = 0;
+con[exp] TONE_ACCENT: int = 1;
+con[exp] TONE_SECONDARY: int = 2;
+con[exp] TONE_OK: int = 3;
+con[exp] TONE_WARN: int = 4;
+con[exp] TONE_ERR: int = 5;
+con[exp] TONE_INFO: int = 6;
+
+con[exp] STYLE_SOLID: int = 0;
+con[exp] STYLE_SOFT: int = 1;
+con[exp] STYLE_OUTLINE: int = 2;
+
+fun tone_color(tone: int, th[bor]: theme::Theme): libcolr::Color = {
+    if (tone == TONE_ACCENT) { return th.accent; };
+    if (tone == TONE_SECONDARY) { return th.secondary; };
+    if (tone == TONE_OK) { return th.ok; };
+    if (tone == TONE_WARN) { return th.warn; };
+    if (tone == TONE_ERR) { return th.err; };
+    if (tone == TONE_INFO) { return th.info; };
+    return th.muted_fg;
+};
+
+pro[exp] custom(label: str, col: libcolr::Color, style: int, th[bor]: theme::Theme): str = {
+    if (style == STYLE_SOFT) {
+        return theme::paint_soft_pill(th, col, label);
+    };
+    if (style == STYLE_OUTLINE) {
+        return theme::paint_fg(th, col, "[" + label + "]");
+    };
+    return theme::paint_pill(th, col, label);
+};
+
+pro[exp] view(label: str, tone: int, style: int, th[bor]: theme::Theme): str = {
+    return custom(label, tone_color(tone, th), style, th);
+};
+
+pro[exp] solid(label: str, tone: int, th[bor]: theme::Theme): str = {
+    return view(label, tone, STYLE_SOLID, th);
+};
+
+pro[exp] soft(label: str, tone: int, th[bor]: theme::Theme): str = {
+    return view(label, tone, STYLE_SOFT, th);
+};
+
+pro[exp] outline(label: str, tone: int, th[bor]: theme::Theme): str = {
+    return view(label, tone, STYLE_OUTLINE, th);
+};
+
+pro[exp] status_dot(label: str, tone: int, th[bor]: theme::Theme): str = {
+    var col: libcolr::Color = tone_color(tone, th);
+    return theme::paint_fg_bold(th, col, "●") + " " + theme::paint_text(th, label);
+};
+
+pro[exp] keycap(keys: str, th[bor]: theme::Theme): str = {
+    return theme::paint_soft_pill(th, th.accent, keys);
+};

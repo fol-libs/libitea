@@ -1,0 +1,243 @@
+// Compact 3-row Unicode half-block banner text widget with horizontal OKLCH gradient.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+
+typ[exp] BigText: rec = {
+    content: str,
+    use_gradient: bol,
+    use_cool: bol,
+};
+
+fun[exp] new(content: str): BigText = {
+    return { content = content, use_gradient = true, use_cool = false };
+};
+
+fun glyph_row(ch: int, row: int): str = {
+    if (ch == 65) {
+        if (row == 0) { return "▄▀▄"; };
+        if (row == 1) { return "█▀█"; };
+        return "▀ ▀";
+    };
+    if (ch == 66) {
+        if (row == 0) { return "█▀▄"; };
+        if (row == 1) { return "█▀█"; };
+        return "▀▀ ";
+    };
+    if (ch == 67) {
+        if (row == 0) { return "▄▀▀"; };
+        if (row == 1) { return "█  "; };
+        return "▀▀▀";
+    };
+    if (ch == 68) {
+        if (row == 0) { return "█▀▄"; };
+        if (row == 1) { return "█ █"; };
+        return "▀▀ ";
+    };
+    if (ch == 69) {
+        if (row == 0) { return "█▀▀"; };
+        if (row == 1) { return "█▀▀"; };
+        return "▀▀▀";
+    };
+    if (ch == 70) {
+        if (row == 0) { return "█▀▀"; };
+        if (row == 1) { return "█▀ "; };
+        return "▀  ";
+    };
+    if (ch == 71) {
+        if (row == 0) { return "▄▀▀"; };
+        if (row == 1) { return "█ ▄"; };
+        return "▀▀▀";
+    };
+    if (ch == 72) {
+        if (row == 0) { return "█ █"; };
+        if (row == 1) { return "█▀█"; };
+        return "▀ ▀";
+    };
+    if (ch == 73) {
+        if (row == 0) { return "▀█▀"; };
+        if (row == 1) { return " █ "; };
+        return "▀▀▀";
+    };
+    if (ch == 74) {
+        if (row == 0) { return "  █"; };
+        if (row == 1) { return "▄ █"; };
+        return "▀▀ ";
+    };
+    if (ch == 75) {
+        if (row == 0) { return "█ █"; };
+        if (row == 1) { return "█▀▄"; };
+        return "▀ ▀";
+    };
+    if (ch == 76) {
+        if (row == 0) { return "█  "; };
+        if (row == 1) { return "█  "; };
+        return "▀▀▀";
+    };
+    if (ch == 77) {
+        if (row == 0) { return "█▄█"; };
+        if (row == 1) { return "█ █"; };
+        return "▀ ▀";
+    };
+    if (ch == 78) {
+        if (row == 0) { return "█▄ █"; };
+        if (row == 1) { return "█ ▀█"; };
+        return "▀  ▀";
+    };
+    if (ch == 79 or ch == 48) {
+        if (row == 0) { return "▄▀▄"; };
+        if (row == 1) { return "█ █"; };
+        return " ▀ ";
+    };
+    if (ch == 80) {
+        if (row == 0) { return "█▀▄"; };
+        if (row == 1) { return "█▀▀"; };
+        return "▀  ";
+    };
+    if (ch == 81) {
+        if (row == 0) { return "▄▀▄"; };
+        if (row == 1) { return "█ █"; };
+        return " ▀▄";
+    };
+    if (ch == 82) {
+        if (row == 0) { return "█▀▄"; };
+        if (row == 1) { return "█▀▄"; };
+        return "▀ ▀";
+    };
+    if (ch == 83 or ch == 53) {
+        if (row == 0) { return "▄▀▀"; };
+        if (row == 1) { return " ▀▄"; };
+        return "▀▀ ";
+    };
+    if (ch == 84) {
+        if (row == 0) { return "▀█▀"; };
+        if (row == 1) { return " █ "; };
+        return " ▀ ";
+    };
+    if (ch == 85) {
+        if (row == 0) { return "█ █"; };
+        if (row == 1) { return "█ █"; };
+        return "▀▀▀";
+    };
+    if (ch == 86) {
+        if (row == 0) { return "█ █"; };
+        if (row == 1) { return "█ █"; };
+        return " ▀ ";
+    };
+    if (ch == 87) {
+        if (row == 0) { return "█ █"; };
+        if (row == 1) { return "█▄█"; };
+        return "▀ ▀";
+    };
+    if (ch == 88) {
+        if (row == 0) { return "▀▄▀"; };
+        if (row == 1) { return "▄▀▄"; };
+        return "▀ ▀";
+    };
+    if (ch == 89) {
+        if (row == 0) { return "█ █"; };
+        if (row == 1) { return " ▀ "; };
+        return " ▀ ";
+    };
+    if (ch == 90) {
+        if (row == 0) { return "▀▀█"; };
+        if (row == 1) { return "▄▀ "; };
+        return "▀▀▀";
+    };
+    if (ch == 49) {
+        if (row == 0) { return "▄█ "; };
+        if (row == 1) { return " █ "; };
+        return "▀▀▀";
+    };
+    if (ch == 50) {
+        if (row == 0) { return "▀▀▄"; };
+        if (row == 1) { return "▄▀ "; };
+        return "▀▀▀";
+    };
+    if (ch == 51) {
+        if (row == 0) { return "▀▀▄"; };
+        if (row == 1) { return " ▀▄"; };
+        return "▀▀ ";
+    };
+    if (ch == 52) {
+        if (row == 0) { return "█ █"; };
+        if (row == 1) { return "▀▀█"; };
+        return "  ▀";
+    };
+    if (ch == 54) {
+        if (row == 0) { return "▄▀▀"; };
+        if (row == 1) { return "█▀▄"; };
+        return "▀▀ ";
+    };
+    if (ch == 55) {
+        if (row == 0) { return "▀▀█"; };
+        if (row == 1) { return " ▄▀"; };
+        return " ▀ ";
+    };
+    if (ch == 56) {
+        if (row == 0) { return "▄▀▄"; };
+        if (row == 1) { return "█▀█"; };
+        return "▀▀▀";
+    };
+    if (ch == 57) {
+        if (row == 0) { return "▄▀▄"; };
+        if (row == 1) { return "▀▀█"; };
+        return "▀▀ ";
+    };
+    if (ch == 46) {
+        if (row == 2) { return "▀"; };
+        return " ";
+    };
+    if (ch == 58) {
+        if (row == 0) { return "▄"; };
+        if (row == 1) { return "▄"; };
+        return " ";
+    };
+    if (ch == 45) {
+        if (row == 1) { return "▀▀"; };
+        return "  ";
+    };
+    if (ch == 37) {
+        if (row == 0) { return "▀▄▀"; };
+        if (row == 1) { return "▄▀▄"; };
+        return "   ";
+    };
+    return "  ";
+};
+
+pro[exp] view(bt[bor]: BigText, th[bor]: theme::Theme): str = {
+    var upper: str = std::strn::to_upper(bt.content);
+    var n: int = .len(upper);
+    if (n == 0) { return ""; };
+
+    var[mut] r0: str = "";
+    var[mut] r1: str = "";
+    var[mut] r2: str = "";
+    var[mut] i: int = 0;
+    while (i < n) {
+        if (i > 0) {
+            r0 = r0 + " ";
+            r1 = r1 + " ";
+            r2 = r2 + " ";
+        };
+        var b: int = std::strn::byte_at(upper, i);
+        r0 = r0 + glyph_row(b, 0);
+        r1 = r1 + glyph_row(b, 1);
+        r2 = r2 + glyph_row(b, 2);
+        i = i + 1;
+    };
+
+    if (not bt.use_gradient) {
+        return theme::paint_accent(th, r0) + "\n" + theme::paint_accent(th, r1) + "\n" + theme::paint_accent(th, r2);
+    };
+    if (bt.use_cool) {
+        return text::gradient_text(r0, [bor]th.grad_cool, [bor]th.policy)
+        + "\n" + text::gradient_text(r1, [bor]th.grad_cool, [bor]th.policy)
+        + "\n" + text::gradient_text(r2, [bor]th.grad_cool, [bor]th.policy);
+    };
+    return text::gradient_text(r0, [bor]th.grad_accent, [bor]th.policy)
+    + "\n" + text::gradient_text(r1, [bor]th.grad_accent, [bor]th.policy)
+    + "\n" + text::gradient_text(r2, [bor]th.grad_accent, [bor]th.policy);
+};

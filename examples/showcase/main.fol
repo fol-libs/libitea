@@ -1,0 +1,82 @@
+// Full widget gallery showcasing libitea + libcolr capabilities.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use libitea: loc = {"../../src"};
+
+pro[] main(): int = {
+    var th: libitea::theme::Theme = libitea::theme::theme_dark();
+
+    std::io::echo_str(libitea::text::gradient_text_bold("libitea v" + libitea::VERSION + " — Pure-FOL Widget Gallery", [bor]th.grad_accent, [bor]th.policy));
+    std::io::echo_str(libitea::box::divider("Badges & Status", 64, [bor]th));
+
+    var badges_row: str = libitea::badge::solid("OKLCH", libitea::badge::TONE_ACCENT, [bor]th)
+    + " " + libitea::badge::soft("OSC 44xxx", libitea::badge::TONE_SECONDARY, [bor]th)
+    + " " + libitea::badge::outline("v0.7.0", libitea::badge::TONE_INFO, [bor]th)
+    + "  " + libitea::badge::status_dot("Build Passing", libitea::badge::TONE_OK, [bor]th)
+    + "  " + libitea::badge::status_dot("3 Warnings", libitea::badge::TONE_WARN, [bor]th);
+    std::io::echo_str(badges_row);
+
+    var[mut] sp: libitea::spinner::Spinner = libitea::spinner::with_label(libitea::spinner::new(libitea::spinner::DOTS), "Compiling widgets...");
+    sp = libitea::spinner::tick(sp);
+    var[mut] p1: libitea::progress::Progress = libitea::progress::with_label(libitea::progress::set_percent(libitea::progress::new(28), 0.73), "Download");
+    var[mut] p2: libitea::progress::Progress = libitea::progress::with_heat(libitea::progress::with_label(libitea::progress::set_percent(libitea::progress::new(28), 0.88), "Thermal "), true);
+    std::io::echo_str("");
+    std::io::echo_str(libitea::spinner::view([bor]sp, [bor]th) + "   " + libitea::progress::view([bor]p1, [bor]th));
+    std::io::echo_str("                         " + libitea::progress::view([bor]p2, [bor]th));
+
+    std::io::echo_str("");
+    var tab_items: vec[libitea::tabs::TabItem] = {
+        libitea::tabs::tab("Overview"),
+        libitea::tabs::tab_badged("Widgets", "49"),
+        libitea::tabs::tab("Themes"),
+    };
+    var tb: libitea::tabs::Tabs = libitea::tabs::set_active(libitea::tabs::new([mov]tab_items), 1);
+    std::io::echo_str(libitea::tabs::view([bor]tb, [bor]th));
+
+    std::io::echo_str("");
+    var c1: libitea::card::Card = libitea::card::with_footer(
+        libitea::card::with_badge(
+            libitea::card::with_width(libitea::card::new("libcolr Engine", "Perceptual OKLCH gradients,\nWCAG contrast & OSC 44xxx."), 31),
+            "Active",
+            libitea::badge::TONE_OK
+        ),
+        "0 deps"
+    );
+    var al_tip: libitea::alert::Alert = libitea::alert::new(libitea::alert::LEVEL_INFO, "Tip", "Works with NO_COLOR too.");
+    var c2: libitea::card::Card = libitea::card::with_footer(
+        libitea::card::with_badge(
+            libitea::card::with_width(libitea::card::new("Alert Preview", libitea::alert::view([bor]al_tip, [bor]th)), 31),
+            "Info",
+            libitea::badge::TONE_INFO
+        ),
+        "libitea"
+    );
+    var pair: vec[str] = { libitea::card::view([bor]c1, [bor]th), libitea::card::view([bor]c2, [bor]th) };
+    std::io::echo_str(libitea::box::join_horizontal(2, [bor]pair));
+
+    std::io::echo_str("");
+    var md_src: str = "# Markdown + OSC 8\nBuilt on **libcolr** with `inline code`, *italics*, and [fol-libs](https://github.com/fol-libs).\n> Pure ANSI string widgets ready for any terminal.";
+    std::io::echo_str(libitea::markdown::render(md_src, 64, [bor]th));
+
+    std::io::echo_str("");
+    var cmds: vec[libitea::palette::CommandItem] = {
+        libitea::palette::command("theme.dark", "Switch to Dark Theme", "Theme", "Ctrl+D"),
+        libitea::palette::command("theme.seed", "Generate OKLCH Seed Theme", "Theme", "Ctrl+S"),
+        libitea::palette::command("file.open", "Open Workspace File", "File", "Ctrl+O"),
+    };
+    var[mut] pal: libitea::palette::Palette = libitea::palette::new("Command Palette", [mov]cmds);
+    pal = libitea::palette::update(pal, libitea::event::char_ev("th"));
+    std::io::echo_str(libitea::palette::view([bor]pal, [bor]th));
+
+    std::io::echo_str("");
+    var keys: vec[libitea::help::KeyBinding] = {
+        libitea::help::binding("↑/↓", "navigate"),
+        libitea::help::binding("enter", "select"),
+        libitea::help::binding("tab", "focus"),
+        libitea::help::binding("q", "quit"),
+    };
+    var km: libitea::help::KeyMap = libitea::help::new([mov]keys);
+    std::io::echo_str(libitea::help::view([bor]km, [bor]th));
+    return 0;
+};

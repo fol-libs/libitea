@@ -1,0 +1,151 @@
+// Floating context menu / popover widget with drop shadow, icons, shortcuts, dividers, and submenus.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+use event: loc = {"../event"};
+
+con[exp] ITEM_ACTION: int = 0;
+con[exp] ITEM_DIVIDER: int = 1;
+con[exp] ITEM_SUBMENU: int = 2;
+con[exp] ITEM_DANGER: int = 3;
+
+typ[exp] MenuItem: rec = {
+    kind: int,
+    icon: str,
+    label: str,
+    shortcut: str,
+    checked: bol,
+    show_check: bol,
+};
+
+typ[exp] ContextMenu: rec = {
+    title: str,
+    items: vec[MenuItem],
+    cursor: int,
+    width: int,
+    shadow: bol,
+};
+
+fun[exp] action(icon: str, label: str, shortcut: str): MenuItem = {
+    return { kind = ITEM_ACTION, icon = icon, label = label, shortcut = shortcut, checked = false, show_check = false };
+};
+
+fun[exp] toggle_item(label: str, checked: bol, shortcut: str): MenuItem = {
+    return { kind = ITEM_ACTION, icon = "", label = label, shortcut = shortcut, checked = checked, show_check = true };
+};
+
+fun[exp] submenu(icon: str, label: str): MenuItem = {
+    return { kind = ITEM_SUBMENU, icon = icon, label = label, shortcut = "▸", checked = false, show_check = false };
+};
+
+fun[exp] danger(icon: str, label: str, shortcut: str): MenuItem = {
+    return { kind = ITEM_DANGER, icon = icon, label = label, shortcut = shortcut, checked = false, show_check = false };
+};
+
+fun[exp] divider(label: str): MenuItem = {
+    return { kind = ITEM_DIVIDER, icon = "", label = label, shortcut = "", checked = false, show_check = false };
+};
+
+fun[exp] new(title: str, items: vec[MenuItem]): ContextMenu = {
+    return { title = title, items = [mov]items, cursor = 0, width = 30, shadow = true };
+};
+
+fun[exp] update(cm: ContextMenu, ev: event::Event): ContextMenu = {
+    var n: int = .len(cm.items);
+    if (n == 0) { return cm; };
+    var[mut] out: ContextMenu = cm;
+    if (event::is_down([bor]ev)) {
+        var[mut] nxt: int = out.cursor + 1;
+        while (nxt < n and out.items[nxt].kind == ITEM_DIVIDER) { nxt = nxt + 1; };
+        if (nxt < n) { out.cursor = nxt; };
+    } else if (event::is_up([bor]ev)) {
+        var[mut] prv: int = out.cursor - 1;
+        while (prv >= 0 and out.items[prv].kind == ITEM_DIVIDER) { prv = prv - 1; };
+        if (prv >= 0) { out.cursor = prv; };
+    };
+    return out;
+};
+
+pro[exp] view(cm[bor]: ContextMenu, th[bor]: theme::Theme): str = {
+    var n: int = .len(cm.items);
+    if (n == 0) { return ""; };
+    var inner_w: int = .max(22, cm.width - 2);
+    var bdr_st: libcolr::Style = th.border_focus;
+    var side: str = theme::paint(th, [bor]bdr_st, "│");
+
+    var[mut] rows: vec[str] = {};
+    if (.len(cm.title) > 0) {
+        var fit_t: str = text::truncate(cm.title, inner_w - 3, "…");
+        var rem: int = .max(0, inner_w - 3 - text::width(fit_t));
+        rows.push(
+            theme::paint(th, [bor]bdr_st, "╭─") + " " + theme::paint_title(th, fit_t) + " "
+            + theme::paint(th, [bor]bdr_st, text::repeat("─", rem) + "╮")
+        );
+    } else {
+        rows.push(theme::paint(th, [bor]bdr_st, "╭" + text::repeat("─", inner_w) + "╮"));
+    };
+
+    var[mut] i: int = 0;
+    while (i < n) {
+        var it: MenuItem = [cln]cm.items[i];
+        if (it.kind == ITEM_DIVIDER) {
+            if (.len(it.label) > 0) {
+                var dl: str = text::truncate(it.label, inner_w - 4, "…");
+                var rem_d: int = .max(0, inner_w - 3 - text::width(dl));
+                rows.push(
+                    theme::paint(th, [bor]bdr_st, "├")
+                    + theme::paint_border(th, "─") + " " + theme::paint_muted(th, dl) + " "
+                    + theme::paint_border(th, text::repeat("─", rem_d))
+                    + theme::paint(th, [bor]bdr_st, "┤")
+                );
+            } else {
+                rows.push(theme::paint(th, [bor]bdr_st, "├") + theme::paint_border(th, text::repeat("─", inner_w)) + theme::paint(th, [bor]bdr_st, "┤"));
+            };
+        } else {
+            var is_sel: bol = i == cm.cursor;
+            var[mut] lead_g: str = "  ";
+            if (it.show_check) {
+                if (it.checked) { lead_g = "✓ "; } else { lead_g = "  "; };
+            } else if (.len(it.icon) > 0) {
+                lead_g = it.icon + " ";
+            };
+            var sc_w: int = text::width(it.shortcut);
+            var avail: int = .max(6, inner_w - 4 - sc_w);
+            var lbl_fit: str = text::truncate(it.label, avail, "…");
+            var gap: int = .max(1, inner_w - 2 - text::width(lead_g) - text::width(lbl_fit) - sc_w);
+
+            var[mut] body: str = "";
+            if (is_sel and it.kind == ITEM_DANGER) {
+                var fg_d: libcolr::Color = libcolr::color_text_color(th.err);
+                body = theme::paint_on_bg(th, fg_d, th.err, true, " " + lead_g + lbl_fit + text::repeat(" ", gap) + it.shortcut + " ");
+            } else if (is_sel) {
+                body = theme::paint_accent(th, "▎")
+                + theme::paint_on_selection(th, th.accent, true, lead_g)
+                + theme::paint_on_selection(th, th.fg, true, lbl_fit + text::repeat(" ", gap))
+                + theme::paint_on_selection(th, th.muted_fg, false, it.shortcut + " ");
+            } else if (it.kind == ITEM_DANGER) {
+                body = " " + theme::paint_err(th, lead_g + lbl_fit) + text::repeat(" ", gap) + theme::paint_muted(th, it.shortcut) + " ";
+            } else {
+                var[mut] ic_s: str = theme::paint_muted(th, lead_g);
+                if (it.show_check and it.checked) { ic_s = theme::paint_ok(th, lead_g); };
+                body = " " + ic_s + theme::paint_text(th, lbl_fit) + text::repeat(" ", gap) + theme::paint_muted(th, it.shortcut) + " ";
+            };
+            rows.push(side + body + side);
+        };
+        i = i + 1;
+    };
+    rows.push(theme::paint(th, [bor]bdr_st, "╰" + text::repeat("─", inner_w) + "╯"));
+
+    if (cm.shadow) {
+        var sh: str = theme::paint_border(th, "░");
+        var[mut] si: int = 1;
+        while (si < .len(rows)) {
+            rows[si] = rows[si] + sh;
+            si = si + 1;
+        };
+        rows.push(" " + theme::paint_border(th, text::repeat("░", inner_w + 2)));
+    };
+    return text::join_lines([bor]rows);
+};

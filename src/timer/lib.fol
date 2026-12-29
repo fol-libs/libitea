@@ -1,29 +1,79 @@
-// Countdown timer over a fixed duration.
+// Countdown timer widget with OKLCH urgency color ramp (ok -> warn -> err).
 
 use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use event: loc = {"../event"};
 
-typ[exp] Timer: rec = { deadline_ms: int, total_ms: int };
-
-pro[exp] new(duration_ms: int): Timer = {
-    return { deadline_ms = std::time::now_ms() + duration_ms, total_ms = duration_ms };
+typ[exp] Timer: rec = {
+    total_ms: int,
+    remaining_ms: int,
+    running: bol,
+    label: str,
 };
 
-pro[exp] remaining_ms(count[bor]: Timer): int = {
-    var left: int = count.deadline_ms - std::time::now_ms();
-    if (left < 0) {
-        return 0;
-    }
-    return left;
+fun[exp] new(total_ms: int): Timer = {
+    var ms: int = .max(0, total_ms);
+    return { total_ms = ms, remaining_ms = ms, running = true, label = "" };
 };
 
-pro[exp] done(count[bor]: Timer): bol = {
-    return remaining_ms(count) == 0;
+fun[exp] with_label(t: Timer, label: str): Timer = {
+    var[mut] out: Timer = t;
+    out.label = label;
+    return out;
 };
 
-// "S.d s" rendering of the remaining time.
-pro[exp] view(count[bor]: Timer): str = {
-    var left: int = remaining_ms(count);
-    var seconds: int = left / 1000;
-    var tenths: int = left % 1000 / 100;
-    return std::fmt::int_to_str(seconds) + "." + std::fmt::int_to_str(tenths) + "s";
+fun[exp] start(t: Timer): Timer = { var[mut] out: Timer = t; out.running = true; return out; };
+fun[exp] stop(t: Timer): Timer = { var[mut] out: Timer = t; out.running = false; return out; };
+fun[exp] toggle(t: Timer): Timer = { var[mut] out: Timer = t; out.running = not out.running; return out; };
+
+fun[exp] reset(t: Timer): Timer = {
+    var[mut] out: Timer = t;
+    out.remaining_ms = out.total_ms;
+    return out;
+};
+
+fun[exp] done(t[bor]: Timer): bol = {
+    return t.remaining_ms <= 0;
+};
+
+fun[exp] tick(t: Timer, dt_ms: int): Timer = {
+    if (not t.running or t.remaining_ms <= 0) { return t; };
+    var[mut] out: Timer = t;
+    out.remaining_ms = .max(0, out.remaining_ms - .max(0, dt_ms));
+    if (out.remaining_ms == 0) { out.running = false; };
+    return out;
+};
+
+fun[exp] update(t: Timer, ev: event::Event): Timer = {
+    if (event::is_tick([bor]ev)) { return tick(t, ev.dt_ms); };
+    if (event::is_space([bor]ev)) { return toggle(t); };
+    return t;
+};
+
+fun pad2(v: int): str = {
+    if (v < 10) { return "0" + std::fmt::int_to_str(v); };
+    return std::fmt::int_to_str(v);
+};
+
+fun[exp] format_ms(ms: int): str = {
+    var total_sec: int = .max(0, ms) / 1000;
+    var mins: int = total_sec / 60;
+    var secs: int = total_sec % 60;
+    var tenths: int = (.max(0, ms) % 1000) / 100;
+    return pad2(mins) + ":" + pad2(secs) + "." + std::fmt::int_to_str(tenths);
+};
+
+pro[exp] view(t[bor]: Timer, th[bor]: theme::Theme): str = {
+    var[mut] urgency: flt = 1.0;
+    if (t.total_ms > 0) {
+        urgency = 1.0 - (.int_to_flt(t.remaining_ms) / .int_to_flt(t.total_ms));
+    };
+    var col: libcolr::Color = libcolr::gradient_sample([bor]th.grad_heat, urgency);
+    var[mut] icon: str = "◷ ";
+    if (t.remaining_ms <= 0) { icon = "✓ "; }
+    else if (not t.running) { icon = "‖ "; };
+    var readout: str = theme::paint_fg_bold(th, col, icon + format_ms(t.remaining_ms));
+    if (.len(t.label) == 0) { return readout; };
+    return theme::paint_muted(th, t.label + " ") + readout;
 };

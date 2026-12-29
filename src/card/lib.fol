@@ -1,0 +1,72 @@
+// Card container widget with title, subtitle, optional badge, body, and footer.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+use box: loc = {"../box"};
+use badge: loc = {"../badge"};
+
+typ[exp] Card: rec = {
+    title: str,
+    subtitle: str,
+    badge_text: str,
+    badge_tone: int,
+    body: str,
+    footer: str,
+    width: int,
+    border: int,
+    focused: bol,
+    gradient_title: bol,
+    fill_bg: bol,
+    shadow: bol,
+};
+
+fun[exp] new(title: str, body: str): Card = {
+    return {
+        title = title,
+        subtitle = "",
+        badge_text = "",
+        badge_tone = badge::TONE_ACCENT,
+        body = body,
+        footer = "",
+        width = 0,
+        border = box::BORDER_ROUNDED,
+        focused = false,
+        gradient_title = false,
+        fill_bg = false,
+        shadow = false,
+    };
+};
+
+fun[exp] with_subtitle(c: Card, s: str): Card = { var[mut] out: Card = c; out.subtitle = s; return out; };
+fun[exp] with_footer(c: Card, f: str): Card = { var[mut] out: Card = c; out.footer = f; return out; };
+fun[exp] with_width(c: Card, w: int): Card = { var[mut] out: Card = c; out.width = w; return out; };
+fun[exp] with_badge(c: Card, text_s: str, tone: int): Card = {
+    var[mut] out: Card = c;
+    out.badge_text = text_s;
+    out.badge_tone = tone;
+    return out;
+};
+
+pro[exp] view(c[bor]: Card, th[bor]: theme::Theme): str = {
+    var[mut] content: str = c.body;
+    if (.len(c.badge_text) > 0) {
+        var b_s: str = badge::soft(c.badge_text, c.badge_tone, th);
+        if (.len(content) > 0) { content = b_s + "\n" + content; }
+        else { content = b_s; };
+    };
+    var[mut] opts: box::FrameOpts = box::frame_opts();
+    opts.border = c.border;
+    opts.title = c.title;
+    opts.subtitle = c.subtitle;
+    opts.footer = c.footer;
+    opts.width = c.width;
+    opts.pad_x = 1;
+    opts.pad_y = 0;
+    opts.focused = c.focused;
+    opts.gradient_title = c.gradient_title;
+    opts.fill_bg = c.fill_bg;
+    opts.shadow = c.shadow;
+    return box::frame(content, [bor]opts, th);
+};

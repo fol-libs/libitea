@@ -1,0 +1,86 @@
+// Aligned key-value metadata inspector card with semantic tones and OSC 8 hyperlinks.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+use box: loc = {"../box"};
+use badge: loc = {"../badge"};
+
+typ[exp] KvRow: rec = {
+    key: str,
+    value: str,
+    tone: int,
+    url: str,
+};
+
+typ[exp] KvCard: rec = {
+    title: str,
+    rows: vec[KvRow],
+    width: int,
+    bordered: bol,
+};
+
+fun[exp] row(key: str, value: str): KvRow = {
+    return { key = key, value = value, tone = badge::TONE_NEUTRAL, url = "" };
+};
+
+fun[exp] row_toned(key: str, value: str, tone: int): KvRow = {
+    return { key = key, value = value, tone = tone, url = "" };
+};
+
+fun[exp] row_link(key: str, label: str, url: str): KvRow = {
+    return { key = key, value = label, tone = badge::TONE_INFO, url = url };
+};
+
+fun[exp] new(title: str, rows: vec[KvRow]): KvCard = {
+    return { title = title, rows = [mov]rows, width = 46, bordered = true };
+};
+
+pro[exp] view(kv[bor]: KvCard, th[bor]: theme::Theme): str = {
+    var n: int = .len(kv.rows);
+    if (n == 0) { return theme::paint_muted(th, "(empty)"); };
+
+    var[mut] max_k: int = 4;
+    var[mut] i: int = 0;
+    while (i < n) {
+        var w: int = text::width(kv.rows[i].key);
+        if (w > max_k) { max_k = w; };
+        i = i + 1;
+    };
+
+    var[mut] inner_w: int = .max(20, kv.width - 4);
+    var val_w: int = .max(8, inner_w - max_k - 3);
+    var[mut] out: str = "";
+    i = 0;
+    while (i < n) {
+        var r: KvRow = [cln]kv.rows[i];
+        var key_s: str = theme::paint_muted(th, text::pad_left(r.key, max_k));
+        var sep_s: str = theme::paint_border(th, " │ ");
+        var fit_v: str = text::truncate(r.value, val_w, "…");
+        var[mut] val_s: str = theme::paint_text(th, fit_v);
+        if (.len(r.url) > 0) {
+            var st: libcolr::Style = th.info_style.underline().with_ul(th.info);
+            val_s = theme::paint_link(th, [bor]st, fit_v, r.url);
+        } else if (r.tone == badge::TONE_OK) {
+            val_s = theme::paint_fg_bold(th, th.ok, fit_v);
+        } else if (r.tone == badge::TONE_WARN) {
+            val_s = theme::paint_fg_bold(th, th.warn, fit_v);
+        } else if (r.tone == badge::TONE_ERR) {
+            val_s = theme::paint_fg_bold(th, th.err, fit_v);
+        } else if (r.tone == badge::TONE_ACCENT) {
+            val_s = theme::paint_accent(th, fit_v);
+        } else if (r.tone == badge::TONE_INFO) {
+            val_s = theme::paint_info(th, fit_v);
+        };
+        if (i > 0) { out = out + "\n"; };
+        out = out + key_s + sep_s + val_s;
+        i = i + 1;
+    };
+
+    if (not kv.bordered) { return out; };
+    var[mut] opts: box::FrameOpts = box::frame_opts();
+    opts.title = kv.title;
+    opts.width = kv.width;
+    return box::frame(out, [bor]opts, th);
+};

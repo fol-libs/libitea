@@ -1,0 +1,163 @@
+// Syntax-highlighted code viewer with line numbers, git gutter, active line, and curly diagnostics.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+use box: loc = {"../box"};
+
+typ[exp] CodeView: rec = {
+    title: str,
+    lang: str,
+    code: str,
+    start_line: int,
+    active_line: int,
+    diag_line: int,
+    diag_msg: str,
+    width: int,
+};
+
+fun[exp] new(title: str, lang: str, code: str): CodeView = {
+    return {
+        title = title,
+        lang = lang,
+        code = code,
+        start_line = 1,
+        active_line = 0,
+        diag_line = 0,
+        diag_msg = "",
+        width = 56,
+    };
+};
+
+fun[exp] with_diagnostic(cv: CodeView, line_no: int, msg: str): CodeView = {
+    var[mut] out: CodeView = cv;
+    out.diag_line = line_no;
+    out.diag_msg = msg;
+    return out;
+};
+
+fun is_ident_byte(b: int): bol = {
+    return (b >= 65 and b <= 90) or (b >= 97 and b <= 122) or (b >= 48 and b <= 57) or b == 95;
+};
+
+fun is_digit_byte(b: int): bol = {
+    return b >= 48 and b <= 57;
+};
+
+fun is_keyword(tok: str): bol = {
+    return tok == "fun" or tok == "pro" or tok == "var" or tok == "con" or tok == "typ"
+    or tok == "use" or tok == "return" or tok == "if" or tok == "else" or tok == "while"
+    or tok == "when" or tok == "is" or tok == "break" or tok == "and" or tok == "or"
+    or tok == "not" or tok == "true" or tok == "false" or tok == "nil" or tok == "rec"
+    or tok == "fn" or tok == "let" or tok == "mut" or tok == "pub" or tok == "struct"
+    or tok == "local" or tok == "function" or tok == "end" or tok == "then";
+};
+
+fun is_type_kw(tok: str): bol = {
+    return tok == "int" or tok == "flt" or tok == "str" or tok == "bol" or tok == "non"
+    or tok == "u8" or tok == "vec" or tok == "opt" or tok == "Theme" or tok == "Color"
+    or tok == "Style" or tok == "Event" or tok == "String" or tok == "bool";
+};
+
+pro highlight_line(line: str, th[bor]: theme::Theme): str = {
+    var n: int = .len(line);
+    var[mut] out: str = "";
+    var[mut] i: int = 0;
+    while (i < n) {
+        var b: int = std::strn::byte_at(line, i);
+        // Line comment: // or --
+        if ((b == 47 and i + 1 < n and std::strn::byte_at(line, i + 1) == 47)
+            or (b == 45 and i + 1 < n and std::strn::byte_at(line, i + 1) == 45)) {
+            var rest: str = std::strn::sub(line, i, n - i);
+            var c_st: libcolr::Style = libcolr::style_with_attr([bor]th.muted, libcolr::ATTR_ITALIC, true);
+            out = out + theme::paint(th, [bor]c_st, rest);
+            return out;
+        };
+        // String literal
+        if (b == 34) {
+            var start: int = i;
+            i = i + 1;
+            while (i < n) {
+                var c: int = std::strn::byte_at(line, i);
+                i = i + 1;
+                if (c == 92 and i < n) { i = i + 1; }
+                else if (c == 34) { break; };
+            };
+            out = out + theme::paint_ok(th, std::strn::sub(line, start, i - start));
+        } else if (is_digit_byte(b)) {
+            var start: int = i;
+            while (i < n and (is_digit_byte(std::strn::byte_at(line, i)) or std::strn::byte_at(line, i) == 46)) {
+                i = i + 1;
+            };
+            out = out + theme::paint_warn(th, std::strn::sub(line, start, i - start));
+        } else if (is_ident_byte(b)) {
+            var start: int = i;
+            while (i < n and is_ident_byte(std::strn::byte_at(line, i))) {
+                i = i + 1;
+            };
+            var tok: str = std::strn::sub(line, start, i - start);
+            if (is_keyword(tok)) {
+                out = out + theme::paint_fg_bold(th, th.secondary, tok);
+            } else if (is_type_kw(tok)) {
+                out = out + theme::paint_info(th, tok);
+            } else {
+                out = out + theme::paint_text(th, tok);
+            };
+        } else {
+            var[mut] slen: int = 1;
+            if (b >= 0xC2 and b <= 0xDF and i + 1 < n) { slen = 2; }
+            else if (b >= 0xE0 and b <= 0xEF and i + 2 < n) { slen = 3; }
+            else if (b >= 0xF0 and b <= 0xF4 and i + 3 < n) { slen = 4; };
+            out = out + theme::paint_muted(th, std::strn::sub(line, i, slen));
+            i = i + slen;
+        };
+    };
+    return out;
+};
+
+pro[exp] view(cv[bor]: CodeView, th[bor]: theme::Theme): str = {
+    var lines: vec[str] = text::split_lines(cv.code);
+    var n: int = .len(lines);
+    var digits: int = .max(2, .len(std::fmt::int_to_str(cv.start_line + n)));
+    var inner_w: int = .max(20, cv.width - 4);
+    var code_w: int = .max(8, inner_w - digits - 5);
+
+    var[mut] out: str = "";
+    var[mut] i: int = 0;
+    while (i < n) {
+        var ln: int = cv.start_line + i;
+        var is_act: bol = ln == cv.active_line;
+        var is_diag: bol = ln == cv.diag_line;
+        var num_s: str = text::pad_left(std::fmt::int_to_str(ln), digits);
+        var[mut] mark: str = " ";
+        var[mut] num_styled: str = theme::paint_muted(th, num_s);
+        if (is_diag) {
+            mark = theme::paint_fg_bold(th, th.err, "▎");
+            num_styled = theme::paint_err(th, num_s);
+        } else if (is_act) {
+            mark = theme::paint_accent(th, "▎");
+            num_styled = theme::paint_accent(th, num_s);
+        };
+        var clipped: str = text::truncate(lines[i], code_w, "…");
+        var[mut] code_s: str = highlight_line(clipped, th);
+        if (is_diag) {
+            code_s = theme::paint_curly_err(th, clipped);
+        };
+        if (i > 0) { out = out + "\n"; };
+        out = out + mark + " " + num_styled + " " + theme::paint_border(th, "│") + " " + code_s;
+        if (is_diag and .len(cv.diag_msg) > 0) {
+            out = out + "\n"
+            + text::repeat(" ", digits + 2) + theme::paint_border(th, "│") + " "
+            + theme::paint_fg_bold(th, th.err, "╰── " + text::truncate(cv.diag_msg, .max(8, code_w - 4), "…"));
+        };
+        i = i + 1;
+    };
+
+    var[mut] opts: box::FrameOpts = box::frame_opts();
+    opts.title = cv.title;
+    opts.subtitle = cv.lang;
+    opts.width = cv.width;
+    opts.footer = std::fmt::int_to_str(n) + " lines";
+    return box::frame(out, [bor]opts, th);
+};

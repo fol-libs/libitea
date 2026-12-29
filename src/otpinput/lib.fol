@@ -1,0 +1,110 @@
+// Segmented OTP / PIN / passcode boxed cell input with group dash separator, active slot highlight, and masking.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+use event: loc = {"../event"};
+
+typ[exp] OtpInput: rec = {
+    label: str,
+    slots: int,
+    group_size: int,
+    value: str,
+    masked: bol,
+    focused: bol,
+    error_msg: str,
+};
+
+fun[exp] new(label: str, slots: int): OtpInput = {
+    return {
+        label = label,
+        slots = libcolr::math::clamp_int(slots, 3, 8),
+        group_size = 3,
+        value = "",
+        masked = false,
+        focused = true,
+        error_msg = "",
+    };
+};
+
+fun[exp] set_value(otp: OtpInput, v: str): OtpInput = {
+    var[mut] out: OtpInput = otp;
+    if (.len(v) > out.slots) {
+        out.value = std::strn::sub(v, 0, out.slots);
+    } else {
+        out.value = v;
+    };
+    return out;
+};
+
+fun[exp] update(otp: OtpInput, ev: event::Event): OtpInput = {
+    if (not otp.focused) { return otp; };
+    var[mut] out: OtpInput = otp;
+    if (event::is_backspace([bor]ev) and .len(out.value) > 0) {
+        out.value = std::strn::sub(out.value, 0, .len(out.value) - 1);
+    } else if (event::is_char([bor]ev) and .len(out.value) < out.slots) {
+        out.value = out.value + ev.ch;
+    };
+    return out;
+};
+
+pro[exp] view(otp[bor]: OtpInput, th[bor]: theme::Theme): str = {
+    var vlen: int = .len(otp.value);
+    var has_err: bol = .len(otp.error_msg) > 0;
+    var[mut] top_r: str = "";
+    var[mut] mid_r: str = "";
+    var[mut] bot_r: str = "";
+    var[mut] i: int = 0;
+    while (i < otp.slots) {
+        if (i > 0) {
+            if (otp.group_size > 0 and i % otp.group_size == 0) {
+                top_r = top_r + "   ";
+                mid_r = mid_r + theme::paint_muted(th, " — ");
+                bot_r = bot_r + "   ";
+            } else {
+                top_r = top_r + " ";
+                mid_r = mid_r + " ";
+                bot_r = bot_r + " ";
+            };
+        };
+        var active: bol = otp.focused and i == vlen;
+        var filled: bol = i < vlen;
+        var[mut] ch_s: str = " ";
+        if (filled) {
+            if (otp.masked) { ch_s = "●"; }
+            else { ch_s = std::strn::sub(otp.value, i, 1); };
+        } else if (active) {
+            ch_s = "▏";
+        };
+
+        if (active) {
+            top_r = top_r + theme::paint_accent(th, "┏━━━┓");
+            mid_r = mid_r + theme::paint_accent(th, "┃ " + ch_s + " ┃");
+            bot_r = bot_r + theme::paint_accent(th, "┗━━━┛");
+        } else if (has_err) {
+            top_r = top_r + theme::paint_err(th, "╭───╮");
+            mid_r = mid_r + theme::paint_err(th, "│ ") + theme::paint_bold(th, ch_s) + theme::paint_err(th, " │");
+            bot_r = bot_r + theme::paint_err(th, "╰───╯");
+        } else if (filled) {
+            top_r = top_r + theme::paint_ok(th, "╭───╮");
+            mid_r = mid_r + theme::paint_ok(th, "│ ") + theme::paint_bold(th, ch_s) + theme::paint_ok(th, " │");
+            bot_r = bot_r + theme::paint_ok(th, "╰───╯");
+        } else {
+            top_r = top_r + theme::paint_border(th, "╭───╮");
+            mid_r = mid_r + theme::paint_border(th, "│   │");
+            bot_r = bot_r + theme::paint_border(th, "╰───╯");
+        };
+        i = i + 1;
+    };
+
+    var[mut] out: str = "";
+    if (.len(otp.label) > 0) {
+        out = theme::paint_title(th, otp.label) + "\n";
+    };
+    out = out + top_r + "\n" + mid_r + "\n" + bot_r;
+    if (has_err) {
+        out = out + "\n" + theme::paint_err(th, "✗ " + otp.error_msg);
+    };
+    return out;
+};

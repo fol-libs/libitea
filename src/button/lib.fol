@@ -1,0 +1,105 @@
+// Button widget with semantic variants, WCAG-auto-contrast fill, and interactive states.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use event: loc = {"../event"};
+
+con[exp] VARIANT_PRIMARY: int = 0;
+con[exp] VARIANT_SECONDARY: int = 1;
+con[exp] VARIANT_OUTLINE: int = 2;
+con[exp] VARIANT_GHOST: int = 3;
+con[exp] VARIANT_DANGER: int = 4;
+con[exp] VARIANT_SUCCESS: int = 5;
+
+typ[exp] Button: rec = {
+    label: str,
+    icon: str,
+    variant: int,
+    focused: bol,
+    disabled: bol,
+    activated: bol,
+};
+
+fun[exp] new(label: str): Button = {
+    return {
+        label = label,
+        icon = "",
+        variant = VARIANT_PRIMARY,
+        focused = false,
+        disabled = false,
+        activated = false,
+    };
+};
+
+fun[exp] with_variant(b: Button, variant: int): Button = {
+    var[mut] out: Button = b;
+    out.variant = variant;
+    return out;
+};
+
+fun[exp] with_icon(b: Button, icon: str): Button = {
+    var[mut] out: Button = b;
+    out.icon = icon;
+    return out;
+};
+
+fun[exp] set_focused(b: Button, f: bol): Button = {
+    var[mut] out: Button = b;
+    out.focused = f;
+    return out;
+};
+
+fun[exp] update(b: Button, ev: event::Event): Button = {
+    var[mut] out: Button = b;
+    out.activated = false;
+    if (out.disabled or not out.focused) { return out; };
+    if (event::is_enter([bor]ev) or event::is_space([bor]ev)) {
+        out.activated = true;
+    };
+    return out;
+};
+
+pro[exp] view(b[bor]: Button, th[bor]: theme::Theme): str = {
+    var[mut] text_s: str = b.label;
+    if (.len(b.icon) > 0) {
+        text_s = b.icon + " " + b.label;
+    };
+    if (b.disabled) {
+        return theme::paint_muted(th, "[ " + text_s + " ]");
+    };
+    if (b.variant == VARIANT_GHOST) {
+        if (b.focused) {
+            return theme::paint_accent(th, "▸ " + text_s + " ◂");
+        };
+        return theme::paint_text(th, "  " + text_s + "  ");
+    };
+    if (b.variant == VARIANT_OUTLINE) {
+        if (b.focused) {
+            return theme::paint_accent(th, "[ ▸ " + text_s + " ]");
+        };
+        return theme::paint_border(th, "[ ")
+        + theme::paint_text(th, text_s)
+        + theme::paint_border(th, " ]");
+    };
+    var[mut] bg: libcolr::Color = th.accent;
+    if (b.variant == VARIANT_SECONDARY) { bg = th.secondary; }
+    else if (b.variant == VARIANT_DANGER) { bg = th.err; }
+    else if (b.variant == VARIANT_SUCCESS) { bg = th.ok; };
+    if (b.focused and not libcolr::color_is_default([bor]th.panel_bg)) {
+        if (th.is_dark) { bg = bg.lighten_oklch(0.08); }
+        else { bg = bg.darken_oklch(0.08); };
+    };
+    var fg: libcolr::Color = libcolr::color_text_color(bg);
+    var base: libcolr::Style = libcolr::style_fg_bg(fg, bg);
+    var st: libcolr::Style = libcolr::style_with_attr([bor]base, libcolr::ATTR_BOLD, true);
+    var use_caps: bol = th.policy.enabled and th.policy.profile != libcolr::PROFILE_NONE and not libcolr::color_is_default([bor]th.panel_bg);
+    var[mut] inner: str = " " + text_s + " ";
+    if (b.focused) {
+        inner = "▸ " + text_s + " ";
+    };
+    if (use_caps) {
+        return theme::paint_fg(th, bg, "▐") + theme::paint(th, [bor]st, inner) + theme::paint_fg(th, bg, "▌");
+    };
+    return theme::paint(th, [bor]st, " " + inner + " ");
+};

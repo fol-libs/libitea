@@ -1,0 +1,185 @@
+// Markdown renderer with OKLCH gradient headings, code blocks, inline styles, and OSC 8 hyperlinks.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+use box: loc = {"../box"};
+
+fun md_utf8_step(s: str, i: int, n: int): int = {
+    var b0: int = std::strn::byte_at(s, i);
+    if (b0 < 0x80) { return 1; };
+    if (b0 >= 0xC2 and b0 <= 0xDF and i + 1 < n) { return 2; };
+    if (b0 >= 0xE0 and b0 <= 0xEF and i + 2 < n) { return 3; };
+    if (b0 >= 0xF0 and b0 <= 0xF4 and i + 3 < n) { return 4; };
+    return 1;
+};
+
+pro render_inline(line: str, th[bor]: theme::Theme): str = {
+    var n: int = .len(line);
+    var[mut] out: str = "";
+    var[mut] plain_buf: str = "";
+    var[mut] i: int = 0;
+    while (i < n) {
+        var b: int = std::strn::byte_at(line, i);
+        var[mut] handled: bol = false;
+        // Inline code: `code`
+        if (b == 96) {
+            var rest: str = std::strn::sub(line, i + 1, n - i - 1);
+            var end_k: int = std::strn::find(rest, "`");
+            if (end_k >= 0) {
+                if (.len(plain_buf) > 0) { out = out + theme::paint_text(th, plain_buf); plain_buf = ""; };
+                var code: str = std::strn::sub(rest, 0, end_k);
+                out = out + theme::paint_inline_code(th, code);
+                i = i + end_k + 2;
+                handled = true;
+            };
+        };
+        // Bold: **text**
+        if (not handled and b == 42 and i + 1 < n and std::strn::byte_at(line, i + 1) == 42) {
+            var rest: str = std::strn::sub(line, i + 2, n - i - 2);
+            var end_k: int = std::strn::find(rest, "**");
+            if (end_k >= 0) {
+                if (.len(plain_buf) > 0) { out = out + theme::paint_text(th, plain_buf); plain_buf = ""; };
+                var inner: str = std::strn::sub(rest, 0, end_k);
+                out = out + theme::paint_bold(th, inner);
+                i = i + end_k + 4;
+                handled = true;
+            };
+        };
+        // Strikethrough: ~~text~~
+        if (not handled and b == 126 and i + 1 < n and std::strn::byte_at(line, i + 1) == 126) {
+            var rest: str = std::strn::sub(line, i + 2, n - i - 2);
+            var end_k: int = std::strn::find(rest, "~~");
+            if (end_k >= 0) {
+                if (.len(plain_buf) > 0) { out = out + theme::paint_text(th, plain_buf); plain_buf = ""; };
+                var inner: str = std::strn::sub(rest, 0, end_k);
+                var st: libcolr::Style = libcolr::style_with_attr([bor]th.muted, libcolr::ATTR_STRIKETHROUGH, true);
+                out = out + theme::paint(th, [bor]st, inner);
+                i = i + end_k + 4;
+                handled = true;
+            };
+        };
+        // Italic: *text*
+        if (not handled and b == 42) {
+            var rest: str = std::strn::sub(line, i + 1, n - i - 1);
+            var end_k: int = std::strn::find(rest, "*");
+            if (end_k > 0) {
+                if (.len(plain_buf) > 0) { out = out + theme::paint_text(th, plain_buf); plain_buf = ""; };
+                var inner: str = std::strn::sub(rest, 0, end_k);
+                var st: libcolr::Style = libcolr::style_with_attr([bor]th.text, libcolr::ATTR_ITALIC, true);
+                out = out + theme::paint(th, [bor]st, inner);
+                i = i + end_k + 2;
+                handled = true;
+            };
+        };
+        // Markdown link: [label](url) -> OSC 8 hyperlink
+        if (not handled and b == 91) {
+            var rest: str = std::strn::sub(line, i + 1, n - i - 1);
+            var mid: int = std::strn::find(rest, "](");
+            if (mid >= 0) {
+                var after_mid: str = std::strn::sub(rest, mid + 2, .len(rest) - mid - 2);
+                var close_p: int = std::strn::find(after_mid, ")");
+                if (close_p >= 0) {
+                    if (.len(plain_buf) > 0) { out = out + theme::paint_text(th, plain_buf); plain_buf = ""; };
+                    var label: str = std::strn::sub(rest, 0, mid);
+                    var url: str = std::strn::sub(after_mid, 0, close_p);
+                    var link_st: libcolr::Style = th.info_style.underline().with_ul(th.info);
+                    out = out + theme::paint_link(th, [bor]link_st, label, url);
+                    i = i + 1 + mid + 2 + close_p + 1;
+                    handled = true;
+                };
+            };
+        };
+        if (not handled) {
+            var slen: int = md_utf8_step(line, i, n);
+            plain_buf = plain_buf + std::strn::sub(line, i, slen);
+            i = i + slen;
+        };
+    };
+    if (.len(plain_buf) > 0) {
+        out = out + theme::paint_text(th, plain_buf);
+    };
+    return out;
+};
+
+pro[exp] render(src: str, width: int, th[bor]: theme::Theme): str = {
+    var w: int = .max(20, width);
+    var lines: vec[str] = text::split_lines(src);
+    var[mut] out: vec[str] = {};
+    var[mut] in_code: bol = false;
+    var[mut] code_lang: str = "";
+    var[mut] code_lines: vec[str] = {};
+
+    var[mut] i: int = 0;
+    while (i < .len(lines)) {
+        var raw: str = lines[i];
+        var trimmed: str = std::strn::trim(raw);
+
+        if (std::strn::starts_with(trimmed, "```")) {
+            if (not in_code) {
+                in_code = true;
+                code_lang = std::strn::trim(std::strn::sub(trimmed, 3, .len(trimmed) - 3));
+                code_lines.clear();
+            } else {
+                in_code = false;
+                var[mut] opts: box::FrameOpts = box::frame_opts();
+                opts.title = code_lang;
+                opts.width = w;
+                opts.border = box::BORDER_ROUNDED;
+                var[mut] colored_code: vec[str] = {};
+                var[mut] ci: int = 0;
+                while (ci < .len(code_lines)) {
+                    colored_code.push(theme::paint_secondary(th, code_lines[ci]));
+                    ci = ci + 1;
+                };
+                out.push(box::frame(text::join_lines([bor]colored_code), [bor]opts, th));
+            };
+        } else if (in_code) {
+            code_lines.push(raw);
+        } else if (trimmed == "---" or trimmed == "***") {
+            out.push(box::divider("", w, th));
+        } else if (std::strn::starts_with(trimmed, "### ")) {
+            var h: str = std::strn::sub(trimmed, 4, .len(trimmed) - 4);
+            out.push(theme::paint_secondary(th, "▸ " + h));
+        } else if (std::strn::starts_with(trimmed, "## ")) {
+            var h: str = std::strn::sub(trimmed, 3, .len(trimmed) - 3);
+            out.push(theme::paint_title(th, "▌ " + h));
+        } else if (std::strn::starts_with(trimmed, "# ")) {
+            var h: str = std::strn::sub(trimmed, 2, .len(trimmed) - 2);
+            out.push(text::gradient_text_bold(h, [bor]th.grad_accent, [bor]th.policy));
+            out.push(theme::paint_accent(th, text::repeat("━", .min(w, text::width(h) + 2))));
+        } else if (std::strn::starts_with(trimmed, "> ")) {
+            var q: str = std::strn::sub(trimmed, 2, .len(trimmed) - 2);
+            var q_lines: vec[str] = text::wrap(q, .max(12, w - 2));
+            var[mut] qi: int = 0;
+            while (qi < .len(q_lines)) {
+                var q_st: libcolr::Style = libcolr::style_with_attr([bor]th.muted, libcolr::ATTR_ITALIC, true);
+                out.push(theme::paint_accent(th, "┃ ") + theme::paint(th, [bor]q_st, q_lines[qi]));
+                qi = qi + 1;
+            };
+        } else if (std::strn::starts_with(trimmed, "- ") or std::strn::starts_with(trimmed, "* ")) {
+            var item: str = std::strn::sub(trimmed, 2, .len(trimmed) - 2);
+            out.push("  " + theme::paint_accent(th, "• ") + render_inline(item, th));
+        } else if (.len(trimmed) == 0) {
+            out.push("");
+        } else {
+            out.push(render_inline(raw, th));
+        };
+        i = i + 1;
+    };
+    if (in_code and .len(code_lines) > 0) {
+        var[mut] opts: box::FrameOpts = box::frame_opts();
+        opts.title = code_lang;
+        opts.width = w;
+        opts.border = box::BORDER_ROUNDED;
+        var[mut] colored_code: vec[str] = {};
+        var[mut] ci: int = 0;
+        while (ci < .len(code_lines)) {
+            colored_code.push(theme::paint_secondary(th, code_lines[ci]));
+            ci = ci + 1;
+        };
+        out.push(box::frame(text::join_lines([bor]colored_code), [bor]opts, th));
+    };
+    return text::join_lines([bor]out);
+};

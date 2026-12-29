@@ -1,0 +1,153 @@
+// Interactive 2D half-block OKLCH (L x C) color plane picker with hue rail, live swatch, and WCAG contrast badge.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+use box: loc = {"../box"};
+use event: loc = {"../event"};
+
+typ[exp] ColorWheel: rec = {
+    title: str,
+    lightness: flt,
+    chroma: flt,
+    hue: flt,
+    plane_w: int,
+    plane_h: int,
+};
+
+fun[exp] new(title: str, l: flt, c: flt, h: flt): ColorWheel = {
+    return {
+        title = title,
+        lightness = libcolr::math::clamp_flt(l, 0.05, 0.98),
+        chroma = libcolr::math::clamp_flt(c, 0.0, 0.34),
+        hue = h,
+        plane_w = 18,
+        plane_h = 6,
+    };
+};
+
+fun[exp] update(cw: ColorWheel, ev: event::Event): ColorWheel = {
+    var[mut] out: ColorWheel = cw;
+    if (event::is_key([bor]ev, event::KEY_RIGHT)) { out.chroma = libcolr::math::clamp_flt(out.chroma + 0.02, 0.0, 0.34); }
+    else if (event::is_key([bor]ev, event::KEY_LEFT)) { out.chroma = libcolr::math::clamp_flt(out.chroma - 0.02, 0.0, 0.34); }
+    else if (event::is_key([bor]ev, event::KEY_UP)) { out.lightness = libcolr::math::clamp_flt(out.lightness + 0.05, 0.05, 0.98); }
+    else if (event::is_key([bor]ev, event::KEY_DOWN)) { out.lightness = libcolr::math::clamp_flt(out.lightness - 0.05, 0.05, 0.98); }
+    else if (event::is_char_eq([bor]ev, "]")) { out.hue = out.hue + 15.0; }
+    else if (event::is_char_eq([bor]ev, "[")) { out.hue = out.hue - 15.0; };
+    return out;
+};
+
+fun[exp] selected_color(cw[bor]: ColorWheel): libcolr::Color = {
+    var ok: libcolr::model::Oklch = { l = cw.lightness, c = cw.chroma, h = cw.hue };
+    return libcolr::color_from_oklch(ok);
+};
+
+fun hex_digit(n: int): str = {
+    var d: int = n % 16;
+    if (d == 0) { return "0"; };
+    if (d == 1) { return "1"; };
+    if (d == 2) { return "2"; };
+    if (d == 3) { return "3"; };
+    if (d == 4) { return "4"; };
+    if (d == 5) { return "5"; };
+    if (d == 6) { return "6"; };
+    if (d == 7) { return "7"; };
+    if (d == 8) { return "8"; };
+    if (d == 9) { return "9"; };
+    if (d == 10) { return "A"; };
+    if (d == 11) { return "B"; };
+    if (d == 12) { return "C"; };
+    if (d == 13) { return "D"; };
+    if (d == 14) { return "E"; };
+    return "F";
+};
+
+fun oklch_hex(ok: libcolr::model::Oklch): str = {
+    var rgb: libcolr::model::Rgb = libcolr::model::oklch_to_rgb_gamut(ok);
+    var r: int = libcolr::math::clamp_int(.flt_to_int((rgb.r * 255.0) + 0.5), 0, 255);
+    var g: int = libcolr::math::clamp_int(.flt_to_int((rgb.g * 255.0) + 0.5), 0, 255);
+    var b: int = libcolr::math::clamp_int(.flt_to_int((rgb.b * 255.0) + 0.5), 0, 255);
+    return "#" + hex_digit(r / 16) + hex_digit(r % 16)
+    + hex_digit(g / 16) + hex_digit(g % 16)
+    + hex_digit(b / 16) + hex_digit(b % 16);
+};
+
+pro[exp] view(cw[bor]: ColorWheel, th[bor]: theme::Theme): str = {
+    var pw: int = .max(10, cw.plane_w);
+    var ph: int = .max(5, cw.plane_h);
+    var cur_x: int = libcolr::math::clamp_int(.flt_to_int(((cw.chroma / 0.34) * .int_to_flt(pw - 1)) + 0.5), 0, pw - 1);
+    var cur_y: int = libcolr::math::clamp_int(.flt_to_int(((1.0 - cw.lightness) * .int_to_flt(ph - 1)) + 0.5), 0, ph - 1);
+    var sel_c: libcolr::Color = selected_color(cw);
+    var sel_fg: libcolr::Color = libcolr::color_text_color(sel_c);
+    var ratio_dark: flt = libcolr::color_contrast_ratio(libcolr::color_rgb(16, 18, 24), sel_c);
+    var[mut] wcag_tag: str = "FAIL";
+    if (ratio_dark >= 7.0) { wcag_tag = "AAA"; }
+    else if (ratio_dark >= 4.5) { wcag_tag = "AA"; }
+    else if (ratio_dark >= 3.0) { wcag_tag = "AA+"; };
+
+    var[mut] out: str = "";
+    var[mut] r: int = 0;
+    while (r < ph) {
+        var l_top: flt = 0.94 - ((.int_to_flt(r * 2) / .int_to_flt(ph * 2 - 1)) * 0.84);
+        var l_bot: flt = 0.94 - ((.int_to_flt(r * 2 + 1) / .int_to_flt(ph * 2 - 1)) * 0.84);
+        var[mut] line: str = "";
+        var[mut] x: int = 0;
+        while (x < pw) {
+            var ch_v: flt = (.int_to_flt(x) / .int_to_flt(.max(1, pw - 1))) * 0.34;
+            var ok_t: libcolr::model::Oklch = { l = l_top, c = ch_v, h = cw.hue };
+            var ok_b: libcolr::model::Oklch = { l = l_bot, c = ch_v, h = cw.hue };
+            var ct: libcolr::Color = libcolr::color_from_oklch(ok_t);
+            var cb: libcolr::Color = libcolr::color_from_oklch(ok_b);
+            if (x == cur_x and r == cur_y) {
+                var st_cur: libcolr::Style = libcolr::style_fg_bg(sel_fg, sel_c);
+                line = line + theme::paint(th, [bor]st_cur, "┼");
+            } else {
+                var st_px: libcolr::Style = libcolr::style_fg_bg(ct, cb);
+                line = line + theme::paint(th, [bor]st_px, "▀");
+            };
+            x = x + 1;
+        };
+
+        // Vertical hue rail (2 hues per row via half-block)
+        var h_top: flt = (.int_to_flt(r * 2) / .int_to_flt(ph * 2)) * 360.0;
+        var h_bot: flt = (.int_to_flt(r * 2 + 1) / .int_to_flt(ph * 2)) * 360.0;
+        var ok_ht: libcolr::model::Oklch = { l = 0.72, c = 0.22, h = h_top };
+        var ok_hb: libcolr::model::Oklch = { l = 0.72, c = 0.22, h = h_bot };
+        var st_hr: libcolr::Style = libcolr::style_fg_bg(libcolr::color_from_oklch(ok_ht), libcolr::color_from_oklch(ok_hb));
+        line = line + " " + theme::paint(th, [bor]st_hr, "▀▀") + "  ";
+
+        // Right-hand inspector rows
+        if (r == 0) {
+            var sel_ok: libcolr::model::Oklch = { l = cw.lightness, c = cw.chroma, h = cw.hue };
+            var sw_st: libcolr::Style = libcolr::style_fg_bg(sel_fg, sel_c);
+            line = line + theme::paint(th, [bor]sw_st, "  " + oklch_hex(sel_ok) + "  ");
+        } else if (r == 1) {
+            var sw_st2: libcolr::Style = libcolr::style_fg_bg(sel_fg, sel_c);
+            line = line + theme::paint(th, [bor]sw_st2, " " + wcag_tag + " " + std::fmt::float_to_str(ratio_dark, 1) + ":1  ");
+        } else if (r == 2) {
+            line = line + theme::paint_muted(th, "L ") + theme::paint_bold(th, std::fmt::float_to_str(cw.lightness, 2));
+        } else if (r == 3) {
+            line = line + theme::paint_muted(th, "C ") + theme::paint_bold(th, std::fmt::float_to_str(cw.chroma, 2));
+        } else if (r == 4) {
+            line = line + theme::paint_muted(th, "H ") + theme::paint_bold(th, std::fmt::float_to_str(cw.hue, 0) + "°");
+        } else {
+            // Harmony swatches (complementary & triadic)
+            var h1: libcolr::model::Oklch = { l = cw.lightness, c = cw.chroma, h = cw.hue + 120.0 };
+            var h2: libcolr::model::Oklch = { l = cw.lightness, c = cw.chroma, h = cw.hue + 180.0 };
+            var h3: libcolr::model::Oklch = { l = cw.lightness, c = cw.chroma, h = cw.hue + 240.0 };
+            line = line + theme::paint_fg(th, libcolr::color_from_oklch(h1), "██") + " "
+            + theme::paint_fg(th, libcolr::color_from_oklch(h2), "██") + " "
+            + theme::paint_fg(th, libcolr::color_from_oklch(h3), "██");
+        };
+        if (r > 0) { out = out + "\n"; };
+        out = out + line;
+        r = r + 1;
+    };
+
+    var[mut] opts: box::FrameOpts = box::frame_opts();
+    opts.title = cw.title;
+    opts.gradient_title = true;
+    opts.footer = "L×C plane • ←→↑↓ pick • [] hue";
+    return box::frame(out, [bor]opts, th);
+};

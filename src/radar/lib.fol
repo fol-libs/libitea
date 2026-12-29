@@ -1,0 +1,199 @@
+// Braille 2x4 polar radar / spider chart widget with guide rings, spokes, and multi-series overlay.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+use box: loc = {"../box"};
+
+typ[exp] RadarSeries: rec = {
+    name: str,
+    values: vec[flt],
+};
+
+typ[exp] Radar: rec = {
+    title: str,
+    axes: vec[str],
+    series: vec[RadarSeries],
+    radius: int,
+    max_val: flt,
+};
+
+fun[exp] series(name: str, values: vec[flt]): RadarSeries = {
+    return { name = name, values = [mov]values };
+};
+
+fun[exp] new(title: str, axes: vec[str], series_list: vec[RadarSeries]): Radar = {
+    return {
+        title = title,
+        axes = [mov]axes,
+        series = [mov]series_list,
+        radius = 5,
+        max_val = 100.0,
+    };
+};
+
+fun r_braille_bit(sx: int, sy: int): int = {
+    if (sx == 0) {
+        if (sy == 0) { return 0x01; };
+        if (sy == 1) { return 0x02; };
+        if (sy == 2) { return 0x04; };
+        return 0x40;
+    };
+    if (sy == 0) { return 0x08; };
+    if (sy == 1) { return 0x10; };
+    if (sy == 2) { return 0x20; };
+    return 0x80;
+};
+
+fun r_braille_char(mask: int): str = {
+    if (mask <= 0) { return " "; };
+    var cp: int = 0x2800 + .bit_and(mask, 0xFF);
+    var bs: vec[u8] = {
+        libcolr::math::to_u8(0xE0 + .shr(cp, 12)),
+        libcolr::math::to_u8(0x80 + .bit_and(.shr(cp, 6), 0x3F)),
+        libcolr::math::to_u8(0x80 + .bit_and(cp, 0x3F)),
+    };
+    return .str_from_bytes(bs);
+};
+
+fun r_abs(v: int): int = { if (v < 0) { return 0 - v; }; return v; };
+
+pro draw_seg(masks[mut, bor]: vec[int], owners[mut, bor]: vec[int], cw: int, pw: int, ph: int, x0: int, y0: int, x1: int, y1: int, own: int): non = {
+    var dx: int = r_abs(x1 - x0);
+    var dy: int = r_abs(y1 - y0);
+    var steps: int = .max(1, .max(dx, dy));
+    var[mut] st: int = 0;
+    while (st <= steps) {
+        var px: int = libcolr::math::clamp_int(x0 + (((x1 - x0) * st) / steps), 0, pw - 1);
+        var py: int = libcolr::math::clamp_int(y0 + (((y1 - y0) * st) / steps), 0, ph - 1);
+        var idx: int = ((py / 4) * cw) + (px / 2);
+        masks[idx] = .bit_or(masks[idx], r_braille_bit(px % 2, py % 4));
+        if (own >= owners[idx]) { owners[idx] = own; };
+        st = st + 1;
+    };
+    return;
+};
+
+pro[exp] view(rd[bor]: Radar, th[bor]: theme::Theme): str = {
+    var na: int = .len(rd.axes);
+    var ns: int = .len(rd.series);
+    if (na < 3 or ns == 0) { return theme::paint_muted(th, "(need >= 3 axes)"); };
+
+    var ch: int = .max(6, rd.radius * 2);
+    var cw: int = ch * 2;
+    var pw: int = cw * 2;
+    var ph: int = ch * 4;
+    var cx: flt = .int_to_flt(pw - 1) / 2.0;
+    var cy: flt = .int_to_flt(ph - 1) / 2.0;
+    var r_max: flt = (.int_to_flt(ph) / 2.0) - 1.5;
+
+    var[mut] masks: vec[int] = {};
+    var[mut] owners: vec[int] = {};
+    var[mut] ci: int = 0;
+    while (ci < cw * ch) {
+        masks.push(0);
+        owners.push(0 - 1);
+        ci = ci + 1;
+    };
+
+    // Guide rings (50% and 100%) and spokes (owner = 0)
+    var[mut] ai: int = 0;
+    while (ai < na) {
+        var a0: flt = ((2.0 * libcolr::math::PI * .int_to_flt(ai)) / .int_to_flt(na)) - (libcolr::math::PI / 2.0);
+        var a1: flt = ((2.0 * libcolr::math::PI * .int_to_flt((ai + 1) % na)) / .int_to_flt(na)) - (libcolr::math::PI / 2.0);
+        var ox0: int = .flt_to_int(cx + (r_max * .cos(a0)) + 0.5);
+        var oy0: int = .flt_to_int(cy + (r_max * .sin(a0)) + 0.5);
+        var ox1: int = .flt_to_int(cx + (r_max * .cos(a1)) + 0.5);
+        var oy1: int = .flt_to_int(cy + (r_max * .sin(a1)) + 0.5);
+        draw_seg([mut, bor]masks, [mut, bor]owners, cw, pw, ph, .flt_to_int(cx), .flt_to_int(cy), ox0, oy0, 0);
+        draw_seg([mut, bor]masks, [mut, bor]owners, cw, pw, ph, ox0, oy0, ox1, oy1, 0);
+        var mx0: int = .flt_to_int(cx + ((r_max * 0.5) * .cos(a0)) + 0.5);
+        var my0: int = .flt_to_int(cy + ((r_max * 0.5) * .sin(a0)) + 0.5);
+        var mx1: int = .flt_to_int(cx + ((r_max * 0.5) * .cos(a1)) + 0.5);
+        var my1: int = .flt_to_int(cy + ((r_max * 0.5) * .sin(a1)) + 0.5);
+        draw_seg([mut, bor]masks, [mut, bor]owners, cw, pw, ph, mx0, my0, mx1, my1, 0);
+        ai = ai + 1;
+    };
+
+    // Data polygons (owner = si + 1)
+    var mv: flt = libcolr::math::max_flt(0.0001, rd.max_val);
+    var[mut] si: int = 0;
+    while (si < ns) {
+        ai = 0;
+        while (ai < na) {
+            var[mut] v0: flt = 0.0;
+            var[mut] v1: flt = 0.0;
+            if (ai < .len(rd.series[si].values)) { v0 = libcolr::math::clamp01(rd.series[si].values[ai] / mv); };
+            var nxt: int = (ai + 1) % na;
+            if (nxt < .len(rd.series[si].values)) { v1 = libcolr::math::clamp01(rd.series[si].values[nxt] / mv); };
+            var a0: flt = ((2.0 * libcolr::math::PI * .int_to_flt(ai)) / .int_to_flt(na)) - (libcolr::math::PI / 2.0);
+            var a1: flt = ((2.0 * libcolr::math::PI * .int_to_flt(nxt)) / .int_to_flt(na)) - (libcolr::math::PI / 2.0);
+            var px0: int = .flt_to_int(cx + ((r_max * v0) * .cos(a0)) + 0.5);
+            var py0: int = .flt_to_int(cy + ((r_max * v0) * .sin(a0)) + 0.5);
+            var px1: int = .flt_to_int(cx + ((r_max * v1) * .cos(a1)) + 0.5);
+            var py1: int = .flt_to_int(cy + ((r_max * v1) * .sin(a1)) + 0.5);
+            draw_seg([mut, bor]masks, [mut, bor]owners, cw, pw, ph, px0, py0, px1, py1, si + 1);
+            ai = ai + 1;
+        };
+        si = si + 1;
+    };
+
+    var pal: vec[libcolr::Color] = theme::distinct_palette(ns, th);
+    var[mut] cols: vec[libcolr::Color] = {};
+    si = 0;
+    while (si < ns) {
+        if (si == 0) { cols.push(th.accent); }
+        else if (si == 1) { cols.push(th.secondary); }
+        else if (si < .len(pal)) { cols.push(pal[si]); }
+        else { cols.push(th.ok); };
+        si = si + 1;
+    };
+
+    var[mut] chart_s: str = theme::paint_muted(th, text::center(rd.axes[0], cw));
+    var[mut] r: int = 0;
+    while (r < ch) {
+        var[mut] line: str = "";
+        var[mut] c: int = 0;
+        while (c < cw) {
+            var idx: int = (r * cw) + c;
+            var m: int = masks[idx];
+            if (m == 0) {
+                line = line + " ";
+            } else {
+                var own: int = owners[idx];
+                if (own <= 0) {
+                    line = line + theme::paint_border(th, r_braille_char(m));
+                } else {
+                    line = line + theme::paint_fg(th, cols[libcolr::math::clamp_int(own - 1, 0, ns - 1)], r_braille_char(m));
+                };
+            };
+            c = c + 1;
+        };
+        chart_s = chart_s + "\n" + line;
+        r = r + 1;
+    };
+
+    var[mut] side_s: str = theme::paint_title(th, "Axes");
+    ai = 0;
+    while (ai < na) {
+        var[mut] v_str: str = "";
+        if (ai < .len(rd.series[0].values)) {
+            v_str = std::fmt::float_to_str(rd.series[0].values[ai], 0);
+        };
+        side_s = side_s + "\n" + theme::paint_muted(th, text::pad_right(rd.axes[ai], 9)) + " " + theme::paint_text(th, text::pad_left(v_str, 3));
+        ai = ai + 1;
+    };
+    side_s = side_s + "\n";
+    si = 0;
+    while (si < ns) {
+        side_s = side_s + "\n" + theme::paint_fg_bold(th, cols[si], "●") + " " + theme::paint_text(th, rd.series[si].name);
+        si = si + 1;
+    };
+
+    var pair: vec[str] = { chart_s, side_s };
+    var[mut] opts: box::FrameOpts = box::frame_opts();
+    opts.title = rd.title;
+    opts.gradient_title = true;
+    return box::frame(box::join_horizontal(3, [bor]pair), [bor]opts, th);
+};

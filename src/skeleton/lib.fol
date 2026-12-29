@@ -1,0 +1,95 @@
+// Animated OKLab shimmer skeleton loading placeholder widget.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+use event: loc = {"../event"};
+
+typ[exp] Skeleton: rec = {
+    width: int,
+    lines: int,
+    avatar: bol,
+    phase: int,
+};
+
+fun[exp] new(width: int, lines: int): Skeleton = {
+    return { width = .max(12, width), lines = .max(1, lines), avatar = false, phase = 0 };
+};
+
+fun[exp] with_avatar(sk: Skeleton, enabled: bol): Skeleton = {
+    var[mut] out: Skeleton = sk;
+    out.avatar = enabled;
+    return out;
+};
+
+fun[exp] tick(sk: Skeleton): Skeleton = {
+    var[mut] out: Skeleton = sk;
+    out.phase = out.phase + 1;
+    return out;
+};
+
+fun[exp] update(sk: Skeleton, ev: event::Event): Skeleton = {
+    if (event::is_tick([bor]ev)) { return tick(sk); };
+    return sk;
+};
+
+pro render_bone(bone_w: int, phase: int, row_shift: int, th[bor]: theme::Theme): str = {
+    var w: int = .max(4, bone_w);
+    var use_rgb: bol = th.policy.enabled and th.policy.profile != libcolr::PROFILE_NONE and not libcolr::color_is_default([bor]th.panel_bg);
+    var span: int = w + 8;
+    var wave_pos: int = (phase + row_shift) % span;
+    var base_c: libcolr::Color = libcolr::color_mix_in(th.panel_bg, th.border_fg, 0.45, libcolr::MIX_OKLAB, libcolr::channel::HUE_SHORTER);
+    var hi_c: libcolr::Color = libcolr::color_mix_in(th.border_fg, th.fg, 0.35, libcolr::MIX_OKLAB, libcolr::channel::HUE_SHORTER);
+
+    var[mut] out: str = "";
+    var[mut] x: int = 0;
+    while (x < w) {
+        var[mut] d: int = x - (wave_pos - 4);
+        if (d < 0) { d = 0 - d; };
+        if (use_rgb) {
+            var[mut] frac: flt = 0.0;
+            if (d == 0) { frac = 1.0; }
+            else if (d == 1) { frac = 0.7; }
+            else if (d == 2) { frac = 0.35; }
+            else if (d == 3) { frac = 0.12; };
+            var col: libcolr::Color = libcolr::color_mix_in(base_c, hi_c, frac, libcolr::MIX_OKLAB, libcolr::channel::HUE_SHORTER);
+            out = out + theme::paint_fg(th, col, "━");
+        } else {
+            var[mut] g: str = "░";
+            if (d == 0) { g = "▓"; }
+            else if (d <= 2) { g = "▒"; };
+            out = out + theme::paint_muted(th, g);
+        };
+        x = x + 1;
+    };
+    return out;
+};
+
+pro[exp] view(sk[bor]: Skeleton, th[bor]: theme::Theme): str = {
+    var[mut] out: str = "";
+    var[mut] row: int = 0;
+    var[mut] text_w: int = sk.width;
+    if (sk.avatar) { text_w = .max(8, sk.width - 5); };
+    while (row < sk.lines) {
+        var[mut] pct: int = 92;
+        if (row == 0) { pct = 52; }
+        else if (row % 3 == 1) { pct = 96; }
+        else if (row % 3 == 2) { pct = 78; }
+        else { pct = 64; };
+        var bw: int = .max(4, (text_w * pct) / 100);
+        var bone: str = render_bone(bw, sk.phase, row * 2, th);
+        var[mut] prefix: str = "";
+        if (sk.avatar) {
+            if (row < 2) {
+                prefix = theme::paint_border(th, "███") + "  ";
+            } else {
+                prefix = "     ";
+            };
+        };
+        if (row > 0) { out = out + "\n"; };
+        out = out + prefix + bone;
+        row = row + 1;
+    };
+    return out;
+};

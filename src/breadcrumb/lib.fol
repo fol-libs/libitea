@@ -1,0 +1,103 @@
+// Breadcrumb navigation trail with smart middle truncation and optional OSC 8 links.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+
+typ[exp] Crumb: rec = {
+    label: str,
+    url: str,
+};
+
+typ[exp] Breadcrumb: rec = {
+    items: vec[Crumb],
+    sep: str,
+    max_width: int,
+    pill_leaf: bol,
+};
+
+fun[exp] crumb(label: str): Crumb = {
+    return { label = label, url = "" };
+};
+
+fun[exp] crumb_link(label: str, url: str): Crumb = {
+    return { label = label, url = url };
+};
+
+fun[exp] new(labels: vec[str]): Breadcrumb = {
+    var[mut] items: vec[Crumb] = {};
+    var[mut] i: int = 0;
+    while (i < .len(labels)) {
+        items.push(crumb(labels[i]));
+        i = i + 1;
+    };
+    return {
+        items = [mov]items,
+        sep = " › ",
+        max_width = 0,
+        pill_leaf = false,
+    };
+};
+
+fun[exp] from_crumbs(items: vec[Crumb]): Breadcrumb = {
+    return {
+        items = [mov]items,
+        sep = " › ",
+        max_width = 0,
+        pill_leaf = false,
+    };
+};
+
+pro render_item(c[bor]: Crumb, is_last: bol, pill_leaf: bol, th[bor]: theme::Theme): str = {
+    if (is_last) {
+        if (pill_leaf) {
+            return theme::paint_soft_pill(th, th.accent, c.label);
+        };
+        if (.len(c.url) > 0) {
+            var st: libcolr::Style = th.accent_style.underline().with_ul(th.accent);
+            return theme::paint_link(th, [bor]st, c.label, c.url);
+        };
+        return theme::paint_accent(th, c.label);
+    };
+    if (.len(c.url) > 0) {
+        var m_st: libcolr::Style = [cln]th.muted;
+        return theme::paint_link(th, [bor]m_st, c.label, c.url);
+    };
+    return theme::paint_muted(th, c.label);
+};
+
+pro[exp] view(bc[bor]: Breadcrumb, th[bor]: theme::Theme): str = {
+    var n: int = .len(bc.items);
+    if (n == 0) { return ""; };
+
+    var sep_w: int = text::width(bc.sep);
+    var[mut] total_w: int = 0;
+    var[mut] i: int = 0;
+    while (i < n) {
+        if (i > 0) { total_w = total_w + sep_w; };
+        total_w = total_w + text::width(bc.items[i].label);
+        i = i + 1;
+    };
+
+    var sep_s: str = theme::paint_border(th, bc.sep);
+    if (bc.max_width > 0 and total_w > bc.max_width and n >= 4) {
+        var first_s: str = render_item([bor]bc.items[0], false, false, th);
+        var prev_s: str = render_item([bor]bc.items[n - 2], false, false, th);
+        var last_s: str = render_item([bor]bc.items[n - 1], true, bc.pill_leaf, th);
+        var compact: str = first_s + sep_s + theme::paint_muted(th, "…") + sep_s + prev_s + sep_s + last_s;
+        if (text::width(compact) <= bc.max_width) {
+            return compact;
+        };
+        return first_s + sep_s + theme::paint_muted(th, "…") + sep_s + last_s;
+    };
+
+    var[mut] out: str = "";
+    i = 0;
+    while (i < n) {
+        if (i > 0) { out = out + sep_s; };
+        out = out + render_item([bor]bc.items[i], i == n - 1, bc.pill_leaf, th);
+        i = i + 1;
+    };
+    return out;
+};

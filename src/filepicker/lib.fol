@@ -1,98 +1,207 @@
-// File picker: browse a directory tree with j/k, enter descends into
-// directories or picks a file, backspace goes up.
+// Directory browser and file picker widget with icons, hidden-file toggle, and extension filter.
 
 use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
 use text: loc = {"../text"};
-use key: loc = {"../key"};
+use box: loc = {"../box"};
+use event: loc = {"../event"};
 
-typ[exp] Picker: rec = { cwd: str, entries: str, cursor: int };
-
-pro[exp] new(cwd: str): Picker = {
-    return { cwd = [cln]cwd, entries = std::fs::dir_list(cwd), cursor = 0 };
+typ[exp] FilePicker: rec = {
+    cwd: str,
+    entries: vec[str],
+    cursor: int,
+    scroll: int,
+    height: int,
+    width: int,
+    show_hidden: bol,
+    ext_filter: str,
+    focused: bol,
+    picked: str,
 };
 
-pro[exp] update(browser: Picker, pressed: int): Picker = {
-    var cwd: str = [cln]browser.cwd;
-    var entries: str = [cln]browser.entries;
-    var cursor: int = [cpy]browser.cursor;
-    var count: int = text::count_lines(entries);
-    if (pressed == key::UP) {
-        if (cursor > 0) {
-            return { cwd = cwd, entries = entries, cursor = cursor - 1 };
-        }
-    }
-    if (pressed == 107) {
-        if (cursor > 0) {
-            return { cwd = cwd, entries = entries, cursor = cursor - 1 };
-        }
-    }
-    if (pressed == key::DOWN) {
-        if (cursor < count - 1) {
-            return { cwd = cwd, entries = entries, cursor = cursor + 1 };
-        }
-    }
-    if (pressed == 106) {
-        if (cursor < count - 1) {
-            return { cwd = cwd, entries = entries, cursor = cursor + 1 };
-        }
-    }
-    if (pressed == key::BACKSPACE) {
-        return new(cwd + "/..");
-    }
-    if (pressed == key::ENTER) {
-        var chosen: str = text::line_at(entries, cursor);
-        var chosen_len: int = .len(chosen);
-        if (chosen_len > 0) {
-            if (std::strn::byte_at(chosen, chosen_len - 1) == 47) {
-                var into: str = cwd + "/" + std::strn::sub(chosen, 0, chosen_len - 1);
-                return new(into);
-            }
-        }
-    }
-    return { cwd = cwd, entries = entries, cursor = cursor };
+fun parse_dir_entries(raw: str): vec[str] = {
+    var parts: vec[str] = text::split_lines(raw);
+    var[mut] out: vec[str] = {};
+    var[mut] i: int = 0;
+    while (i < .len(parts)) {
+        var s: str = std::strn::trim(parts[i]);
+        if (.len(s) > 0) { out.push(s); };
+        i = i + 1;
+    };
+    return out;
 };
 
-// The selected entry name ("" when the directory is empty).
-fun[exp] selected(browser[bor]: Picker): str = {
-    return text::line_at([cln]browser.entries, browser.cursor);
+pro[exp] new(cwd: str): FilePicker = {
+    var raw: str = std::fs::dir_list(cwd);
+    return {
+        cwd = cwd,
+        entries = parse_dir_entries(raw),
+        cursor = 0,
+        scroll = 0,
+        height = 10,
+        width = 48,
+        show_hidden = false,
+        ext_filter = "",
+        focused = true,
+        picked = "",
+    };
 };
 
-// Whether the selection is a file (not a directory).
-fun[exp] picked_file(browser[bor]: Picker): bol = {
-    var chosen: str = selected(browser);
-    var chosen_len: int = .len(chosen);
-    if (chosen_len == 0) {
-        return false;
-    }
-    return std::strn::byte_at(chosen, chosen_len - 1) != 47;
+fun[exp] from_entries(cwd: str, entries: vec[str]): FilePicker = {
+    return {
+        cwd = cwd,
+        entries = [mov]entries,
+        cursor = 0,
+        scroll = 0,
+        height = 10,
+        width = 48,
+        show_hidden = false,
+        ext_filter = "",
+        focused = true,
+        picked = "",
+    };
 };
 
-fun[exp] path(browser[bor]: Picker): str = {
-    return [cln]browser.cwd + "/" + selected(browser);
+fun is_dir_name(name: str): bol = {
+    var n: int = .len(name);
+    return n > 0 and std::strn::byte_at(name, n - 1) == 47;
 };
 
-fun[exp] view(browser[bor]: Picker): str = {
-    var entries: str = [cln]browser.entries;
-    var cursor: int = browser.cursor;
-    var count: int = text::count_lines(entries);
-    var[mut] built: str = "\e[2m" + [cln]browser.cwd + "\e[0m\r\n";
-    var[mut] index: int = 0;
-    var[mut] shown: int = 0;
-    var from: int = cursor - 5;
-    loop (index < count) {
-        if (index >= from) {
-            if (shown < 12) {
-                var line: str = text::line_at(entries, index);
-                if (index == cursor) {
-                    built = built + "\e[7m> " + line + "\e[0m";
-                } else {
-                    built = built + "  " + line;
-                }
-                built = built + "\r\n";
-                shown = shown + 1;
-            }
-        }
-        index = index + 1;
-    }
-    return built;
+fun ends_with(s: str, suffix: str): bol = {
+    var sn: int = .len(s);
+    var pn: int = .len(suffix);
+    if (pn == 0) { return true; };
+    if (pn > sn) { return false; };
+    return std::strn::sub(s, sn - pn, pn) == suffix;
+};
+
+fun[exp] visible_entries(fp[bor]: FilePicker): vec[str] = {
+    var[mut] out: vec[str] = {};
+    var[mut] i: int = 0;
+    while (i < .len(fp.entries)) {
+        var e: str = fp.entries[i];
+        var hidden: bol = .len(e) > 0 and std::strn::byte_at(e, 0) == 46;
+        if (fp.show_hidden or not hidden) {
+            if (is_dir_name(e) or .len(fp.ext_filter) == 0 or ends_with(e, fp.ext_filter)) {
+                out.push(e);
+            };
+        };
+        i = i + 1;
+    };
+    return out;
+};
+
+fun[exp] selected(fp[bor]: FilePicker): str = {
+    var vis: vec[str] = visible_entries(fp);
+    if (.len(vis) == 0) { return ""; };
+    var idx: int = libcolr::math::clamp_int(fp.cursor, 0, .len(vis) - 1);
+    return vis[idx];
+};
+
+fun[exp] update_pure(fp: FilePicker, ev: event::Event): FilePicker = {
+    var[mut] out: FilePicker = fp;
+    if (event::is_char_eq([bor]ev, ".")) {
+        out.show_hidden = not out.show_hidden;
+        out.cursor = 0;
+        out.scroll = 0;
+        return out;
+    };
+    var vis: vec[str] = visible_entries([bor]out);
+    var n: int = .len(vis);
+    if (n == 0) { return out; };
+    if (event::is_up([bor]ev)) {
+        out.cursor = libcolr::math::clamp_int(out.cursor - 1, 0, n - 1);
+    } else if (event::is_down([bor]ev)) {
+        out.cursor = libcolr::math::clamp_int(out.cursor + 1, 0, n - 1);
+    } else if (event::is_enter([bor]ev)) {
+        var sel: str = vis[libcolr::math::clamp_int(out.cursor, 0, n - 1)];
+        if (not is_dir_name(sel)) {
+            out.picked = out.cwd + "/" + sel;
+        };
+    };
+    if (out.cursor < out.scroll) { out.scroll = out.cursor; };
+    if (out.cursor >= out.scroll + out.height) { out.scroll = out.cursor - out.height + 1; };
+    if (out.scroll < 0) { out.scroll = 0; };
+    return out;
+};
+
+pro[exp] update(fp: FilePicker, ev: event::Event): FilePicker = {
+    if (event::is_backspace([bor]ev)) {
+        var[mut] up: FilePicker = new(fp.cwd + "/..");
+        up.show_hidden = fp.show_hidden;
+        up.ext_filter = fp.ext_filter;
+        up.height = fp.height;
+        up.width = fp.width;
+        return up;
+    };
+    if (event::is_enter([bor]ev)) {
+        var sel: str = selected([bor]fp);
+        if (is_dir_name(sel)) {
+            var dir_part: str = std::strn::sub(sel, 0, .len(sel) - 1);
+            var[mut] into: FilePicker = new(fp.cwd + "/" + dir_part);
+            into.show_hidden = fp.show_hidden;
+            into.ext_filter = fp.ext_filter;
+            into.height = fp.height;
+            into.width = fp.width;
+            return into;
+        };
+    };
+    return update_pure(fp, ev);
+};
+
+pro[exp] view(fp[bor]: FilePicker, th[bor]: theme::Theme): str = {
+    var vis: vec[str] = visible_entries(fp);
+    var n: int = .len(vis);
+    var cur: int = libcolr::math::clamp_int(fp.cursor, 0, .max(0, n - 1));
+    var inner_w: int = .max(16, fp.width - 4);
+    var[mut] rows: vec[str] = {};
+    rows.push(theme::paint_muted(th, text::truncate(fp.cwd, inner_w, "…")));
+
+    if (n == 0) {
+        rows.push(theme::paint_muted(th, "(empty)"));
+    } else {
+        var end_i: int = .min(n, fp.scroll + .max(1, fp.height));
+        var[mut] i: int = fp.scroll;
+        while (i < end_i) {
+            var name: str = vis[i];
+            var is_dir: bol = is_dir_name(name);
+            var is_sel: bol = i == cur;
+            var[mut] icon: str = "▪ ";
+            var[mut] fg_c: libcolr::Color = th.fg;
+            var[mut] icon_c: libcolr::Color = th.muted_fg;
+            if (is_dir) {
+                icon = "▸ ";
+                fg_c = th.info;
+                icon_c = th.info;
+            } else if (ends_with(name, ".fol")) {
+                icon = "◈ ";
+                fg_c = th.accent;
+                icon_c = th.accent;
+            };
+            var fit_name: str = text::truncate(name, .max(4, inner_w - 5), "…");
+            if (is_sel) {
+                var pad_n: int = .max(0, inner_w - 4 - text::width(fit_name));
+                rows.push(
+                    theme::paint_accent(th, "▎")
+                    + theme::paint_on_selection(th, icon_c, true, " " + icon)
+                    + theme::paint_on_selection(th, fg_c, true, fit_name + text::repeat(" ", pad_n))
+                );
+            } else {
+                rows.push(
+                    "  "
+                    + theme::paint_fg(th, icon_c, icon)
+                    + theme::paint_fg(th, fg_c, fit_name)
+                );
+            };
+            i = i + 1;
+        };
+    };
+
+    var[mut] opts: box::FrameOpts = box::frame_opts();
+    opts.title = "Files";
+    opts.width = fp.width;
+    opts.focused = fp.focused;
+    opts.footer = std::fmt::int_to_str(n) + " entries";
+    return box::frame(text::join_lines([bor]rows), [bor]opts, th);
 };

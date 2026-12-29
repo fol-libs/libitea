@@ -1,0 +1,92 @@
+// huh-style interactive multi-step form wizard composite combining Stepper, left-rail fields, validation, and Buttons.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+use box: loc = {"../box"};
+use stepper: loc = {"../stepper"};
+use button: loc = {"../button"};
+
+typ[exp] WizardField: rec = {
+    label: str,
+    value: str,
+    hint: str,
+    error: str,
+    focused: bol,
+};
+
+typ[exp] Wizard: rec = {
+    title: str,
+    steps: vec[str],
+    current_step: int,
+    fields: vec[WizardField],
+    back_label: str,
+    next_label: str,
+    width: int,
+};
+
+fun[exp] field(label: str, value: str, hint: str, error: str, focused: bol): WizardField = {
+    return { label = label, value = value, hint = hint, error = error, focused = focused };
+};
+
+fun[exp] new(title: str, steps: vec[str], current_step: int, fields: vec[WizardField]): Wizard = {
+    return {
+        title = title,
+        steps = [mov]steps,
+        current_step = current_step,
+        fields = [mov]fields,
+        back_label = "← Back",
+        next_label = "Next →",
+        width = 60,
+    };
+};
+
+pro[exp] view(wz[bor]: Wizard, th[bor]: theme::Theme): str = {
+    var inner_w: int = .max(36, wz.width - 4);
+    var stp: stepper::Stepper = stepper::new([cln]wz.steps, wz.current_step);
+    var[mut] out: str = stepper::view([bor]stp, th)
+    + "\n" + box::divider("", inner_w, th);
+
+    var[mut] i: int = 0;
+    while (i < .len(wz.fields)) {
+        var f: WizardField = [cln]wz.fields[i];
+        var[mut] rail: str = theme::paint_border(th, "│");
+        var[mut] lbl_s: str = theme::paint_muted(th, f.label);
+        if (.len(f.error) > 0) {
+            rail = theme::paint_fg_bold(th, th.err, "┃");
+            lbl_s = theme::paint_err(th, f.label);
+        } else if (f.focused) {
+            rail = theme::paint_accent(th, "┃");
+            lbl_s = theme::paint_accent(th, f.label);
+        };
+        out = out + "\n" + rail + " " + lbl_s;
+        if (f.focused) {
+            out = out + "\n" + rail + " " + theme::paint_accent(th, "❯ ") + theme::paint_text(th, f.value) + theme::paint_accent_solid(th, " ");
+        } else {
+            out = out + "\n" + rail + " " + theme::paint_muted(th, "  ") + theme::paint_text(th, f.value);
+        };
+        if (.len(f.error) > 0) {
+            out = out + "\n" + theme::paint_err(th, "╰─ ✗ " + f.error);
+        } else if (.len(f.hint) > 0) {
+            out = out + "\n" + rail + " " + theme::paint_muted(th, "  " + f.hint);
+        };
+        if (i + 1 < .len(wz.fields)) { out = out + "\n"; };
+        i = i + 1;
+    };
+
+    var step_s: str = "Step " + std::fmt::int_to_str(wz.current_step + 1) + " of " + std::fmt::int_to_str(.max(1, .len(wz.steps)));
+    var b_back: button::Button = button::with_variant(button::new(wz.back_label), button::VARIANT_OUTLINE);
+    var b_next: button::Button = button::set_focused(button::new(wz.next_label), true);
+    var btns: str = button::view([bor]b_back, th) + "  " + button::view([bor]b_next, th);
+    var gap: int = .max(2, inner_w - text::width(step_s) - text::width(btns));
+    out = out + "\n\n" + theme::paint_muted(th, step_s) + text::repeat(" ", gap) + btns;
+
+    var[mut] opts: box::FrameOpts = box::frame_opts();
+    opts.title = wz.title;
+    opts.width = wz.width;
+    opts.gradient_title = true;
+    opts.gradient_border = true;
+    opts.footer = "Tab next • Shift+Tab prev • Esc cancel";
+    return box::frame(out, [bor]opts, th);
+};

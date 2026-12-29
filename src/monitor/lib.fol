@@ -1,0 +1,98 @@
+// btop/htop-style resource monitor composite with segmented bars, inline sparklines, and status pills.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+use box: loc = {"../box"};
+use sparkline: loc = {"../sparkline"};
+use meter: loc = {"../meter"};
+
+typ[exp] ProcRow: rec = {
+    name: str,
+    state: str,
+    cpu_pct: flt,
+    mem_str: str,
+    history: vec[flt],
+};
+
+typ[exp] Monitor: rec = {
+    title: str,
+    cpu_user: flt,
+    cpu_sys: flt,
+    cpu_io: flt,
+    cpu_idle: flt,
+    procs: vec[ProcRow],
+    width: int,
+};
+
+fun[exp] proc_row(name: str, state: str, cpu_pct: flt, mem_str: str, history: vec[flt]): ProcRow = {
+    return { name = name, state = state, cpu_pct = cpu_pct, mem_str = mem_str, history = [mov]history };
+};
+
+fun[exp] new(title: str, cpu_user: flt, cpu_sys: flt, cpu_io: flt, procs: vec[ProcRow]): Monitor = {
+    var idle: flt = libcolr::math::max_flt(0.0, 100.0 - cpu_user - cpu_sys - cpu_io);
+    return {
+        title = title,
+        cpu_user = cpu_user,
+        cpu_sys = cpu_sys,
+        cpu_io = cpu_io,
+        cpu_idle = idle,
+        procs = [mov]procs,
+        width = 66,
+    };
+};
+
+pro mini_bar(pct: flt, w: int, th[bor]: theme::Theme): str = {
+    var r: flt = libcolr::math::clamp01(pct / 100.0);
+    var fill: int = libcolr::math::clamp_int(.flt_to_int((r * .int_to_flt(w)) + 0.5), 0, w);
+    var col: libcolr::Color = libcolr::gradient_sample([bor]th.grad_heat, r);
+    return theme::paint_fg(th, col, text::repeat("█", fill)) + theme::paint_border(th, text::repeat("░", w - fill));
+};
+
+pro[exp] view(mon[bor]: Monitor, th[bor]: theme::Theme): str = {
+    var inner_w: int = .max(48, mon.width - 4);
+    var slices: vec[meter::Slice] = {
+        meter::slice_colored("User", mon.cpu_user, th.ok),
+        meter::slice_colored("Sys", mon.cpu_sys, th.err),
+        meter::slice_colored("IO", mon.cpu_io, th.warn),
+        meter::slice_colored("Idle", mon.cpu_idle, th.border_fg),
+    };
+    var[mut] m: meter::Meter = meter::new("CPU Breakdown", [mov]slices, inner_w);
+    m.unit = "%";
+    var[mut] out: str = meter::view([bor]m, th)
+    + "\n" + box::divider("Top Processes", inner_w, th);
+
+    var[mut] i: int = 0;
+    while (i < .len(mon.procs)) {
+        var p: ProcRow = [cln]mon.procs[i];
+        var[mut] st_col: libcolr::Color = th.muted_fg;
+        if (p.state == "RUN") { st_col = th.ok; }
+        else if (p.state == "ERR" or p.state == "ZMB") { st_col = th.err; }
+        else if (p.state == "WAIT") { st_col = th.warn; };
+
+        var pill: str = theme::paint_fg_bold(th, st_col, "[" + text::fit(p.state, 4, text::ALIGN_CENTER) + "]");
+        var[mut] spk: sparkline::Sparkline = sparkline::new("", [cln]p.history);
+        spk.show_stats = false;
+        spk.use_heat = true;
+        var spk_s: str = sparkline::view([bor]spk, th);
+        var mb: str = mini_bar(p.cpu_pct, 8, th);
+        var cpu_s: str = text::pad_left(std::fmt::float_to_str(p.cpu_pct, 1) + "%", 5);
+        var mem_s: str = text::pad_left(p.mem_str, 6);
+
+        out = out + "\n"
+        + theme::paint_bold(th, text::fit(p.name, 11, text::ALIGN_LEFT)) + " "
+        + pill + "  "
+        + spk_s + "  "
+        + mb + " " + theme::paint_text(th, cpu_s) + "  "
+        + theme::paint_muted(th, mem_s);
+        i = i + 1;
+    };
+
+    var[mut] opts: box::FrameOpts = box::frame_opts();
+    opts.title = mon.title;
+    opts.width = mon.width;
+    opts.gradient_title = true;
+    opts.footer = std::fmt::int_to_str(.len(mon.procs)) + " active processes";
+    return box::frame(out, [bor]opts, th);
+};

@@ -4,6 +4,7 @@
 /libitea
 /coverage.out
 /.fol
+fol.lock
 /bin
 /build
 /dist

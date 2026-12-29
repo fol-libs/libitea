@@ -1,0 +1,310 @@
+// Box framing, border presets, dividers, and horizontal/vertical block joining.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+
+con[exp] BORDER_NONE: int = 0;
+con[exp] BORDER_NORMAL: int = 1;
+con[exp] BORDER_ROUNDED: int = 2;
+con[exp] BORDER_THICK: int = 3;
+con[exp] BORDER_DOUBLE: int = 4;
+con[exp] BORDER_ASCII: int = 5;
+con[exp] BORDER_BLOCK: int = 6;
+con[exp] BORDER_DASHED: int = 7;
+
+typ[exp] BorderChars: rec = {
+    tl: str,
+    t: str,
+    tr: str,
+    l: str,
+    r: str,
+    bl: str,
+    b: str,
+    br: str,
+};
+
+typ[exp] FrameOpts: rec = {
+    border: int,
+    title: str,
+    subtitle: str,
+    footer: str,
+    width: int,
+    pad_x: int,
+    pad_y: int,
+    focused: bol,
+    gradient_title: bol,
+    accent_border: bol,
+    gradient_border: bol,
+    fill_bg: bol,
+    shadow: bol,
+};
+
+fun[exp] border_chars(kind: int): BorderChars = {
+    if (kind == BORDER_NORMAL) {
+        return { tl = "┌", t = "─", tr = "┐", l = "│", r = "│", bl = "└", b = "─", br = "┘" };
+    };
+    if (kind == BORDER_THICK) {
+        return { tl = "┏", t = "━", tr = "┓", l = "┃", r = "┃", bl = "┗", b = "━", br = "┛" };
+    };
+    if (kind == BORDER_DOUBLE) {
+        return { tl = "╔", t = "═", tr = "╗", l = "║", r = "║", bl = "╚", b = "═", br = "╝" };
+    };
+    if (kind == BORDER_ASCII) {
+        return { tl = "+", t = "-", tr = "+", l = "|", r = "|", bl = "+", b = "-", br = "+" };
+    };
+    if (kind == BORDER_BLOCK) {
+        return { tl = "▛", t = "▀", tr = "▜", l = "▌", r = "▐", bl = "▙", b = "▄", br = "▟" };
+    };
+    if (kind == BORDER_DASHED) {
+        return { tl = "╭", t = "┄", tr = "╮", l = "┆", r = "┆", bl = "╰", b = "┄", br = "╯" };
+    };
+    if (kind == BORDER_NONE) {
+        return { tl = " ", t = " ", tr = " ", l = " ", r = " ", bl = " ", b = " ", br = " " };
+    };
+    return { tl = "╭", t = "─", tr = "╮", l = "│", r = "│", bl = "╰", b = "─", br = "╯" };
+};
+
+fun[exp] frame_opts(): FrameOpts = {
+    return {
+        border = BORDER_ROUNDED,
+        title = "",
+        subtitle = "",
+        footer = "",
+        width = 0,
+        pad_x = 1,
+        pad_y = 0,
+        focused = false,
+        gradient_title = false,
+        accent_border = false,
+        gradient_border = false,
+        fill_bg = false,
+        shadow = false,
+    };
+};
+
+fun fill_reinject_bg(s: str, bg_seq: str): str = {
+    if (.len(bg_seq) == 0) { return s; };
+    var n: int = .len(s);
+    var[mut] out: str = bg_seq;
+    var[mut] i: int = 0;
+    while (i < n) {
+        if (i + 3 < n
+            and std::strn::byte_at(s, i) == 27
+            and std::strn::byte_at(s, i + 1) == 91
+            and std::strn::byte_at(s, i + 2) == 48
+            and std::strn::byte_at(s, i + 3) == 109) {
+            out = out + "\e[0m" + bg_seq;
+            i = i + 4;
+        } else {
+            out = out + std::strn::sub(s, i, 1);
+            i = i + 1;
+        };
+    };
+    return out + "\e[0m";
+};
+
+pro[exp] frame(content: str, opts[bor]: FrameOpts, th[bor]: theme::Theme): str = {
+    var bc: BorderChars = border_chars(opts.border);
+    var raw_lines: vec[str] = text::split_lines(content);
+    var content_w: int = text::max_line_width([bor]raw_lines);
+    var title_w_raw: int = text::width(opts.title);
+    var sub_w_raw: int = text::width(opts.subtitle);
+    var foot_w_raw: int = text::width(opts.footer);
+    var header_need: int = title_w_raw + sub_w_raw + 4;
+    var[mut] inner_w: int = .max(content_w + (opts.pad_x * 2), .max(header_need, foot_w_raw + 4));
+    if (opts.width > 2) {
+        inner_w = opts.width - 2;
+    };
+    var body_w: int = .max(1, inner_w - (opts.pad_x * 2));
+    var[mut] bdr_st: libcolr::Style = th.border;
+    if (opts.focused or opts.accent_border) {
+        bdr_st = th.border_focus;
+    };
+    var use_fill: bol = opts.fill_bg and th.policy.enabled and th.policy.profile != libcolr::PROFILE_NONE and not libcolr::color_is_default([bor]th.surface_bg);
+    var fill_st: libcolr::Style = libcolr::style_bg(th.surface_bg);
+    var[mut] bg_seq: str = "";
+    if (use_fill) {
+        var r_i: int = libcolr::math::from_u8(th.surface_bg.r);
+        var g_i: int = libcolr::math::from_u8(th.surface_bg.g);
+        var b_i: int = libcolr::math::from_u8(th.surface_bg.b);
+        bg_seq = "\e[48;2;" + std::fmt::int_to_str(r_i) + ";" + std::fmt::int_to_str(g_i) + ";" + std::fmt::int_to_str(b_i) + "m";
+        bdr_st = libcolr::style_fg_bg(bdr_st.fg, th.surface_bg);
+    };
+
+    var[mut] top_line: str = "";
+    if (.len(opts.title) > 0 and inner_w >= 5) {
+        var max_hdr: int = inner_w - 3;
+        var fit_title: str = text::truncate(opts.title, max_hdr, "…");
+        var tw: int = text::width(fit_title);
+        var[mut] rendered_title: str = theme::paint_title(th, fit_title);
+        if (opts.gradient_title) {
+            rendered_title = text::gradient_text_bold(fit_title, [bor]th.grad_accent, [bor]th.policy);
+        };
+        var[mut] sub_part: str = "";
+        var[mut] used_w: int = 2 + tw + 1;
+        if (.len(opts.subtitle) > 0 and inner_w - used_w >= 4) {
+            var fit_sub: str = text::truncate(opts.subtitle, inner_w - used_w - 1, "…");
+            sub_part = " " + theme::paint_muted(th, fit_sub);
+            used_w = used_w + 1 + text::width(fit_sub);
+        };
+        var rem_top: int = .max(0, inner_w - used_w);
+        var mid_t: str = fill_reinject_bg(" " + rendered_title + sub_part + " ", bg_seq);
+        if (opts.gradient_border) {
+            var l_c: libcolr::Color = libcolr::gradient_sample([bor]th.grad_accent, 0.0);
+            top_line = theme::paint_fg_bold(th, l_c, bc.tl + bc.t)
+            + mid_t
+            + text::gradient_text_bold(text::repeat(bc.t, rem_top) + bc.tr, [bor]th.grad_accent, [bor]th.policy);
+        } else {
+            top_line = theme::paint(th, [bor]bdr_st, bc.tl + bc.t)
+            + mid_t
+            + theme::paint(th, [bor]bdr_st, text::repeat(bc.t, rem_top) + bc.tr);
+        };
+    } else if (opts.gradient_border) {
+        top_line = text::gradient_text_bold(bc.tl + text::repeat(bc.t, inner_w) + bc.tr, [bor]th.grad_accent, [bor]th.policy);
+    } else {
+        top_line = theme::paint(th, [bor]bdr_st, bc.tl + text::repeat(bc.t, inner_w) + bc.tr);
+    };
+
+    var[mut] rows: vec[str] = {};
+    rows.push(top_line);
+    var[mut] side_l: str = theme::paint(th, [bor]bdr_st, bc.l);
+    var[mut] side_r: str = theme::paint(th, [bor]bdr_st, bc.r);
+    if (opts.gradient_border) {
+        side_l = theme::paint_fg_bold(th, libcolr::gradient_sample([bor]th.grad_accent, 0.0), bc.l);
+        side_r = theme::paint_fg_bold(th, libcolr::gradient_sample([bor]th.grad_accent, 1.0), bc.r);
+    };
+    var[mut] px: str = text::repeat(" ", .max(0, opts.pad_x));
+    var[mut] blank_row: str = text::repeat(" ", inner_w);
+    if (use_fill) {
+        px = theme::paint(th, [bor]fill_st, px);
+        blank_row = theme::paint(th, [bor]fill_st, blank_row);
+    };
+
+    var[mut] py: int = 0;
+    while (py < opts.pad_y) {
+        rows.push(side_l + blank_row + side_r);
+        py = py + 1;
+    };
+
+    var[mut] li: int = 0;
+    while (li < .len(raw_lines)) {
+        var fitted: str = text::truncate(raw_lines[li], body_w, "…");
+        var fw: int = text::width(fitted);
+        var trail_n: int = .max(0, body_w - fw);
+        var[mut] trail: str = text::repeat(" ", trail_n);
+        var[mut] body_cell: str = fitted;
+        if (use_fill) {
+            body_cell = fill_reinject_bg(fitted, bg_seq);
+            if (trail_n > 0) { trail = theme::paint(th, [bor]fill_st, trail); };
+        };
+        rows.push(side_l + px + body_cell + trail + px + side_r);
+        li = li + 1;
+    };
+
+    py = 0;
+    while (py < opts.pad_y) {
+        rows.push(side_l + blank_row + side_r);
+        py = py + 1;
+    };
+
+    if (.len(opts.footer) > 0 and inner_w >= 5) {
+        var fit_foot: str = text::truncate(opts.footer, inner_w - 3, "…");
+        var fw: int = text::width(fit_foot);
+        var f_rendered: str = fill_reinject_bg(" " + theme::paint_muted(th, fit_foot) + " ", bg_seq);
+        var f_used: int = 2 + fw + 1;
+        var f_rem: int = .max(0, inner_w - f_used);
+        if (opts.gradient_border) {
+            rows.push(
+                text::gradient_text_bold(bc.bl + text::repeat(bc.b, f_rem), [bor]th.grad_accent, [bor]th.policy)
+                + f_rendered
+                + theme::paint_fg_bold(th, libcolr::gradient_sample([bor]th.grad_accent, 1.0), bc.b + bc.br)
+            );
+        } else {
+            rows.push(
+                theme::paint(th, [bor]bdr_st, bc.bl + text::repeat(bc.b, f_rem))
+                + f_rendered
+                + theme::paint(th, [bor]bdr_st, bc.b + bc.br)
+            );
+        };
+    } else if (opts.gradient_border) {
+        rows.push(text::gradient_text_bold(bc.bl + text::repeat(bc.b, inner_w) + bc.br, [bor]th.grad_accent, [bor]th.policy));
+    } else {
+        rows.push(theme::paint(th, [bor]bdr_st, bc.bl + text::repeat(bc.b, inner_w) + bc.br));
+    };
+
+    if (opts.shadow) {
+        var sh: str = theme::paint_border(th, "░");
+        var[mut] si: int = 1;
+        while (si < .len(rows)) {
+            rows[si] = rows[si] + sh;
+            si = si + 1;
+        };
+        rows.push(" " + theme::paint_border(th, text::repeat("░", inner_w + 2)));
+    };
+
+    return text::join_lines([bor]rows);
+};
+
+pro[exp] divider(label: str, width: int, th[bor]: theme::Theme): str = {
+    var w: int = .max(4, width);
+    if (.len(label) == 0) {
+        return theme::paint_border(th, text::repeat("─", w));
+    };
+    var lw: int = text::width(label) + 2;
+    var side: int = .max(1, (w - lw) / 2);
+    var right: int = .max(1, w - lw - side);
+    return theme::paint_border(th, text::repeat("─", side))
+    + " " + theme::paint_muted(th, label) + " "
+    + theme::paint_border(th, text::repeat("─", right));
+};
+
+fun[exp] join_horizontal(gap: int, blocks[bor]: vec[str]): str = {
+    var nb: int = .len(blocks);
+    if (nb == 0) { return ""; };
+    var[mut] split_all: vec[vec[str]] = {};
+    var[mut] widths: vec[int] = {};
+    var[mut] max_h: int = 0;
+    var[mut] bi: int = 0;
+    while (bi < nb) {
+        var ls: vec[str] = text::split_lines(blocks[bi]);
+        var w: int = text::max_line_width([bor]ls);
+        if (.len(ls) > max_h) { max_h = .len(ls); };
+        widths.push(w);
+        split_all.push([mov]ls);
+        bi = bi + 1;
+    };
+    var spacer: str = text::repeat(" ", .max(0, gap));
+    var[mut] out_lines: vec[str] = {};
+    var[mut] row: int = 0;
+    while (row < max_h) {
+        var[mut] line: str = "";
+        var[mut] j: int = 0;
+        while (j < nb) {
+            if (j > 0) { line = line + spacer; };
+            var[mut] cell: str = "";
+            if (row < .len(split_all[j])) {
+                cell = split_all[j][row];
+            };
+            line = line + text::pad_right(cell, widths[j]);
+            j = j + 1;
+        };
+        out_lines.push(line);
+        row = row + 1;
+    };
+    return text::join_lines([bor]out_lines);
+};
+
+fun[exp] join_vertical(gap: int, blocks[bor]: vec[str]): str = {
+    var nb: int = .len(blocks);
+    if (nb == 0) { return ""; };
+    var sep: str = text::repeat("\n", .max(0, gap) + 1);
+    var[mut] out: str = blocks[0];
+    var[mut] i: int = 1;
+    while (i < nb) {
+        out = out + sep + blocks[i];
+        i = i + 1;
+    };
+    return out;
+};

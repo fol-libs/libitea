@@ -1,0 +1,100 @@
+// Callout alert banner widget with semantic icons, accent bars, and wrapped message text.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+
+con[exp] LEVEL_INFO: int = 0;
+con[exp] LEVEL_OK: int = 1;
+con[exp] LEVEL_WARN: int = 2;
+con[exp] LEVEL_ERR: int = 3;
+
+typ[exp] Alert: rec = {
+    level: int,
+    title: str,
+    message: str,
+    width: int,
+    bordered: bol,
+};
+
+fun[exp] new(level: int, title: str, message: str): Alert = {
+    return {
+        level = level,
+        title = title,
+        message = message,
+        width = 52,
+        bordered = false,
+    };
+};
+
+fun level_color(lvl: int, th[bor]: theme::Theme): libcolr::Color = {
+    if (lvl == LEVEL_OK) { return th.ok; };
+    if (lvl == LEVEL_WARN) { return th.warn; };
+    if (lvl == LEVEL_ERR) { return th.err; };
+    return th.info;
+};
+
+fun level_icon(lvl: int): str = {
+    if (lvl == LEVEL_OK) { return "✓"; };
+    if (lvl == LEVEL_WARN) { return "▲"; };
+    if (lvl == LEVEL_ERR) { return "✗"; };
+    return "◆";
+};
+
+pro[exp] view(a[bor]: Alert, th[bor]: theme::Theme): str = {
+    var col: libcolr::Color = level_color(a.level, th);
+    var icon: str = level_icon(a.level);
+    var wrap_w: int = .max(16, a.width - 4);
+    var wrapped: vec[str] = text::wrap(a.message, wrap_w);
+
+    if (not a.bordered) {
+        var bar: str = theme::paint_fg_bold(th, col, "┃");
+        var[mut] rows: vec[str] = {};
+        if (.len(a.title) > 0) {
+            rows.push(bar + " " + theme::paint_fg_bold(th, col, icon + " " + text::truncate(a.title, wrap_w - 2, "…")));
+        };
+        var[mut] i: int = 0;
+        while (i < .len(wrapped)) {
+            if (.len(a.title) == 0 and i == 0) {
+                rows.push(bar + " " + theme::paint_fg_bold(th, col, icon) + " " + theme::paint_text(th, wrapped[i]));
+            } else if (.len(a.title) == 0) {
+                rows.push(bar + "   " + theme::paint_text(th, wrapped[i]));
+            } else {
+                rows.push(bar + " " + theme::paint_text(th, wrapped[i]));
+            };
+            i = i + 1;
+        };
+        return text::join_lines([bor]rows);
+    };
+
+    var[mut] body_rows: vec[str] = {};
+    if (.len(a.title) > 0) {
+        body_rows.push(theme::paint_fg_bold(th, col, icon + " " + text::truncate(a.title, wrap_w - 2, "…")));
+    };
+    var[mut] i: int = 0;
+    while (i < .len(wrapped)) {
+        if (.len(a.title) == 0 and i == 0) {
+            body_rows.push(theme::paint_fg_bold(th, col, icon) + " " + theme::paint_text(th, wrapped[i]));
+        } else {
+            body_rows.push(theme::paint_text(th, wrapped[i]));
+        };
+        i = i + 1;
+    };
+    var inner_w: int = .max(text::max_line_width([bor]body_rows) + 2, a.width - 2);
+    var top: str = theme::paint_fg(th, col, "╭" + text::repeat("─", inner_w) + "╮");
+    var bot: str = theme::paint_fg(th, col, "╰" + text::repeat("─", inner_w) + "╯");
+    var[mut] boxed: vec[str] = {};
+    boxed.push(top);
+    i = 0;
+    while (i < .len(body_rows)) {
+        boxed.push(
+            theme::paint_fg_bold(th, col, "┃") + " "
+            + text::pad_right(body_rows[i], inner_w - 2)
+            + " " + theme::paint_fg(th, col, "│")
+        );
+        i = i + 1;
+    };
+    boxed.push(bot);
+    return text::join_lines([bor]boxed);
+};

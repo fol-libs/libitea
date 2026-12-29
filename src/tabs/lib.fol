@@ -1,0 +1,156 @@
+// Horizontal tab bar widget with underline, pill, and boxed styles plus optional badges.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+use event: loc = {"../event"};
+
+con[exp] STYLE_UNDERLINE: int = 0;
+con[exp] STYLE_PILLS: int = 1;
+con[exp] STYLE_BOXED: int = 2;
+
+typ[exp] TabItem: rec = {
+    label: str,
+    badge: str,
+};
+
+typ[exp] Tabs: rec = {
+    items: vec[TabItem],
+    active: int,
+    style: int,
+};
+
+fun[exp] tab(label: str): TabItem = {
+    return { label = label, badge = "" };
+};
+
+fun[exp] tab_badged(label: str, badge: str): TabItem = {
+    return { label = label, badge = badge };
+};
+
+fun[exp] new(items: vec[TabItem]): Tabs = {
+    return { items = [mov]items, active = 0, style = STYLE_UNDERLINE };
+};
+
+fun[exp] set_active(tb: Tabs, idx: int): Tabs = {
+    var[mut] out: Tabs = tb;
+    if (.len(out.items) == 0) { out.active = 0; return out; };
+    out.active = libcolr::math::clamp_int(idx, 0, .len(out.items) - 1);
+    return out;
+};
+
+fun[exp] update(tb: Tabs, ev: event::Event): Tabs = {
+    var n: int = .len(tb.items);
+    if (n == 0) { return tb; };
+    if (event::is_left([bor]ev) or event::is_backtab([bor]ev)) {
+        return set_active(tb, (tb.active + n - 1) % n);
+    };
+    if (event::is_right([bor]ev) or event::is_tab([bor]ev)) {
+        return set_active(tb, (tb.active + 1) % n);
+    };
+    return tb;
+};
+
+pro[exp] view(tb[bor]: Tabs, th[bor]: theme::Theme): str = {
+    var n: int = .len(tb.items);
+    if (n == 0) { return ""; };
+
+    if (tb.style == STYLE_PILLS) {
+        var[mut] row: str = "";
+        var[mut] i: int = 0;
+        while (i < n) {
+            if (i > 0) { row = row + " "; };
+            var it: TabItem = [cln]tb.items[i];
+            var[mut] lbl: str = it.label;
+            if (.len(it.badge) > 0) { lbl = lbl + " (" + it.badge + ")"; };
+            if (i == tb.active) {
+                row = row + theme::paint_pill(th, th.accent, lbl);
+            } else {
+                row = row + theme::paint_soft_pill(th, th.muted_fg, lbl);
+            };
+            i = i + 1;
+        };
+        return row;
+    };
+
+    if (tb.style == STYLE_BOXED) {
+        var[mut] top: str = "";
+        var[mut] mid: str = "";
+        var[mut] bot: str = "";
+        var[mut] i: int = 0;
+        while (i < n) {
+            var it: TabItem = [cln]tb.items[i];
+            var[mut] lbl: str = " " + it.label + " ";
+            if (.len(it.badge) > 0) { lbl = " " + it.label + " (" + it.badge + ") "; };
+            var w: int = text::width(lbl);
+            var is_act: bol = i == tb.active;
+            var prev_act: bol = i > 0 and (i - 1) == tb.active;
+            var[mut] l_top: str = "┬";
+            var[mut] l_mid: str = "│";
+            var[mut] l_bot: str = "┴";
+            if (i == 0) {
+                l_top = "╭";
+                if (is_act) { l_bot = "╵"; } else { l_bot = "╰"; };
+            } else if (is_act) {
+                l_bot = "┘";
+            } else if (prev_act) {
+                l_bot = "└";
+            };
+            if (is_act) {
+                top = top + theme::paint_accent(th, l_top + text::repeat("─", w));
+                mid = mid + theme::paint_accent(th, l_mid + lbl);
+                bot = bot + theme::paint_accent(th, l_bot) + text::repeat(" ", w);
+            } else {
+                var[mut] sep_st: libcolr::Style = th.border;
+                if (prev_act) { sep_st = th.accent_style; };
+                top = top + theme::paint(th, [bor]sep_st, l_top) + theme::paint_border(th, text::repeat("─", w));
+                mid = mid + theme::paint(th, [bor]sep_st, l_mid) + theme::paint_muted(th, lbl);
+                bot = bot + theme::paint(th, [bor]sep_st, l_bot) + theme::paint_border(th, text::repeat("─", w));
+            };
+            if (i == n - 1) {
+                if (is_act) {
+                    top = top + theme::paint_accent(th, "╮");
+                    mid = mid + theme::paint_accent(th, "│");
+                    bot = bot + theme::paint_accent(th, "╵");
+                } else {
+                    top = top + theme::paint_border(th, "╮");
+                    mid = mid + theme::paint_border(th, "│");
+                    bot = bot + theme::paint_border(th, "╯");
+                };
+            };
+            i = i + 1;
+        };
+        return top + "\n" + mid + "\n" + bot;
+    };
+
+    var[mut] row: str = "";
+    var[mut] bar: str = "";
+    var[mut] i: int = 0;
+    while (i < n) {
+        if (i > 0) {
+            row = row + "  ";
+            bar = bar + theme::paint_border(th, "──");
+        };
+        var it: TabItem = [cln]tb.items[i];
+        var[mut] plain_lbl: str = " " + it.label + " ";
+        var[mut] styled_lbl: str = "";
+        if (i == tb.active) {
+            styled_lbl = theme::paint_accent(th, plain_lbl);
+        } else {
+            styled_lbl = theme::paint_muted(th, plain_lbl);
+        };
+        if (.len(it.badge) > 0) {
+            styled_lbl = styled_lbl + theme::paint_soft_pill(th, th.secondary, it.badge);
+        };
+        var w: int = text::width(styled_lbl);
+        row = row + styled_lbl;
+        if (i == tb.active) {
+            bar = bar + theme::paint_accent(th, text::repeat("━", w));
+        } else {
+            bar = bar + theme::paint_border(th, text::repeat("─", w));
+        };
+        i = i + 1;
+    };
+    return row + "\n" + bar;
+};

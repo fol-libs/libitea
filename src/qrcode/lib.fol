@@ -1,0 +1,209 @@
+// Half-block 2x-density optical QR matrix, 1D linear barcode, and fastfetch-style system identity card.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+use box: loc = {"../box"};
+
+typ[exp] QrCode: rec = {
+    title: str,
+    payload: str,
+    size: int,
+};
+
+typ[exp] Barcode: rec = {
+    label: str,
+    code: str,
+    height: int,
+};
+
+typ[exp] SpecRow: rec = {
+    key: str,
+    val: str,
+};
+
+typ[exp] SysFetch: rec = {
+    header: str,
+    emblem: vec[str],
+    specs: vec[SpecRow],
+    width: int,
+};
+
+fun[exp] new_qr(title: str, payload: str): QrCode = {
+    return { title = title, payload = payload, size = 17 };
+};
+
+fun[exp] new_barcode(label: str, code: str): Barcode = {
+    return { label = label, code = code, height = 3 };
+};
+
+fun[exp] spec(key: str, val: str): SpecRow = {
+    return { key = key, val = val };
+};
+
+fun[exp] new_fetch(header: str, emblem: vec[str], specs: vec[SpecRow]): SysFetch = {
+    return { header = header, emblem = [mov]emblem, specs = [mov]specs, width = 60 };
+};
+
+fun qr_finder(x: int, y: int, ox: int, oy: int): int = {
+    var dx: int = x - ox;
+    var dy: int = y - oy;
+    if (dx < 0 or dx > 6 or dy < 0 or dy > 6) { return 0 - 1; };
+    if (dx == 0 or dx == 6 or dy == 0 or dy == 6) { return 1; };
+    if (dx >= 2 and dx <= 4 and dy >= 2 and dy <= 4) { return 1; };
+    return 0;
+};
+
+fun qr_bit(x: int, y: int, sz: int, seed: int): bol = {
+    // 1-module quiet zone border
+    if (x < 0 or y < 0 or x >= sz or y >= sz) { return false; };
+    var f1: int = qr_finder(x, y, 0, 0);
+    if (f1 >= 0) { return f1 == 1; };
+    var f2: int = qr_finder(x, y, sz - 7, 0);
+    if (f2 >= 0) { return f2 == 1; };
+    var f3: int = qr_finder(x, y, 0, sz - 7);
+    if (f3 >= 0) { return f3 == 1; };
+    if (x == 6 or y == 6) { return ((x + y) % 2) == 0; };
+    var h: int = ((x * 73) + (y * 137) + seed + ((x * y) * 19)) % 97;
+    return (h % 2) == 0;
+};
+
+// Half-block 2x vertical density optical QR matrix with quiet zone and WCAG delta-L contrast.
+pro[exp] view_qr(qr[bor]: QrCode, th[bor]: theme::Theme): str = {
+    var sz: int = .max(15, qr.size);
+    var[mut] seed: int = 31;
+    var[mut] i: int = 0;
+    while (i < .len(qr.payload)) {
+        seed = (seed * 33 + std::strn::byte_at(qr.payload, i)) % 9973;
+        i = i + 1;
+    };
+
+    var ink: libcolr::Color = libcolr::color_rgb(16, 18, 24);
+    var paper: libcolr::Color = libcolr::color_rgb(244, 246, 250);
+    var st_full: libcolr::Style = libcolr::style_fg_bg(ink, ink);
+    var st_empty: libcolr::Style = libcolr::style_fg_bg(paper, paper);
+    var st_top: libcolr::Style = libcolr::style_fg_bg(ink, paper);
+    var st_bot: libcolr::Style = libcolr::style_fg_bg(paper, ink);
+
+    var[mut] out: str = "";
+    var[mut] y: int = 0 - 1;
+    while (y < sz + 1) {
+        if (y > 0 - 1) { out = out + "\n"; };
+        var[mut] x: int = 0 - 1;
+        while (x < sz + 1) {
+            var top_on: bol = qr_bit(x, y, sz, seed);
+            var bot_on: bol = qr_bit(x, y + 1, sz, seed);
+            if (top_on and bot_on) { out = out + theme::paint(th, [bor]st_full, "█"); }
+            else if (top_on) { out = out + theme::paint(th, [bor]st_top, "▀"); }
+            else if (bot_on) { out = out + theme::paint(th, [bor]st_bot, "▀"); }
+            else { out = out + theme::paint(th, [bor]st_empty, " "); };
+            x = x + 1;
+        };
+        y = y + 2;
+    };
+
+    var[mut] opts: box::FrameOpts = box::frame_opts();
+    opts.title = qr.title;
+    opts.gradient_title = true;
+    opts.footer = text::truncate(qr.payload, 22, "…");
+    return box::frame(out, [bor]opts, th);
+};
+
+// 1D linear barcode with guard bars and centered human-readable digits.
+pro[exp] view_barcode(bc[bor]: Barcode, th[bor]: theme::Theme): str = {
+    var n: int = .len(bc.code);
+    var ink: libcolr::Color = libcolr::color_rgb(16, 18, 24);
+    var paper: libcolr::Color = libcolr::color_rgb(244, 246, 250);
+    var st_bar: libcolr::Style = libcolr::style_fg_bg(ink, paper);
+
+    var[mut] pat: str = " █ █ ";
+    var[mut] i: int = 0;
+    while (i < n) {
+        var b: int = std::strn::byte_at(bc.code, i);
+        var m: int = b % 4;
+        if (m == 0) { pat = pat + "▌█"; }
+        else if (m == 1) { pat = pat + "█▌"; }
+        else if (m == 2) { pat = pat + "▐█"; }
+        else { pat = pat + "█ "; };
+        i = i + 1;
+    };
+    pat = pat + " █ █ ";
+    var bw: int = text::width(pat);
+
+    var[mut] out: str = "";
+    var[mut] r: int = 0;
+    while (r < .max(2, bc.height)) {
+        if (r > 0) { out = out + "\n"; };
+        out = out + theme::paint(th, [bor]st_bar, pat);
+        r = r + 1;
+    };
+    var dig_row: str = text::fit(bc.code, bw, text::ALIGN_CENTER);
+    out = out + "\n" + theme::paint(th, [bor]st_bar, dig_row);
+
+    var[mut] opts: box::FrameOpts = box::frame_opts();
+    opts.title = bc.label;
+    opts.gradient_title = true;
+    return box::frame(out, [bor]opts, th);
+};
+
+// Fastfetch-style two-column system identity card with emblem, specs, and shadowed 8-color palette strip.
+pro[exp] view_fetch(sf[bor]: SysFetch, th[bor]: theme::Theme): str = {
+    var ne: int = .len(sf.emblem);
+    var ns: int = .len(sf.specs);
+    var[mut] em_w: int = 12;
+    var[mut] i: int = 0;
+    while (i < ne) {
+        var lw: int = text::width(sf.emblem[i]);
+        if (lw > em_w) { em_w = lw; };
+        i = i + 1;
+    };
+
+    var[mut] right_lines: vec[str] = {};
+    right_lines.push(text::gradient_text_bold(sf.header, [bor]th.grad_accent, [bor]th.policy));
+    right_lines.push(theme::paint_border(th, text::repeat("─", .min(26, text::width(sf.header) + 4))));
+    i = 0;
+    while (i < ns) {
+        var sp: SpecRow = [cln]sf.specs[i];
+        var k_s: str = theme::paint_accent(th, text::pad_right(sp.key, 8));
+        right_lines.push(k_s + " " + theme::paint_text(th, sp.val));
+        i = i + 1;
+    };
+
+    // 8-swatch OSC 44105 colorpanes strip
+    var[mut] sw_top: str = "";
+    var[mut] sw_bot: str = "";
+    var[mut] c: int = 1;
+    while (c <= 6) {
+        sw_top = sw_top + theme::paint_toned(th, c, 72, libcolr::TONE_MODE_OKLCH, false, "███");
+        sw_bot = sw_bot + theme::paint_toned(th, c, 150, libcolr::TONE_MODE_OKLAB, false, "▀▀▀");
+        c = c + 1;
+    };
+    right_lines.push("");
+    right_lines.push(sw_top);
+    right_lines.push(sw_bot);
+
+    var rows: int = .max(ne, .len(right_lines));
+    var[mut] out: str = "";
+    i = 0;
+    while (i < rows) {
+        if (i > 0) { out = out + "\n"; };
+        var[mut] left_s: str = text::repeat(" ", em_w);
+        if (i < ne) {
+            var t: flt = .int_to_flt(i) / .int_to_flt(.max(1, ne - 1));
+            var lc: libcolr::Color = libcolr::gradient_sample([bor]th.grad_accent, t);
+            left_s = theme::paint_fg_bold(th, lc, text::pad_right(sf.emblem[i], em_w));
+        };
+        var[mut] right_s: str = "";
+        if (i < .len(right_lines)) { right_s = right_lines[i]; };
+        out = out + left_s + "   " + right_s;
+        i = i + 1;
+    };
+
+    var[mut] opts: box::FrameOpts = box::frame_opts();
+    opts.title = "System Identity";
+    opts.width = sf.width;
+    opts.gradient_title = true;
+    opts.gradient_border = true;
+    return box::frame(out, [bor]opts, th);
+};

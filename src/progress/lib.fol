@@ -1,17 +1,395 @@
-// Progress bar: render `percent` (0-100) into a fixed-width bar.
+// Sub-cell fractional progress bar with echo bar styles/themes, bytes/speed/ETA telemetry, OKLCH & OSC 44105 gradients.
 
 use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
 use text: loc = {"../text"};
+use event: loc = {"../event"};
 
-fun[exp] bar(percent: int, inner: int): str = {
-    var[mut] pct: int = percent;
-    if (pct < 0) {
-        pct = 0;
-    }
-    if (pct > 100) {
-        pct = 100;
-    }
-    var filled: int = pct * inner / 100;
-    var body: str = text::repeat("█", filled) + text::repeat("░", inner - filled);
-    return body + " " + std::fmt::int_to_str(pct) + "%";
+// Bar styles (inspired by bresilla/echo BarStyle)
+con[exp] STYLE_SMOOTH: int = 0;
+con[exp] STYLE_BLOCKS: int = 1;
+con[exp] STYLE_CLASSIC: int = 2;
+con[exp] STYLE_ARROWS: int = 3;
+con[exp] STYLE_DOTS: int = 4;
+con[exp] STYLE_ASCII: int = 5;
+
+// Pre-configured bar themes (inspired by bresilla/echo BarTheme)
+con[exp] BAR_THEME_NONE: int = 0;
+con[exp] BAR_THEME_FIRE: int = 1;
+con[exp] BAR_THEME_OCEAN: int = 2;
+con[exp] BAR_THEME_FOREST: int = 3;
+con[exp] BAR_THEME_SUNSET: int = 4;
+con[exp] BAR_THEME_NEON: int = 5;
+
+typ[exp] Progress: rec = {
+    percent: flt,
+    width: int,
+    label: str,
+    postfix: str,
+    show_percent: bol,
+    use_gradient: bol,
+    use_heat: bol,
+    tone_ansi: int,
+    bar_style: int,
+    bar_theme: int,
+    indeterminate: bol,
+    bounce_indet: bol,
+    phase: int,
+    empty_glyph: str,
+    bytes_done: int,
+    bytes_total: int,
+    elapsed_ms: int,
+    speed_bps: flt,
+};
+
+fun[exp] new(width: int): Progress = {
+    return {
+        percent = 0.0,
+        width = .max(4, width),
+        label = "",
+        postfix = "",
+        show_percent = true,
+        use_gradient = true,
+        use_heat = false,
+        tone_ansi = 0 - 1,
+        bar_style = STYLE_SMOOTH,
+        bar_theme = BAR_THEME_NONE,
+        indeterminate = false,
+        bounce_indet = false,
+        phase = 0,
+        empty_glyph = "░",
+        bytes_done = 0,
+        bytes_total = 0,
+        elapsed_ms = 0,
+        speed_bps = 0.0,
+    };
+};
+
+fun[exp] with_tone_ansi(p: Progress, ansi_idx: int): Progress = {
+    var[mut] out: Progress = p;
+    out.tone_ansi = libcolr::math::clamp_int(ansi_idx, 0, 255);
+    return out;
+};
+
+fun[exp] with_style(p: Progress, st: int): Progress = {
+    var[mut] out: Progress = p;
+    out.bar_style = st;
+    return out;
+};
+
+fun[exp] with_bar_theme(p: Progress, bt: int): Progress = {
+    var[mut] out: Progress = p;
+    out.bar_theme = bt;
+    if (bt == BAR_THEME_FIRE or bt == BAR_THEME_FOREST) { out.bar_style = STYLE_BLOCKS; }
+    else if (bt == BAR_THEME_OCEAN or bt == BAR_THEME_SUNSET) { out.bar_style = STYLE_SMOOTH; }
+    else if (bt == BAR_THEME_NEON) { out.bar_style = STYLE_DOTS; };
+    return out;
+};
+
+fun[exp] with_postfix(p: Progress, post: str): Progress = {
+    var[mut] out: Progress = p;
+    out.postfix = post;
+    return out;
+};
+
+fun[exp] with_transfer(p: Progress, done_b: int, total_b: int, elapsed_ms: int, speed_bps: flt): Progress = {
+    var[mut] out: Progress = p;
+    out.bytes_done = .max(0, done_b);
+    out.bytes_total = .max(0, total_b);
+    out.elapsed_ms = .max(0, elapsed_ms);
+    out.speed_bps = libcolr::math::max_flt(0.0, speed_bps);
+    if (out.bytes_total > 0) {
+        out.percent = libcolr::math::clamp01(.int_to_flt(out.bytes_done) / .int_to_flt(out.bytes_total));
+    };
+    return out;
+};
+
+fun[exp] set_percent(p: Progress, pct: flt): Progress = {
+    var[mut] out: Progress = p;
+    var[mut] v: flt = pct;
+    if (v < 0.0) { v = 0.0; };
+    if (v > 1.0) { v = 1.0; };
+    out.percent = v;
+    return out;
+};
+
+fun[exp] with_label(p: Progress, label: str): Progress = {
+    var[mut] out: Progress = p;
+    out.label = label;
+    return out;
+};
+
+fun[exp] with_heat(p: Progress, enabled: bol): Progress = {
+    var[mut] out: Progress = p;
+    out.use_heat = enabled;
+    return out;
+};
+
+fun[exp] with_indeterminate(p: Progress, enabled: bol): Progress = {
+    var[mut] out: Progress = p;
+    out.indeterminate = enabled;
+    return out;
+};
+
+fun[exp] with_bounce(p: Progress, enabled: bol): Progress = {
+    var[mut] out: Progress = p;
+    out.indeterminate = enabled;
+    out.bounce_indet = enabled;
+    return out;
+};
+
+fun[exp] tick(p: Progress): Progress = {
+    var[mut] out: Progress = p;
+    out.phase = out.phase + 1;
+    return out;
+};
+
+fun[exp] update(p: Progress, ev: event::Event): Progress = {
+    if (event::is_tick([bor]ev)) { return tick(p); };
+    return p;
+};
+
+fun[exp] format_bytes(b: int): str = {
+    var v: flt = .int_to_flt(.max(0, b));
+    if (v < 1024.0) { return std::fmt::int_to_str(.max(0, b)) + " B"; };
+    var kb: flt = v / 1024.0;
+    if (kb < 1024.0) { return std::fmt::float_to_str(kb, 1) + " KB"; };
+    var mb: flt = kb / 1024.0;
+    if (mb < 1024.0) { return std::fmt::float_to_str(mb, 1) + " MB"; };
+    var gb: flt = mb / 1024.0;
+    return std::fmt::float_to_str(gb, 2) + " GB";
+};
+
+fun[exp] format_speed(bps: flt): str = {
+    var v: flt = libcolr::math::max_flt(0.0, bps);
+    if (v < 1024.0) { return std::fmt::float_to_str(v, 0) + " B/s"; };
+    var kb: flt = v / 1024.0;
+    if (kb < 1024.0) { return std::fmt::float_to_str(kb, 1) + " KB/s"; };
+    var mb: flt = kb / 1024.0;
+    if (mb < 1024.0) { return std::fmt::float_to_str(mb, 1) + " MB/s"; };
+    return std::fmt::float_to_str(mb / 1024.0, 2) + " GB/s";
+};
+
+fun[exp] format_duration(ms: int): str = {
+    var secs: int = .max(0, ms) / 1000;
+    var mins: int = secs / 60;
+    var rem: int = secs % 60;
+    if (mins > 0) {
+        return std::fmt::int_to_str(mins) + "m" + std::fmt::int_to_str(rem) + "s";
+    };
+    return std::fmt::int_to_str(rem) + "s";
+};
+
+fun bar_theme_grad(bt: int): libcolr::Gradient = {
+    if (bt == BAR_THEME_FIRE) {
+        var s: vec[libcolr::GradientStop] = {
+            { pos = 0.0, color = libcolr::color_rgb(220, 38, 38) },
+            { pos = 0.5, color = libcolr::color_rgb(249, 115, 22) },
+            { pos = 1.0, color = libcolr::color_rgb(250, 204, 21) },
+        };
+        return libcolr::gradient_new([mov]s, libcolr::MIX_OKLCH, libcolr::channel::HUE_SHORTER);
+    };
+    if (bt == BAR_THEME_OCEAN) {
+        var s: vec[libcolr::GradientStop] = {
+            { pos = 0.0, color = libcolr::color_rgb(30, 64, 175) },
+            { pos = 0.5, color = libcolr::color_rgb(14, 165, 233) },
+            { pos = 1.0, color = libcolr::color_rgb(103, 232, 249) },
+        };
+        return libcolr::gradient_new([mov]s, libcolr::MIX_OKLCH, libcolr::channel::HUE_SHORTER);
+    };
+    if (bt == BAR_THEME_FOREST) {
+        var s: vec[libcolr::GradientStop] = {
+            { pos = 0.0, color = libcolr::color_rgb(21, 128, 61) },
+            { pos = 0.5, color = libcolr::color_rgb(34, 197, 94) },
+            { pos = 1.0, color = libcolr::color_rgb(163, 230, 53) },
+        };
+        return libcolr::gradient_new([mov]s, libcolr::MIX_OKLCH, libcolr::channel::HUE_SHORTER);
+    };
+    if (bt == BAR_THEME_SUNSET) {
+        var s: vec[libcolr::GradientStop] = {
+            { pos = 0.0, color = libcolr::color_rgb(190, 24, 93) },
+            { pos = 0.5, color = libcolr::color_rgb(249, 115, 22) },
+            { pos = 1.0, color = libcolr::color_rgb(253, 224, 71) },
+        };
+        return libcolr::gradient_new([mov]s, libcolr::MIX_OKLCH, libcolr::channel::HUE_SHORTER);
+    };
+    var s: vec[libcolr::GradientStop] = {
+        { pos = 0.0, color = libcolr::color_rgb(232, 121, 249) },
+        { pos = 0.5, color = libcolr::color_rgb(56, 189, 248) },
+        { pos = 1.0, color = libcolr::color_rgb(163, 230, 53) },
+    };
+    return libcolr::gradient_new([mov]s, libcolr::MIX_OKLCH, libcolr::channel::HUE_SHORTER);
+};
+
+fun partial_block(eighths: int): str = {
+    if (eighths <= 0) { return ""; };
+    if (eighths == 1) { return "▏"; };
+    if (eighths == 2) { return "▎"; };
+    if (eighths == 3) { return "▍"; };
+    if (eighths == 4) { return "▌"; };
+    if (eighths == 5) { return "▋"; };
+    if (eighths == 6) { return "▊"; };
+    if (eighths == 7) { return "▉"; };
+    return "█";
+};
+
+fun sample_bar_color(p[bor]: Progress, t: flt, grad[bor]: libcolr::Gradient, th[bor]: theme::Theme): libcolr::Color = {
+    var has_tone_bar: bol = p.tone_ansi >= 0 and th.policy.enabled and th.policy.profile != libcolr::PROFILE_NONE;
+    if (has_tone_bar) {
+        var tv: int = 175 - .flt_to_int(t * 115.0);
+        return theme::tone_color(p.tone_ansi, tv, libcolr::TONE_MODE_OKLCH);
+    };
+    if (p.use_gradient or p.bar_theme != BAR_THEME_NONE) {
+        return libcolr::gradient_sample(grad, t);
+    };
+    return th.accent;
+};
+
+pro render_styled_bar(p[bor]: Progress, w: int, grad[bor]: libcolr::Gradient, th[bor]: theme::Theme): str = {
+    var[mut] fill_g: str = "█";
+    var[mut] lead_g: str = "▓";
+    var[mut] rem_g: str = "░";
+    if (p.bar_style == STYLE_CLASSIC) { fill_g = "="; lead_g = ">"; rem_g = " "; }
+    else if (p.bar_style == STYLE_ARROWS) { fill_g = "→"; lead_g = "⇒"; rem_g = "·"; }
+    else if (p.bar_style == STYLE_DOTS) { fill_g = "●"; lead_g = "◉"; rem_g = "○"; }
+    else if (p.bar_style == STYLE_ASCII) { fill_g = "#"; lead_g = ">"; rem_g = "."; };
+
+    var inner_w: int = .max(2, w - 2);
+    var fill_w: int = libcolr::math::clamp_int(.flt_to_int((p.percent * .int_to_flt(inner_w)) + 0.5), 0, inner_w);
+    var[mut] bar: str = theme::paint_border(th, "[");
+    var[mut] i: int = 0;
+    while (i < inner_w) {
+        var t: flt = .int_to_flt(i) / .int_to_flt(.max(1, inner_w - 1));
+        var c: libcolr::Color = sample_bar_color(p, t, grad, th);
+        if (i < fill_w - 1) {
+            bar = bar + theme::paint_fg(th, c, fill_g);
+        } else if (i == fill_w - 1 and fill_w < inner_w) {
+            bar = bar + theme::paint_fg_bold(th, c, lead_g);
+        } else if (i < fill_w) {
+            bar = bar + theme::paint_fg(th, c, fill_g);
+        } else {
+            bar = bar + theme::paint_muted(th, rem_g);
+        };
+        i = i + 1;
+    };
+    return bar + theme::paint_border(th, "]");
+};
+
+pro[exp] view(p[bor]: Progress, th[bor]: theme::Theme): str = {
+    var w: int = .max(4, p.width);
+    var[mut] bar: str = "";
+    var[mut] grad: libcolr::Gradient = [cln]th.grad_accent;
+    if (p.bar_theme != BAR_THEME_NONE) {
+        grad = bar_theme_grad(p.bar_theme);
+    } else if (p.use_heat) {
+        grad = [cln]th.grad_heat;
+    };
+    var has_tone_bar: bol = p.tone_ansi >= 0 and th.policy.enabled and th.policy.profile != libcolr::PROFILE_NONE;
+    var use_track_bg: bol = has_tone_bar or (th.policy.enabled and th.policy.profile != libcolr::PROFILE_NONE and not libcolr::color_is_default([bor]th.panel_bg));
+    var[mut] track_bg: libcolr::Color = libcolr::color_mix_in(th.panel_bg, th.border_fg, 0.45, libcolr::MIX_OKLAB, libcolr::channel::HUE_SHORTER);
+    if (has_tone_bar) {
+        track_bg = theme::tone_color(p.tone_ansi, 224, libcolr::TONE_MODE_OKLAB);
+    };
+    var track_st: libcolr::Style = libcolr::style_bg(track_bg);
+
+    if (p.indeterminate) {
+        var span: int = .max(3, w / 3);
+        var[mut] head: int = 0;
+        if (p.bounce_indet) {
+            var travel: int = .max(1, w - span);
+            var cyc: int = travel * 2;
+            var m: int = ((p.phase % cyc) + cyc) % cyc;
+            if (m <= travel) { head = m; } else { head = cyc - m; };
+        } else {
+            head = (p.phase % (w + span)) - span;
+        };
+        var[mut] i: int = 0;
+        while (i < w) {
+            var d: int = i - head;
+            if (d >= 0 and d < span) {
+                var t: flt = .int_to_flt(d) / .int_to_flt(.max(1, span - 1));
+                var c: libcolr::Color = sample_bar_color(p, t, [bor]grad, th);
+                if (use_track_bg) {
+                    var cell_st: libcolr::Style = libcolr::style_fg_bg(c, track_bg);
+                    bar = bar + theme::paint(th, [bor]cell_st, "█");
+                } else {
+                    bar = bar + theme::paint_fg(th, c, "━");
+                };
+            } else if (use_track_bg) {
+                bar = bar + theme::paint(th, [bor]track_st, " ");
+            } else {
+                bar = bar + theme::paint_muted(th, "─");
+            };
+            i = i + 1;
+        };
+    } else if (p.bar_style != STYLE_SMOOTH) {
+        bar = render_styled_bar(p, w, [bor]grad, th);
+    } else if (use_track_bg) {
+        var total_eighths: int = .flt_to_int((p.percent * .int_to_flt(w * 8)) + 0.5);
+        var full: int = total_eighths / 8;
+        var rem: int = total_eighths % 8;
+        var[mut] i: int = 0;
+        while (i < full and i < w) {
+            var t: flt = .int_to_flt(i) / .int_to_flt(.max(1, w - 1));
+            var c: libcolr::Color = sample_bar_color(p, t, [bor]grad, th);
+            var cell_st: libcolr::Style = libcolr::style_fg_bg(c, track_bg);
+            bar = bar + theme::paint(th, [bor]cell_st, "█");
+            i = i + 1;
+        };
+        if (full < w and rem > 0) {
+            var t: flt = .int_to_flt(full) / .int_to_flt(.max(1, w - 1));
+            var c: libcolr::Color = sample_bar_color(p, t, [bor]grad, th);
+            var cell_st: libcolr::Style = libcolr::style_fg_bg(c, track_bg);
+            bar = bar + theme::paint(th, [bor]cell_st, partial_block(rem));
+            i = full + 1;
+        };
+        if (i < w) {
+            bar = bar + theme::paint(th, [bor]track_st, text::repeat(" ", w - i));
+        };
+    } else {
+        var fill_w: int = libcolr::math::clamp_int(.flt_to_int((p.percent * .int_to_flt(w)) + 0.5), 0, w);
+        var[mut] i: int = 0;
+        while (i < fill_w) {
+            var t: flt = .int_to_flt(i) / .int_to_flt(.max(1, w - 1));
+            var c: libcolr::Color = sample_bar_color(p, t, [bor]grad, th);
+            bar = bar + theme::paint_fg(th, c, "━");
+            i = i + 1;
+        };
+        if (fill_w < w) {
+            bar = bar + theme::paint_muted(th, text::repeat("─", w - fill_w));
+        };
+    };
+
+    var[mut] out: str = "";
+    if (.len(p.label) > 0) {
+        out = theme::paint_text(th, p.label) + " ";
+    };
+    out = out + bar;
+    if (p.bytes_total > 0) {
+        out = out + " " + theme::paint_text(th, format_bytes(p.bytes_done) + "/" + format_bytes(p.bytes_total));
+    } else if (p.show_percent and not p.indeterminate) {
+        var pct_i: int = .flt_to_int((p.percent * 100.0) + 0.5);
+        var pct_s: str = text::pad_left(std::fmt::int_to_str(pct_i) + "%", 4);
+        out = out + " " + theme::paint_muted(th, pct_s);
+    };
+    if (p.elapsed_ms > 0 or p.speed_bps > 0.0) {
+        var[mut] meta: str = "";
+        if (p.elapsed_ms > 0) {
+            meta = format_duration(p.elapsed_ms);
+            if (p.percent > 0.01 and p.percent < 0.999) {
+                var rem_ms: int = .flt_to_int((.int_to_flt(p.elapsed_ms) * (1.0 - p.percent)) / p.percent);
+                meta = meta + "<" + format_duration(rem_ms);
+            };
+        };
+        if (p.speed_bps > 0.0) {
+            if (.len(meta) > 0) { meta = meta + ", "; };
+            meta = meta + format_speed(p.speed_bps);
+        };
+        out = out + " " + theme::paint_muted(th, "[" + meta + "]");
+    };
+    if (.len(p.postfix) > 0) {
+        out = out + " " + theme::paint_muted(th, p.postfix);
+    };
+    return out;
 };

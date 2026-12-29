@@ -1,0 +1,151 @@
+// Gantt schedule chart widget with progress bars, milestones, and vertical today marker.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+use box: loc = {"../box"};
+
+con[exp] STATE_QUEUED: int = 0;
+con[exp] STATE_ACTIVE: int = 1;
+con[exp] STATE_DONE: int = 2;
+con[exp] STATE_RISK: int = 3;
+
+typ[exp] GanttTask: rec = {
+    name: str,
+    start: int,
+    duration: int,
+    progress: flt,
+    state: int,
+    milestone: bol,
+};
+
+typ[exp] Gantt: rec = {
+    title: str,
+    tasks: vec[GanttTask],
+    total_units: int,
+    today_unit: int,
+    ruler_labels: vec[str],
+    width: int,
+};
+
+fun[exp] task(name: str, start: int, duration: int, progress: flt, state: int): GanttTask = {
+    return {
+        name = name,
+        start = .max(0, start),
+        duration = .max(1, duration),
+        progress = libcolr::math::clamp01(progress),
+        state = state,
+        milestone = false,
+    };
+};
+
+fun[exp] milestone(name: str, day: int, state: int): GanttTask = {
+    return {
+        name = name,
+        start = .max(0, day),
+        duration = 1,
+        progress = 1.0,
+        state = state,
+        milestone = true,
+    };
+};
+
+fun[exp] new(title: str, tasks: vec[GanttTask], total_units: int, today_unit: int): Gantt = {
+    return {
+        title = title,
+        tasks = [mov]tasks,
+        total_units = .max(4, total_units),
+        today_unit = today_unit,
+        ruler_labels = {},
+        width = 64,
+    };
+};
+
+fun state_color(st: int, th[bor]: theme::Theme): libcolr::Color = {
+    if (st == STATE_DONE) { return th.ok; };
+    if (st == STATE_ACTIVE) { return th.accent; };
+    if (st == STATE_RISK) { return th.err; };
+    return th.muted_fg;
+};
+
+pro[exp] view(g[bor]: Gantt, th[bor]: theme::Theme): str = {
+    var nt: int = .len(g.tasks);
+    if (nt == 0) { return theme::paint_muted(th, "(no tasks)"); };
+    var inner_w: int = .max(34, g.width - 4);
+    var lbl_w: int = 16;
+    var pct_w: int = 5;
+    var chart_w: int = .max(10, inner_w - lbl_w - pct_w - 6);
+    var today_x: int = libcolr::math::clamp_int((g.today_unit * chart_w) / g.total_units, 0, chart_w - 1);
+
+    // Ruler header
+    var[mut] ruler: str = "";
+    var[mut] x: int = 0;
+    while (x < chart_w) {
+        if (x == today_x and g.today_unit >= 0 and g.today_unit <= g.total_units) {
+            ruler = ruler + theme::paint_fg_bold(th, th.warn, "▼");
+        } else if (x % 6 == 0) {
+            ruler = ruler + theme::paint_border(th, "╷");
+        } else {
+            ruler = ruler + " ";
+        };
+        x = x + 1;
+    };
+
+    var[mut] out: str = theme::paint_title(th, text::pad_right("Task", lbl_w))
+    + theme::paint_border(th, " │ ")
+    + ruler
+    + theme::paint_border(th, " │ ")
+    + theme::paint_muted(th, text::pad_left("%", pct_w));
+    out = out + "\n" + theme::paint_border(th, text::repeat("─", lbl_w) + "─┼─" + text::repeat("─", chart_w) + "─┼─" + text::repeat("─", pct_w));
+
+    var[mut] ti: int = 0;
+    while (ti < nt) {
+        var tk: GanttTask = [cln]g.tasks[ti];
+        var col: libcolr::Color = state_color(tk.state, th);
+        var x0: int = libcolr::math::clamp_int((tk.start * chart_w) / g.total_units, 0, chart_w - 1);
+        var x1: int = libcolr::math::clamp_int(((tk.start + tk.duration) * chart_w) / g.total_units, x0 + 1, chart_w);
+        var span_w: int = .max(1, x1 - x0);
+        var done_w: int = libcolr::math::clamp_int(.flt_to_int((tk.progress * .int_to_flt(span_w)) + 0.5), 0, span_w);
+
+        var[mut] bar: str = "";
+        x = 0;
+        while (x < chart_w) {
+            if (tk.milestone and x == x0) {
+                var[mut] mg: str = "◇";
+                if (tk.state == STATE_DONE) { mg = "◆"; }
+                else if (tk.state == STATE_RISK) { mg = "◈"; };
+                bar = bar + theme::paint_fg_bold(th, col, mg);
+            } else if (not tk.milestone and x >= x0 and x < x1) {
+                if (x < x0 + done_w) {
+                    bar = bar + theme::paint_fg(th, col, "█");
+                } else {
+                    bar = bar + theme::paint_fg(th, col, "░");
+                };
+            } else if (x == today_x and g.today_unit >= 0 and g.today_unit <= g.total_units) {
+                bar = bar + theme::paint_fg(th, th.warn, "┆");
+            } else {
+                bar = bar + " ";
+            };
+            x = x + 1;
+        };
+
+        var pct_i: int = .flt_to_int((tk.progress * 100.0) + 0.5);
+        var[mut] pct_s: str = text::pad_left(std::fmt::int_to_str(pct_i) + "%", pct_w);
+        if (tk.milestone) { pct_s = text::pad_left("MS", pct_w); };
+        out = out + "\n"
+        + theme::paint_text(th, text::fit(tk.name, lbl_w, text::ALIGN_LEFT))
+        + theme::paint_border(th, " │ ")
+        + bar
+        + theme::paint_border(th, " │ ")
+        + theme::paint_fg(th, col, pct_s);
+        ti = ti + 1;
+    };
+
+    var[mut] opts: box::FrameOpts = box::frame_opts();
+    opts.title = g.title;
+    opts.width = g.width;
+    opts.gradient_title = true;
+    opts.footer = "◆ done  ◇ milestone  ┆ today";
+    return box::frame(out, [bor]opts, th);
+};

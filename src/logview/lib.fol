@@ -1,0 +1,134 @@
+// Structured log stream viewer with timestamps, level badges, hashed source colors, and filtering.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+use box: loc = {"../box"};
+
+con[exp] LVL_DEBUG: int = 0;
+con[exp] LVL_INFO: int = 1;
+con[exp] LVL_WARN: int = 2;
+con[exp] LVL_ERR: int = 3;
+
+typ[exp] LogEntry: rec = {
+    time: str,
+    level: int,
+    source: str,
+    message: str,
+    fields: str,
+};
+
+typ[exp] LogView: rec = {
+    title: str,
+    entries: vec[LogEntry],
+    min_level: int,
+    query: str,
+    max_lines: int,
+    width: int,
+};
+
+fun[exp] entry(time: str, level: int, source: str, message: str, fields: str): LogEntry = {
+    return { time = time, level = level, source = source, message = message, fields = fields };
+};
+
+fun[exp] new(title: str, entries: vec[LogEntry]): LogView = {
+    return {
+        title = title,
+        entries = [mov]entries,
+        min_level = LVL_DEBUG,
+        query = "",
+        max_lines = 8,
+        width = 64,
+    };
+};
+
+fun hash_source(s: str): int = {
+    var[mut] h: int = 5381;
+    var[mut] i: int = 0;
+    while (i < .len(s)) {
+        h = ((h * 33) + std::strn::byte_at(s, i)) % 65536;
+        i = i + 1;
+    };
+    return h;
+};
+
+fun source_color(src: str, th[bor]: theme::Theme): libcolr::Color = {
+    var idx: int = hash_source(src) % 5;
+    if (idx == 0) { return th.accent; };
+    if (idx == 1) { return th.secondary; };
+    if (idx == 2) { return th.info; };
+    if (idx == 3) { return th.ok; };
+    return th.warn;
+};
+
+pro[exp] view(lv[bor]: LogView, th[bor]: theme::Theme): str = {
+    var inner_w: int = .max(28, lv.width - 4);
+    var[mut] shown_idx: vec[int] = {};
+    var[mut] i: int = 0;
+    while (i < .len(lv.entries)) {
+        var e: LogEntry = [cln]lv.entries[i];
+        var lvl_ok: bol = e.level >= lv.min_level;
+        var q_ok: bol = .len(lv.query) == 0
+        or text::fuzzy_score(e.message, lv.query) >= 0
+        or text::fuzzy_score(e.source, lv.query) >= 0;
+        if (lvl_ok and q_ok) {
+            shown_idx.push(i);
+        };
+        i = i + 1;
+    };
+
+    var count: int = .len(shown_idx);
+    var start_k: int = .max(0, count - .max(1, lv.max_lines));
+    var[mut] out: str = "";
+    if (count == 0) {
+        out = theme::paint_muted(th, "(no matching log entries)");
+    } else {
+        var match_st: libcolr::Style = th.accent_style.underline();
+        var[mut] k: int = start_k;
+        while (k < count) {
+            var e: LogEntry = [cln]lv.entries[shown_idx[k]];
+            var[mut] lvl_s: str = theme::paint_muted(th, "DBG ");
+            var[mut] msg_st: libcolr::Style = th.muted;
+            if (e.level == LVL_INFO) {
+                lvl_s = theme::paint_fg_bold(th, th.info, "INF ");
+                msg_st = th.text;
+            } else if (e.level == LVL_WARN) {
+                lvl_s = theme::paint_fg_bold(th, th.warn, "WRN ");
+                msg_st = th.warn_style;
+            } else if (e.level == LVL_ERR) {
+                lvl_s = theme::paint_fg_bold(th, th.err, "ERR ");
+                msg_st = th.err_style;
+            };
+            var src_fit: str = text::pad_right(text::truncate(e.source, 9, "…"), 9);
+            var src_s: str = theme::paint_fg(th, source_color(e.source, th), "[" + src_fit + "]");
+            var time_s: str = theme::paint_muted(th, e.time);
+            var prefix_w: int = text::width(e.time) + 1 + 4 + 1 + 11 + 1;
+            var body_w: int = .max(8, inner_w - prefix_w);
+            var[mut] full_msg: str = e.message;
+            if (.len(e.fields) > 0) {
+                var rem_f: int = body_w - text::width(e.message) - 2;
+                if (rem_f >= 4) {
+                    var msg_p: str = text::highlight_query(e.message, lv.query, [bor]msg_st, [bor]match_st, [bor]th.policy);
+                    var fld_p: str = theme::paint_muted(th, "  " + text::truncate(e.fields, rem_f, "…"));
+                    full_msg = msg_p + fld_p;
+                } else {
+                    var clip_m: str = text::truncate(e.message, body_w, "…");
+                    full_msg = text::highlight_query(clip_m, lv.query, [bor]msg_st, [bor]match_st, [bor]th.policy);
+                };
+            } else {
+                var clip_m: str = text::truncate(e.message, body_w, "…");
+                full_msg = text::highlight_query(clip_m, lv.query, [bor]msg_st, [bor]match_st, [bor]th.policy);
+            };
+            if (k > start_k) { out = out + "\n"; };
+            out = out + time_s + " " + lvl_s + " " + src_s + " " + full_msg;
+            k = k + 1;
+        };
+    };
+
+    var[mut] opts: box::FrameOpts = box::frame_opts();
+    opts.title = lv.title;
+    opts.width = lv.width;
+    opts.footer = std::fmt::int_to_str(count) + " records";
+    return box::frame(out, [bor]opts, th);
+};

@@ -1,0 +1,128 @@
+// Concurrent multi-progress transfer/job board with per-bar styles, OSC 44105 tones, bytes/speed/ETA, and overall summary.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+use box: loc = {"../box"};
+use spinner: loc = {"../spinner"};
+use progress: loc = {"../progress"};
+use event: loc = {"../event"};
+
+typ[exp] JobBar: rec = {
+    name: str,
+    done_bytes: int,
+    total_bytes: int,
+    elapsed_ms: int,
+    speed_bps: flt,
+    bar_style: int,
+    bar_theme: int,
+    tone_ansi: int,
+    spinner_preset: int,
+};
+
+typ[exp] MultiProgress: rec = {
+    title: str,
+    jobs: vec[JobBar],
+    frame: int,
+    width: int,
+    show_overall: bol,
+};
+
+fun[exp] job(name: str, done_bytes: int, total_bytes: int, elapsed_ms: int, speed_bps: flt, tone_ansi: int): JobBar = {
+    return {
+        name = name,
+        done_bytes = .max(0, done_bytes),
+        total_bytes = .max(1, total_bytes),
+        elapsed_ms = .max(0, elapsed_ms),
+        speed_bps = libcolr::math::max_flt(0.0, speed_bps),
+        bar_style = progress::STYLE_SMOOTH,
+        bar_theme = progress::BAR_THEME_NONE,
+        tone_ansi = tone_ansi,
+        spinner_preset = spinner::DOTS,
+    };
+};
+
+fun[exp] job_themed(name: str, done_bytes: int, total_bytes: int, elapsed_ms: int, speed_bps: flt, bar_theme: int): JobBar = {
+    var[mut] out: JobBar = job(name, done_bytes, total_bytes, elapsed_ms, speed_bps, 0 - 1);
+    out.bar_theme = bar_theme;
+    return out;
+};
+
+fun[exp] new(title: str, jobs: vec[JobBar]): MultiProgress = {
+    return { title = title, jobs = [mov]jobs, frame = 0, width = 72, show_overall = true };
+};
+
+fun[exp] tick(mp: MultiProgress): MultiProgress = {
+    var[mut] out: MultiProgress = mp;
+    out.frame = out.frame + 1;
+    return out;
+};
+
+fun[exp] update(mp: MultiProgress, ev: event::Event): MultiProgress = {
+    if (event::is_tick([bor]ev)) { return tick(mp); };
+    return mp;
+};
+
+pro[exp] view(mp[bor]: MultiProgress, th[bor]: theme::Theme): str = {
+    var n: int = .len(mp.jobs);
+    if (n == 0) { return theme::paint_muted(th, "(no active jobs)"); };
+    var inner_w: int = .max(48, mp.width - 4);
+    var name_w: int = 11;
+    var bar_w: int = .max(10, inner_w - name_w - 38);
+
+    var[mut] sum_done: int = 0;
+    var[mut] sum_tot: int = 0;
+    var[mut] sum_bps: flt = 0.0;
+    var[mut] done_jobs: int = 0;
+    var[mut] i: int = 0;
+    while (i < n) {
+        sum_done = sum_done + mp.jobs[i].done_bytes;
+        sum_tot = sum_tot + mp.jobs[i].total_bytes;
+        if (mp.jobs[i].done_bytes >= mp.jobs[i].total_bytes) { done_jobs = done_jobs + 1; }
+        else { sum_bps = sum_bps + mp.jobs[i].speed_bps; };
+        i = i + 1;
+    };
+
+    var[mut] out: str = "";
+    if (mp.show_overall) {
+        var ov_pct: flt = libcolr::math::clamp01(.int_to_flt(sum_done) / .int_to_flt(.max(1, sum_tot)));
+        var[mut] ov_p: progress::Progress = progress::set_percent(progress::new(bar_w), ov_pct);
+        ov_p = progress::with_label(ov_p, text::fit("Overall", name_w + 2, text::ALIGN_LEFT));
+        out = progress::view([bor]ov_p, th)
+        + "  " + theme::paint_accent(th, progress::format_speed(sum_bps))
+        + "\n" + theme::paint_border(th, text::repeat("─", inner_w));
+    };
+
+    i = 0;
+    while (i < n) {
+        var j: JobBar = [cln]mp.jobs[i];
+        var finished: bol = j.done_bytes >= j.total_bytes;
+        var[mut] lead: str = "";
+        if (finished) {
+            lead = theme::paint_fg_bold(th, th.ok, "✓");
+        } else {
+            var[mut] sp: spinner::Spinner = spinner::new(j.spinner_preset);
+            sp.frame = mp.frame + (i * 2);
+            if (j.tone_ansi >= 0) { sp = spinner::with_tone_ansi(sp, j.tone_ansi); };
+            lead = spinner::view([bor]sp, th);
+        };
+
+        var[mut] pb: progress::Progress = progress::new(bar_w);
+        pb = progress::with_transfer(pb, j.done_bytes, j.total_bytes, j.elapsed_ms, j.speed_bps);
+        if (j.tone_ansi >= 0) { pb = progress::with_tone_ansi(pb, j.tone_ansi); };
+        if (j.bar_theme != progress::BAR_THEME_NONE) { pb = progress::with_bar_theme(pb, j.bar_theme); }
+        else if (j.bar_style != progress::STYLE_SMOOTH) { pb = progress::with_style(pb, j.bar_style); };
+
+        if (.len(out) > 0) { out = out + "\n"; };
+        out = out + lead + " " + theme::paint_bold(th, text::fit(j.name, name_w, text::ALIGN_LEFT)) + " " + progress::view([bor]pb, th);
+        i = i + 1;
+    };
+
+    var[mut] opts: box::FrameOpts = box::frame_opts();
+    opts.title = mp.title;
+    opts.width = mp.width;
+    opts.gradient_title = true;
+    opts.footer = std::fmt::int_to_str(done_jobs) + "/" + std::fmt::int_to_str(n) + " complete • " + progress::format_bytes(sum_done) + " / " + progress::format_bytes(sum_tot);
+    return box::frame(out, [bor]opts, th);
+};

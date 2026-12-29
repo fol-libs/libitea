@@ -1,0 +1,133 @@
+// Statistical box-and-whisker distribution plot and hyperfine-style benchmark range comparator.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+use box: loc = {"../box"};
+
+typ[exp] BoxSeries: rec = {
+    label: str,
+    min_v: flt,
+    q1: flt,
+    median: flt,
+    q3: flt,
+    max_v: flt,
+    outliers: vec[flt],
+    delta_tag: str,
+};
+
+typ[exp] BoxPlot: rec = {
+    title: str,
+    series: vec[BoxSeries],
+    unit: str,
+    width: int,
+};
+
+fun[exp] series(label: str, min_v: flt, q1: flt, median: flt, q3: flt, max_v: flt, delta_tag: str): BoxSeries = {
+    return { label = label, min_v = min_v, q1 = q1, median = median, q3 = q3, max_v = max_v, outliers = {}, delta_tag = delta_tag };
+};
+
+fun[exp] with_outliers(s: BoxSeries, outs: vec[flt]): BoxSeries = {
+    var[mut] out: BoxSeries = s;
+    out.outliers = [mov]outs;
+    return out;
+};
+
+fun[exp] new(title: str, series_list: vec[BoxSeries], unit: str): BoxPlot = {
+    return { title = title, series = [mov]series_list, unit = unit, width = 66 };
+};
+
+fun has_outlier_at(outs[bor]: vec[flt], lo: flt, span: flt, plot_w: int, col_x: int): bol = {
+    var[mut] i: int = 0;
+    while (i < .len(outs)) {
+        var px: int = libcolr::math::clamp_int(.flt_to_int((((outs[i] - lo) / span) * .int_to_flt(plot_w - 1)) + 0.5), 0, plot_w - 1);
+        if (px == col_x) { return true; };
+        i = i + 1;
+    };
+    return false;
+};
+
+pro[exp] view(bp[bor]: BoxPlot, th[bor]: theme::Theme): str = {
+    var ns: int = .len(bp.series);
+    if (ns == 0) { return theme::paint_muted(th, "(no box series)"); };
+
+    var[mut] lo: flt = bp.series[0].min_v;
+    var[mut] hi: flt = bp.series[0].max_v;
+    var[mut] i: int = 0;
+    while (i < ns) {
+        if (bp.series[i].min_v < lo) { lo = bp.series[i].min_v; };
+        if (bp.series[i].max_v > hi) { hi = bp.series[i].max_v; };
+        var[mut] oi: int = 0;
+        while (oi < .len(bp.series[i].outliers)) {
+            if (bp.series[i].outliers[oi] < lo) { lo = bp.series[i].outliers[oi]; };
+            if (bp.series[i].outliers[oi] > hi) { hi = bp.series[i].outliers[oi]; };
+            oi = oi + 1;
+        };
+        i = i + 1;
+    };
+    var span: flt = libcolr::math::max_flt(0.001, hi - lo);
+    var inner_w: int = .max(42, bp.width - 4);
+    var lbl_w: int = 12;
+    var stat_w: int = 16;
+    var plot_w: int = .max(12, inner_w - lbl_w - stat_w - 4);
+
+    var[mut] out: str = "";
+    i = 0;
+    while (i < ns) {
+        var s: BoxSeries = [cln]bp.series[i];
+        var x_min: int = libcolr::math::clamp_int(.flt_to_int((((s.min_v - lo) / span) * .int_to_flt(plot_w - 1)) + 0.5), 0, plot_w - 1);
+        var x_q1: int = libcolr::math::clamp_int(.flt_to_int((((s.q1 - lo) / span) * .int_to_flt(plot_w - 1)) + 0.5), x_min, plot_w - 1);
+        var x_med: int = libcolr::math::clamp_int(.flt_to_int((((s.median - lo) / span) * .int_to_flt(plot_w - 1)) + 0.5), x_q1, plot_w - 1);
+        var x_q3: int = libcolr::math::clamp_int(.flt_to_int((((s.q3 - lo) / span) * .int_to_flt(plot_w - 1)) + 0.5), x_med, plot_w - 1);
+        var x_max: int = libcolr::math::clamp_int(.flt_to_int((((s.max_v - lo) / span) * .int_to_flt(plot_w - 1)) + 0.5), x_q3, plot_w - 1);
+
+        var ansi_i: int = (i % 5) + 2;
+        var[mut] track: str = "";
+        var[mut] x: int = 0;
+        while (x < plot_w) {
+            if (x == x_med) {
+                track = track + theme::paint_toned(th, ansi_i, 36, libcolr::TONE_MODE_OKLCH, true, "┃");
+            } else if (x == x_q1) {
+                track = track + theme::paint_toned(th, ansi_i, 74, libcolr::TONE_MODE_OKLCH, true, "▐");
+            } else if (x == x_q3) {
+                track = track + theme::paint_toned(th, ansi_i, 74, libcolr::TONE_MODE_OKLCH, true, "▌");
+            } else if (x > x_q1 and x < x_q3) {
+                track = track + theme::paint_toned(th, ansi_i, 92, libcolr::TONE_MODE_OKLCH, false, "█");
+            } else if (x == x_min) {
+                track = track + theme::paint_muted(th, "├");
+            } else if (x == x_max) {
+                track = track + theme::paint_muted(th, "┤");
+            } else if (x > x_min and x < x_max) {
+                track = track + theme::paint_border(th, "─");
+            } else if (has_outlier_at([bor]s.outliers, lo, span, plot_w, x)) {
+                track = track + theme::paint_warn(th, "◦");
+            } else {
+                track = track + " ";
+            };
+            x = x + 1;
+        };
+
+        var med_s: str = std::fmt::float_to_str(s.median, 1) + bp.unit;
+        var[mut] stat_s: str = med_s;
+        if (.len(s.delta_tag) > 0) { stat_s = med_s + " " + s.delta_tag; };
+        if (i > 0) { out = out + "\n"; };
+        out = out + theme::paint_bold(th, text::fit(s.label, lbl_w, text::ALIGN_LEFT))
+        + "  " + track + "  "
+        + theme::paint_muted(th, text::fit(stat_s, stat_w, text::ALIGN_RIGHT));
+        i = i + 1;
+    };
+
+    var lo_s: str = std::fmt::float_to_str(lo, 0) + bp.unit;
+    var hi_s: str = std::fmt::float_to_str(hi, 0) + bp.unit;
+    var ax_gap: int = .max(1, plot_w - text::width(lo_s) - text::width(hi_s));
+    out = out + "\n" + text::repeat(" ", lbl_w + 2) + theme::paint_border(th, text::repeat("─", plot_w))
+    + "\n" + text::repeat(" ", lbl_w + 2) + theme::paint_muted(th, lo_s + text::repeat(" ", ax_gap) + hi_s);
+
+    var[mut] opts: box::FrameOpts = box::frame_opts();
+    opts.title = bp.title;
+    opts.width = bp.width;
+    opts.gradient_title = true;
+    opts.footer = "├ whisker • ▐█┃█▌ Q1/med/Q3 • ◦ outlier";
+    return box::frame(out, [bor]opts, th);
+};

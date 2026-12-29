@@ -1,0 +1,107 @@
+// Cron expression field dissector with aligned pointers, plain-English summary, and 24-hour fire-tick ruler.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+use box: loc = {"../box"};
+
+typ[exp] CronField: rec = {
+    raw: str,
+    name: str,
+    meaning: str,
+};
+
+typ[exp] CronView: rec = {
+    title: str,
+    fields: vec[CronField],
+    summary: str,
+    next_run: str,
+    active_hours: vec[int],
+    width: int,
+};
+
+fun[exp] field(raw: str, name: str, meaning: str): CronField = {
+    return { raw = raw, name = name, meaning = meaning };
+};
+
+fun[exp] new(title: str, fields: vec[CronField], summary: str, next_run: str, active_hours: vec[int]): CronView = {
+    return {
+        title = title,
+        fields = [mov]fields,
+        summary = summary,
+        next_run = next_run,
+        active_hours = [mov]active_hours,
+        width = 62,
+    };
+};
+
+fun has_hour(hours[bor]: vec[int], h: int): bol = {
+    var[mut] i: int = 0;
+    while (i < .len(hours)) {
+        if (hours[i] == h) { return true; };
+        i = i + 1;
+    };
+    return false;
+};
+
+pro[exp] view(cv[bor]: CronView, th[bor]: theme::Theme): str = {
+    var nf: int = .len(cv.fields);
+    if (nf == 0) { return theme::paint_muted(th, "(empty cron)"); };
+    var slot_w: int = 8;
+
+    // Header labels + tokenized expression pills
+    var[mut] lbl_row: str = "";
+    var[mut] tok_row: str = "";
+    var[mut] i: int = 0;
+    while (i < nf) {
+        var f: CronField = [cln]cv.fields[i];
+        var ansi_i: int = (i % 5) + 2;
+        lbl_row = lbl_row + theme::paint_muted(th, text::fit(f.name, slot_w, text::ALIGN_CENTER));
+        var pill: str = theme::paint_toned_pill(th, ansi_i, 36, 216, libcolr::TONE_MODE_OKLCH, f.raw);
+        var pad_r: int = .max(1, slot_w - text::width(pill));
+        tok_row = tok_row + pill + text::repeat(" ", pad_r);
+        i = i + 1;
+    };
+
+    var[mut] out: str = lbl_row + "\n" + tok_row;
+    // Pointer tree from right-most field to left-most
+    var[mut] idx: int = nf - 1;
+    while (idx >= 0) {
+        var f: CronField = [cln]cv.fields[idx];
+        var ansi_i: int = (idx % 5) + 2;
+        var[mut] stems: str = "";
+        var[mut] k: int = 0;
+        while (k < idx) {
+            stems = stems + "  " + theme::paint_border(th, "│") + text::repeat(" ", slot_w - 3);
+            k = k + 1;
+        };
+        var arm_n: int = .max(2, ((nf - idx) * slot_w) - 4);
+        stems = stems + "  " + theme::paint_toned(th, ansi_i, 68, libcolr::TONE_MODE_OKLCH, false, "└" + text::repeat("─", arm_n))
+        + " " + theme::paint_toned(th, ansi_i, 62, libcolr::TONE_MODE_OKLCH, true, f.name)
+        + " " + theme::paint_muted(th, "(" + f.meaning + ")");
+        out = out + "\n" + stems;
+        idx = idx - 1;
+    };
+
+    // 24-hour fire-tick ruler
+    var[mut] ruler: str = theme::paint_muted(th, "24h: ");
+    var[mut] h: int = 0;
+    while (h < 24) {
+        if (has_hour([bor]cv.active_hours, h)) {
+            ruler = ruler + theme::paint_toned(th, 6, 54, libcolr::TONE_MODE_OKLCH, true, "┃");
+        } else {
+            ruler = ruler + theme::paint_border(th, "·");
+        };
+        h = h + 1;
+    };
+    ruler = ruler + "  " + theme::paint_muted(th, "00──06──12──18──24");
+    out = out + "\n\n" + theme::paint_bold(th, cv.summary) + "\n" + ruler;
+
+    var[mut] opts: box::FrameOpts = box::frame_opts();
+    opts.title = cv.title;
+    opts.width = cv.width;
+    opts.gradient_title = true;
+    opts.footer = "Next fire: " + cv.next_run;
+    return box::frame(out, [bor]opts, th);
+};

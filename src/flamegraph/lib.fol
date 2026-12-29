@@ -1,0 +1,151 @@
+// Icicle / Flamegraph call-stack profiler widget with 1/8-cell hairline gaps and warm OKLCH/OSC 44105 palette.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+use box: loc = {"../box"};
+
+typ[exp] Span: rec = {
+    name: str,
+    start_pct: flt,
+    width_pct: flt,
+    focused: bol,
+};
+
+typ[exp] FlameGraph: rec = {
+    title: str,
+    levels: vec[vec[Span]],
+    width: int,
+    use_osc_tone: bol,
+};
+
+fun[exp] span(name: str, start_pct: flt, width_pct: flt): Span = {
+    return { name = name, start_pct = start_pct, width_pct = width_pct, focused = false };
+};
+
+fun[exp] span_focused(name: str, start_pct: flt, width_pct: flt): Span = {
+    return { name = name, start_pct = start_pct, width_pct = width_pct, focused = true };
+};
+
+fun[exp] new(title: str, levels: vec[vec[Span]]): FlameGraph = {
+    return {
+        title = title,
+        levels = [mov]levels,
+        width = 64,
+        use_osc_tone = false,
+    };
+};
+
+fun hash_name(s: str): int = {
+    var[mut] h: int = 17;
+    var[mut] i: int = 0;
+    while (i < .len(s)) {
+        h = ((h * 31) + std::strn::byte_at(s, i)) % 10007;
+        i = i + 1;
+    };
+    return h;
+};
+
+fun flame_color(name: str, depth: int, focused: bol, use_osc_tone: bol, th[bor]: theme::Theme): libcolr::Color = {
+    if (focused) { return th.accent; };
+    var h: int = hash_name(name);
+    if (use_osc_tone) {
+        var ansi_i: int = 1;
+        if ((h + depth) % 3 == 1) { ansi_i = 3; }
+        else if ((h + depth) % 3 == 2) { ansi_i = 5; };
+        var tone_v: int = 72 + ((h % 7) * 14);
+        return theme::tone_color(ansi_i, tone_v, libcolr::TONE_MODE_OKLCH);
+    };
+    var hue: flt = 18.0 + .int_to_flt((h + (depth * 11)) % 42);
+    var lum: flt = 0.58 + (.int_to_flt(h % 5) * 0.035);
+    return libcolr::color_from_oklch({ l = lum, c = 0.16, h = hue });
+};
+
+pro[exp] view(fg[bor]: FlameGraph, th[bor]: theme::Theme): str = {
+    var nl: int = .len(fg.levels);
+    if (nl == 0) { return theme::paint_muted(th, "(no samples)"); };
+    var inner_w: int = .max(24, fg.width - 4);
+    var[mut] pol: libcolr::ColorPolicy = [cln]th.policy;
+    if (fg.use_osc_tone and pol.enabled and pol.profile != libcolr::PROFILE_NONE and not libcolr::caps_has_tones([bor]pol.caps)) {
+        pol.tone_fallback = libcolr::TONE_FALLBACK_BAKE_RGB;
+    };
+    var use_rgb: bol = pol.enabled and pol.profile != libcolr::PROFILE_NONE;
+    var[mut] sep_fg: libcolr::Color = th.surface_bg;
+    if (libcolr::color_is_default([bor]sep_fg)) { sep_fg = libcolr::color_rgb(17, 20, 28); };
+
+    var[mut] focus_info: str = "";
+    var[mut] out: str = "";
+    var[mut] d: int = 0;
+    while (d < nl) {
+        var[mut] row: str = "";
+        var[mut] cursor_x: int = 0;
+        var[mut] si: int = 0;
+        while (si < .len(fg.levels[d])) {
+            var sp: Span = [cln]fg.levels[d][si];
+            var x0: int = libcolr::math::clamp_int(.flt_to_int((sp.start_pct * .int_to_flt(inner_w)) + 0.5), 0, inner_w);
+            var x1: int = libcolr::math::clamp_int(.flt_to_int(((sp.start_pct + sp.width_pct) * .int_to_flt(inner_w)) + 0.5), x0, inner_w);
+            if (x0 > cursor_x) {
+                row = row + text::repeat(" ", x0 - cursor_x);
+                cursor_x = x0;
+            };
+            var sw: int = x1 - cursor_x;
+            if (sw > 0) {
+                if (sp.focused) {
+                    var pct_s: str = std::fmt::float_to_str(sp.width_pct * 100.0, 1) + "%";
+                    focus_info = sp.name + " (" + pct_s + ")";
+                };
+                var bg_c: libcolr::Color = flame_color(sp.name, d, sp.focused, fg.use_osc_tone, th);
+                var[mut] txt_c: libcolr::Color = libcolr::color_text_color(bg_c);
+                if (fg.use_osc_tone and not sp.focused) {
+                    txt_c = libcolr::color_rgb(15, 17, 22);
+                };
+                var[mut] label_part: str = "";
+                if (sw == 1) {
+                    label_part = " ";
+                } else if (sw <= 3) {
+                    label_part = text::fit(sp.name, sw - 1, text::ALIGN_LEFT);
+                } else {
+                    var pct_i: int = .flt_to_int((sp.width_pct * 100.0) + 0.5);
+                    var full_lbl: str = sp.name + " " + std::fmt::int_to_str(pct_i) + "%";
+                    if (text::width(full_lbl) <= sw - 1) {
+                        label_part = text::pad_right(full_lbl, sw - 1);
+                    } else {
+                        label_part = text::fit(sp.name, sw - 1, text::ALIGN_LEFT);
+                    };
+                };
+                if (use_rgb) {
+                    var sep_st: libcolr::Style = libcolr::style_fg_bg(sep_fg, bg_c);
+                    var body_base: libcolr::Style = libcolr::style_fg_bg(txt_c, bg_c);
+                    var[mut] body_st: libcolr::Style = body_base;
+                    if (sp.focused) { body_st = libcolr::style_with_attr([bor]body_base, libcolr::ATTR_BOLD, true); };
+                    if (sw == 1) {
+                        row = row + libcolr::style_paint_with([bor]sep_st, "▏", [bor]pol);
+                    } else {
+                        row = row + libcolr::style_paint_with([bor]sep_st, "▏", [bor]pol)
+                        + libcolr::style_paint_with([bor]body_st, label_part, [bor]pol);
+                    };
+                } else {
+                    if (sw == 1) { row = row + "|"; }
+                    else { row = row + "|" + label_part; };
+                };
+                cursor_x = x1;
+            };
+            si = si + 1;
+        };
+        if (d > 0) { out = out + "\n"; };
+        out = out + row;
+        d = d + 1;
+    };
+
+    var[mut] opts: box::FrameOpts = box::frame_opts();
+    opts.title = fg.title;
+    opts.width = fg.width;
+    opts.gradient_title = true;
+    if (.len(focus_info) > 0) {
+        opts.footer = "focus: " + focus_info;
+    } else {
+        opts.footer = std::fmt::int_to_str(nl) + " stack levels";
+    };
+    return box::frame(out, [bor]opts, th);
+};

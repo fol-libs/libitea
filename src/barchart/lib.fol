@@ -1,0 +1,179 @@
+// Horizontal and vertical bar charts with OKLCH palette coloring and fractional block precision.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+use box: loc = {"../box"};
+
+typ[exp] Bar: rec = {
+    label: str,
+    value: flt,
+    has_color: bol,
+    color: libcolr::Color,
+};
+
+typ[exp] BarChart: rec = {
+    title: str,
+    bars: vec[Bar],
+    width: int,
+    height: int,
+    horizontal: bol,
+    unit: str,
+    show_values: bol,
+};
+
+fun[exp] bar(label: str, value: flt): Bar = {
+    return { label = label, value = value, has_color = false, color = libcolr::color_default() };
+};
+
+fun[exp] bar_colored(label: str, value: flt, col: libcolr::Color): Bar = {
+    return { label = label, value = value, has_color = true, color = col };
+};
+
+fun[exp] new(title: str, bars: vec[Bar]): BarChart = {
+    return {
+        title = title,
+        bars = [mov]bars,
+        width = 52,
+        height = 6,
+        horizontal = true,
+        unit = "",
+        show_values = true,
+    };
+};
+
+fun partial_h(eighths: int): str = {
+    if (eighths <= 0) { return ""; };
+    if (eighths == 1) { return "▏"; };
+    if (eighths == 2) { return "▎"; };
+    if (eighths == 3) { return "▍"; };
+    if (eighths == 4) { return "▌"; };
+    if (eighths == 5) { return "▋"; };
+    if (eighths == 6) { return "▊"; };
+    if (eighths == 7) { return "▉"; };
+    return "█";
+};
+
+fun partial_v(eighths: int): str = {
+    if (eighths <= 0) { return " "; };
+    if (eighths == 1) { return "▁"; };
+    if (eighths == 2) { return "▂"; };
+    if (eighths == 3) { return "▃"; };
+    if (eighths == 4) { return "▄"; };
+    if (eighths == 5) { return "▅"; };
+    if (eighths == 6) { return "▆"; };
+    if (eighths == 7) { return "▇"; };
+    return "█";
+};
+
+fun bar_color_at(b[bor]: Bar, idx: int, total: int, th[bor]: theme::Theme): libcolr::Color = {
+    if (b.has_color) { return b.color; };
+    if (total <= 1) { return th.accent; };
+    var t: flt = .int_to_flt(idx) / .int_to_flt(total - 1);
+    return libcolr::gradient_sample([bor]th.grad_cool, t);
+};
+
+pro[exp] view(bc[bor]: BarChart, th[bor]: theme::Theme): str = {
+    var n: int = .len(bc.bars);
+    if (n == 0) {
+        return theme::paint_muted(th, "(empty chart)");
+    };
+    var[mut] max_v: flt = 0.000001;
+    var[mut] max_lbl: int = 4;
+    var[mut] i: int = 0;
+    while (i < n) {
+        if (bc.bars[i].value > max_v) { max_v = bc.bars[i].value; };
+        var lw: int = text::width(bc.bars[i].label);
+        if (lw > max_lbl) { max_lbl = lw; };
+        i = i + 1;
+    };
+
+    var use_track_bg: bol = th.policy.enabled and th.policy.profile != libcolr::PROFILE_NONE and not libcolr::color_is_default([bor]th.panel_bg);
+    var tbg: libcolr::Color = theme::track_bg(th);
+    var tbg_st: libcolr::Style = libcolr::style_bg(tbg);
+
+    var[mut] rows: vec[str] = {};
+    if (bc.horizontal) {
+        var val_col_w: int = 8;
+        var track_w: int = .max(8, bc.width - max_lbl - val_col_w - 8);
+        i = 0;
+        while (i < n) {
+            var b: Bar = [cln]bc.bars[i];
+            var col: libcolr::Color = bar_color_at([bor]b, i, n, th);
+            var ratio: flt = libcolr::math::max_flt(0.0, b.value) / max_v;
+            var[mut] bar_s: str = "";
+            if (use_track_bg) {
+                var e8: int = libcolr::math::clamp_int(.flt_to_int((ratio * .int_to_flt(track_w * 8)) + 0.5), 0, track_w * 8);
+                var full: int = e8 / 8;
+                var rem: int = e8 % 8;
+                var fill_st: libcolr::Style = libcolr::style_fg_bg(col, tbg);
+                var[mut] drawn: int = full;
+                if (full > 0) { bar_s = bar_s + theme::paint(th, [bor]fill_st, text::repeat("█", full)); };
+                if (rem > 0 and full < track_w) {
+                    bar_s = bar_s + theme::paint(th, [bor]fill_st, partial_h(rem));
+                    drawn = drawn + 1;
+                };
+                if (drawn < track_w) {
+                    bar_s = bar_s + theme::paint(th, [bor]tbg_st, text::repeat(" ", track_w - drawn));
+                };
+            } else {
+                var fill_w: int = libcolr::math::clamp_int(.flt_to_int((ratio * .int_to_flt(track_w)) + 0.5), 0, track_w);
+                if (fill_w > 0) { bar_s = bar_s + theme::paint_fg(th, col, text::repeat("━", fill_w)); };
+                if (fill_w < track_w) { bar_s = bar_s + theme::paint_muted(th, text::repeat("─", track_w - fill_w)); };
+            };
+            var lbl_s: str = theme::paint_text(th, text::pad_left(b.label, max_lbl));
+            var[mut] row: str = lbl_s + " " + theme::paint_border(th, "│") + " " + bar_s;
+            if (bc.show_values) {
+                var vs: str = text::pad_left(std::fmt::float_to_str(b.value, 1) + bc.unit, 6);
+                row = row + " " + theme::paint_muted(th, vs);
+            };
+            rows.push(row);
+            i = i + 1;
+        };
+    } else {
+        var h: int = .max(3, bc.height);
+        var col_w: int = .max(4, .min(8, max_lbl));
+        var[mut] r: int = h - 1;
+        while (r >= 0) {
+            var[mut] line: str = "";
+            i = 0;
+            while (i < n) {
+                if (i > 0) { line = line + " "; };
+                var b: Bar = [cln]bc.bars[i];
+                var col: libcolr::Color = bar_color_at([bor]b, i, n, th);
+                var e8: int = libcolr::math::clamp_int(.flt_to_int(((libcolr::math::max_flt(0.0, b.value) / max_v) * .int_to_flt(h * 8)) + 0.5), 0, h * 8);
+                var cell_e: int = libcolr::math::clamp_int(e8 - (r * 8), 0, 8);
+                if (cell_e > 0) {
+                    var g: str = partial_v(cell_e);
+                    line = line + theme::paint_fg(th, col, text::center(g + g, col_w));
+                } else {
+                    line = line + text::repeat(" ", col_w);
+                };
+                i = i + 1;
+            };
+            rows.push(line);
+            r = r - 1;
+        };
+        var[mut] axis: str = "";
+        var[mut] labels: str = "";
+        i = 0;
+        while (i < n) {
+            if (i > 0) {
+                axis = axis + "─";
+                labels = labels + " ";
+            };
+            axis = axis + text::repeat("─", col_w);
+            labels = labels + text::fit(bc.bars[i].label, col_w, text::ALIGN_CENTER);
+            i = i + 1;
+        };
+        rows.push(theme::paint_border(th, axis));
+        rows.push(theme::paint_muted(th, labels));
+    };
+
+    var[mut] opts: box::FrameOpts = box::frame_opts();
+    opts.title = bc.title;
+    opts.width = bc.width;
+    opts.gradient_title = true;
+    return box::frame(text::join_lines([bor]rows), [bor]opts, th);
+};

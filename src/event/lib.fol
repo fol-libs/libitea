@@ -1,0 +1,140 @@
+// Pure widget input event and key constants.
+
+use std: pkg = {"std"};
+
+con[exp] EV_NONE: int = 0;
+con[exp] EV_KEY: int = 1;
+con[exp] EV_CHAR: int = 2;
+con[exp] EV_TICK: int = 3;
+con[exp] EV_PASTE: int = 4;
+
+con[exp] KEY_NONE: int = 0;
+con[exp] KEY_UP: int = 1;
+con[exp] KEY_DOWN: int = 2;
+con[exp] KEY_LEFT: int = 3;
+con[exp] KEY_RIGHT: int = 4;
+con[exp] KEY_ENTER: int = 5;
+con[exp] KEY_ESC: int = 6;
+con[exp] KEY_TAB: int = 7;
+con[exp] KEY_BACKTAB: int = 8;
+con[exp] KEY_SPACE: int = 9;
+con[exp] KEY_BACKSPACE: int = 10;
+con[exp] KEY_DELETE: int = 11;
+con[exp] KEY_HOME: int = 12;
+con[exp] KEY_END: int = 13;
+con[exp] KEY_PGUP: int = 14;
+con[exp] KEY_PGDN: int = 15;
+con[exp] KEY_CTRL_A: int = 16;
+con[exp] KEY_CTRL_C: int = 17;
+con[exp] KEY_CTRL_D: int = 18;
+con[exp] KEY_CTRL_E: int = 19;
+con[exp] KEY_CTRL_K: int = 20;
+con[exp] KEY_CTRL_U: int = 21;
+con[exp] KEY_CTRL_W: int = 22;
+
+typ[exp] Event: rec = {
+    kind: int,
+    key: int,
+    ch: str,
+    dt_ms: int,
+};
+
+fun[exp] none(): Event = {
+    return { kind = EV_NONE, key = KEY_NONE, ch = "", dt_ms = 0 };
+};
+
+fun[exp] key(k: int): Event = {
+    return { kind = EV_KEY, key = k, ch = "", dt_ms = 0 };
+};
+
+fun[exp] char_ev(s: str): Event = {
+    return { kind = EV_CHAR, key = KEY_NONE, ch = s, dt_ms = 0 };
+};
+
+fun[exp] tick(dt_ms: int): Event = {
+    return { kind = EV_TICK, key = KEY_NONE, ch = "", dt_ms = dt_ms };
+};
+
+fun[exp] paste(s: str): Event = {
+    return { kind = EV_PASTE, key = KEY_NONE, ch = s, dt_ms = 0 };
+};
+
+fun[exp] is_key(ev[bor]: Event, k: int): bol = {
+    return ev.kind == EV_KEY and ev.key == k;
+};
+
+fun[exp] is_char(ev[bor]: Event): bol = {
+    return ev.kind == EV_CHAR and .len(ev.ch) > 0;
+};
+
+fun[exp] is_char_eq(ev[bor]: Event, s: str): bol = {
+    return ev.kind == EV_CHAR and ev.ch == s;
+};
+
+fun[exp] is_tick(ev[bor]: Event): bol = {
+    return ev.kind == EV_TICK;
+};
+
+fun[exp] is_paste(ev[bor]: Event): bol = {
+    return ev.kind == EV_PASTE and .len(ev.ch) > 0;
+};
+
+fun[exp] is_up(ev[bor]: Event): bol = {
+    return is_key(ev, KEY_UP) or is_char_eq(ev, "k");
+};
+
+fun[exp] is_down(ev[bor]: Event): bol = {
+    return is_key(ev, KEY_DOWN) or is_char_eq(ev, "j");
+};
+
+fun[exp] is_left(ev[bor]: Event): bol = {
+    return is_key(ev, KEY_LEFT) or is_char_eq(ev, "h");
+};
+
+fun[exp] is_right(ev[bor]: Event): bol = {
+    return is_key(ev, KEY_RIGHT) or is_char_eq(ev, "l");
+};
+
+fun[exp] is_enter(ev[bor]: Event): bol = {
+    return is_key(ev, KEY_ENTER);
+};
+
+fun[exp] is_esc(ev[bor]: Event): bol = {
+    return is_key(ev, KEY_ESC);
+};
+
+fun[exp] is_space(ev[bor]: Event): bol = {
+    return is_key(ev, KEY_SPACE) or is_char_eq(ev, " ");
+};
+
+fun[exp] is_tab(ev[bor]: Event): bol = {
+    return is_key(ev, KEY_TAB);
+};
+
+fun[exp] is_backtab(ev[bor]: Event): bol = {
+    return is_key(ev, KEY_BACKTAB);
+};
+
+fun[exp] is_backspace(ev[bor]: Event): bol = {
+    return is_key(ev, KEY_BACKSPACE);
+};
+
+fun[exp] is_delete(ev[bor]: Event): bol = {
+    return is_key(ev, KEY_DELETE);
+};
+
+fun[exp] is_home(ev[bor]: Event): bol = {
+    return is_key(ev, KEY_HOME) or is_key(ev, KEY_CTRL_A);
+};
+
+fun[exp] is_end(ev[bor]: Event): bol = {
+    return is_key(ev, KEY_END) or is_key(ev, KEY_CTRL_E);
+};
+
+fun[exp] is_pgup(ev[bor]: Event): bol = {
+    return is_key(ev, KEY_PGUP);
+};
+
+fun[exp] is_pgdn(ev[bor]: Event): bol = {
+    return is_key(ev, KEY_PGDN);
+};

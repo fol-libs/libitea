@@ -1,107 +1,36 @@
 # libitea
 
-A bubbletea-style terminal UI library for [FOL](../fol) — the Elm
-architecture in a language with real ownership. In the family line of
-[bubbletea](https://github.com/charmbracelet/bubbletea) (Go) and
-[bobabrew](https://github.com/bresilla/bobabrew) (Nim).
+Pure-FOL styled ANSI widget library powered by [libcolr](https://github.com/fol-libs/libcolr).
 
-One `build.fol` at the root defines the library (`src/`), tests (`test/`), and
-every example (`examples/`), cargo style.
+`libitea` focuses exclusively on composable, pure-state widgets and ANSI string rendering — independent of any terminal engine or layout manager (`libftui` owns full-screen cells, input loops, and pane layouts; `libcolr` owns color science and OSC 44xxx styling).
 
-## The shape of a program
+## Powered by `libcolr`
 
-A model record, an update step fed by messages, a view that renders one
-frame. FOL's processor pillar is the event loop: spawn the library's
-key-reader and ticker tasks, then `select` over their channels.
+- **OSC 44105 Dynamic Palette Tones & Gradients**: `theme::policy_smart()`, `theme::tone_color`, `theme::paint_toned`, `theme::paint_toned_pill`, `text::tone_gradient_text`, `text::dual_tone_gradient`, `progress::with_tone_ansi`, `digits::with_tone_ansi`, `toneramp` studio — emit live terminal-adaptive OKLCH/OKLab tones on `color0..color255` with automatic `TONE_FALLBACK_BAKE_RGB` fallback.
+- **OSC 44101 Per-Cell Opacity & OSC 44100 Namespaces**: `theme::paint_glass_pill`, `theme::paint_ghost`, `theme_glass`, `theme_with_ns`.
+- **Perceptual OKLCH themes, gradient borders & contrast**: `theme_dark`, `theme_light`, `theme_tokyo_night`, `theme_catppuccin`, `theme_nord`, `theme_from_seed`, `distinct_palette`, `box` `gradient_border` / `fill_bg` / `shadow`, SGR `4:3` curly & `4:5` dashed underlines, and OSC 8 hyperlinks.
 
-```fol
-var keys: chn[int];
-var ticks: chn[int];
-[>]libitea::key::feed(keys);
-[>]libitea::key::feed_ticks(ticks, 60, 80);
-loop (running) {
-    select {
-        when keys as pressed { /* update on input */ }
-        when ticks as beat { /* update on time */ }
-    };
-}
-```
+## Modules (4 Foundations + 90 Widgets)
 
-## Namespaces
-
-| namespace | what it gives you |
+| Category | Namespaces |
 | --- | --- |
-| `libitea` | `Msg`, screen control (alt screen, clear, cursor), `nl()` |
-| `libitea::key` | decoded input: arrows, home/end, pgup/pgdn, del, F1-F4, ctrl codes; `feed`/`feed_ticks` event tasks |
-| `libitea::text` | ANSI-aware width, pad/center, repeat, line access |
-| `libitea::style` | bold/dim/italic/underline/reverse/strike, 16-color + 256-color fg/bg |
-| `libitea::layout` | borders (normal/rounded/thick/double/ascii), horizontal/vertical joins |
-| `libitea::spin` | spinner widget (dots/line/arc) |
-| `libitea::progress` | progress bar |
-| `libitea::input` | single-line text input with cursor |
-| `libitea::list` | pick list |
-| `libitea::viewport` | scroll window with status line |
-| `libitea::pager` | page dots |
-| `libitea::stopwatch` / `libitea::timer` | elapsed / countdown |
-| `libitea::keymap` | key bindings with help text |
-| `libitea::table` | column table with row cursor |
-| `libitea::textarea` | multi-line editor |
-| `libitea::compose` | block compositing (`place`, `fill`) |
-| `libitea::profile` | color-profile detection (none/16/256/truecolor) |
-| `libitea::render` | line-diff renderer (repaint only changed lines) |
-| `libitea::filepicker` | directory browser |
-| `libitea::md` | compact Markdown styler |
-| `libitea::caps` | zero-latency `$TERM_EXT_OSC` & modern terminal capability detection |
-| `libitea::osc` | OSC framing, Synchronized Output (`?2026`), reply parsing, standard/Kitty OSCs + `term` 44xxx (`44000`/`44001`/`44100`/`44400`/`44401`) |
-| `libitea::layer` | full OSC `44200–44204` v2 multi-layer GPU compositor (`LayerCfg`, `DoubleLayer`, hit-testing, native animations) |
-| `libitea::border` | OSC `44103` per-cell pixel borders (layer-bound) |
-| `libitea::canvas` | OSC `44300` GPU vector primitives (gradient rects, rings, circles, lines, shadows) |
-| `libitea::gfx` | Kitty Graphics Protocol (`APC G`, automatic 4096-byte chunked PNG/file/RGBA) |
-| `libitea::ui` | GPU-native `Modal`, `Toast`, `Drawer`, `ScrollBox`, and `Card` with plain-terminal fallback |
+| **Foundations** | `event`, `theme`, `text`, `box` |
+| **Spinners, Loaders & Progress** | `spinner` (48 presets + echo/cli-spinners), `progress` (6 echo styles + 5 themes + bytes/speed/ETA), `loader` (6 kinetic multi-cell loaders), `tasklist`, `multiprogress`, `stepflow`, `banner` |
+| **Bubbles Core** | `input`, `textarea`, `list`, `table`, `viewport`, `paginator`, `filepicker`, `help`, `timer`, `stopwatch`, `markdown` |
+| **Form Controls & Pickers** | `button`, `checkbox`, `radio`, `toggle`, `dropdown`, `slider`, `rangeslider`, `otpinput`, `colorwheel`, `cronview`, `tabs`, `rating`, `taginput`, `spinbox`, `menu`, `wizard` |
+| **Data Visualization & Audio** | `gauge`, `sparkline`, `barchart`, `lineplot`, `heatmap`, `meter`, `donut`, `kpi`, `flamegraph`, `gantt`, `funnel`, `radar`, `scatter`, `candlestick`, `histogram`, `boxplot`, `treemap`, `bullet` (+ `Waffle`), `waterfall`, `spectrum` (+ `VuMeter`, `Oscilloscope`), `monitor` |
+| **Workflow & Navigation** | `breadcrumb`, `stepper`, `accordion`, `timeline`, `kanban`, `calendar` |
+| **AI Agents, DevTools, Optics & Clocks** | `badge`, `card`, `alert`, `toast`, `modal`, `tree`, `palette`, `diff`, `codeview`, `logview`, `diagnostic`, `flowchart` (+ `Sequence`), `reqbar` (+ `JwtView`, `FlowMirror`), `bigtext`, `digits`, `statusbar`, `skeleton`, `kv`, `toneramp`, `chat`, `tokenbar`, `approval`, `agenttree`, `whichkey`, `hexdump`, `jsonview`, `gitgraph`, `qrcode` (+ `Barcode`, `SysFetch`), `worldclock` (+ `AnalogClock`, `WeatherCard`) |
 
-`libitea::render` diffs at cell granularity (changed spans repaint in place);
-`libitea::key` decodes legacy CSI, kitty CSI-u (keyboard-enhancement
-protocol), SGR mouse, bracketed paste, and focus reporting; the core adds
-cursor shapes (DECSCUSR) and OSC default-color control.
-
-## Examples & Commands
-
-Seventy of them — every example in bobabrew's suite has a counterpart here
-(same name or a direct equivalent), from `simple` and `hello` through
-`doom_fire`, `split_editors`, `package_manager`, `chat`, `exec`, `http`,
-and `tui_daemon_combo`.
-
-Requires the [FOL](https://github.com/fol-lang/fol) toolchain (provided by
-`flake.nix`). Build recipes live in `.make.lua` for
-[oslo](https://github.com/termworks/oslo):
+## Commands
 
 ```sh
-oslo make build                 # library + all 70 examples -> .fol/install/
-oslo make run --step counter    # run a single example (default: hello)
-oslo make test                  # run the test suite
-oslo make check                 # typecheck and verify proofs
-oslo make verify                # fmt-check + check + test
+oslo make verify                   # fmt-check + check + test
+oslo make build                    # build library + examples
+oslo make run                      # interactive 15-page gallery wiring all 90 widgets (Tab/Shift+Tab)
+oslo make run --step showcase      # static widget gallery
+oslo make run --step forms         # form controls gallery
+oslo make run --step dashboard     # telemetry & charts dashboard
+oslo make run --step themes        # OKLCH presets, seed, OSC 44xxx & plain themes
+oslo make run --step audit         # per-widget visual audit sheets (LIBITEA_SHEET=1..16)
 ```
-
-Or invoke `fol` directly:
-
-```sh
-fol code --profile release build
-fol code run --step counter
-fol code test
-```
-
-## Status
-
-Everything bobabrew's feature surface covers that FOL can express today:
-raw mode and alt screen; a line-diff renderer; key decoding through
-escape sequences, alt-combos, SGR mouse, bracketed paste, and focus
-reporting; resize watching; wide-character text shaping, word wrap, and
-compositing; styling through truecolor with color-profile detection;
-thirteen widgets including table, textarea, filtered lists, and a file
-picker; a compact Markdown styler; and `std::env`/`std::shell`/
-`std::dir_list`/`std::read_file` underneath — across twenty-eight
-examples. The `program` example shows the Model-Update-View pattern with the runner
-loop delimited; a generic library `Program` awaits FOL cross-package
-generics, tracked in `PLAN.md` alongside SIGWINCH (polling covers resize
-today, by the runtime's zero-dependency design).

@@ -1,0 +1,155 @@
+// HTTP Request bar (posting/ATAC), color-segmented JWT claims inspector (jwt-ui), and mirrored TX/RX flow strip (bandwhich).
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+use box: loc = {"../box"};
+
+typ[exp] ReqBar: rec = {
+    method: str,
+    url: str,
+    status_code: int,
+    status_text: str,
+    elapsed_ms: int,
+    size_str: str,
+    width: int,
+};
+
+typ[exp] JwtView: rec = {
+    alg: str,
+    verified: bol,
+    expires_in: str,
+    raw_hdr: str,
+    raw_pay: str,
+    raw_sig: str,
+    claims: vec[str],
+    width: int,
+};
+
+typ[exp] FlowRow: rec = {
+    label: str,
+    tx_val: flt,
+    rx_val: flt,
+    tx_str: str,
+    rx_str: str,
+};
+
+typ[exp] FlowMirror: rec = {
+    title: str,
+    left_title: str,
+    right_title: str,
+    rows: vec[FlowRow],
+    width: int,
+};
+
+fun[exp] new_req(method: str, url: str, status_code: int, status_text: str, elapsed_ms: int, size_str: str): ReqBar = {
+    return { method = method, url = url, status_code = status_code, status_text = status_text, elapsed_ms = elapsed_ms, size_str = size_str, width = 76 };
+};
+
+fun[exp] new_jwt(alg: str, verified: bol, expires_in: str, raw_hdr: str, raw_pay: str, raw_sig: str, claims: vec[str]): JwtView = {
+    return { alg = alg, verified = verified, expires_in = expires_in, raw_hdr = raw_hdr, raw_pay = raw_pay, raw_sig = raw_sig, claims = [mov]claims, width = 62 };
+};
+
+fun[exp] flow_row(label: str, tx_val: flt, rx_val: flt, tx_str: str, rx_str: str): FlowRow = {
+    return { label = label, tx_val = libcolr::math::max_flt(0.0, tx_val), rx_val = libcolr::math::max_flt(0.0, rx_val), tx_str = tx_str, rx_str = rx_str };
+};
+
+fun[exp] new_flow(title: str, left_title: str, right_title: str, rows: vec[FlowRow]): FlowMirror = {
+    return { title = title, left_title = left_title, right_title = right_title, rows = [mov]rows, width = 66 };
+};
+
+pro[exp] view_req(rb[bor]: ReqBar, th[bor]: theme::Theme): str = {
+    var[mut] m_ansi: int = 2;
+    if (rb.method == "POST") { m_ansi = 3; }
+    else if (rb.method == "PUT" or rb.method == "PATCH") { m_ansi = 4; }
+    else if (rb.method == "DELETE") { m_ansi = 1; };
+
+    var m_pill: str = theme::paint_toned_pill(th, m_ansi, 30, 212, libcolr::TONE_MODE_OKLCH, rb.method + " ▾");
+    var[mut] s_ansi: int = 2;
+    if (rb.status_code >= 400) { s_ansi = 1; }
+    else if (rb.status_code >= 300) { s_ansi = 3; };
+    var resp_s: str = std::fmt::int_to_str(rb.status_code) + " " + rb.status_text;
+    var r_pill: str = theme::paint_toned_pill(th, s_ansi, 30, 212, libcolr::TONE_MODE_OKLCH, resp_s);
+    var meta_s: str = theme::paint_muted(th, std::fmt::int_to_str(rb.elapsed_ms) + "ms · " + rb.size_str);
+
+    var inner_w: int = .max(44, rb.width - 4);
+    var url_w: int = .max(12, inner_w - text::width(m_pill) - text::width(r_pill) - text::width(meta_s) - 7);
+    var body: str = m_pill + theme::paint_border(th, " │ ")
+    + theme::paint_text(th, text::fit(rb.url, url_w, text::ALIGN_LEFT))
+    + theme::paint_border(th, " │ ")
+    + r_pill + " " + meta_s;
+
+    var[mut] opts: box::FrameOpts = box::frame_opts();
+    opts.width = rb.width;
+    opts.focused = true;
+    return box::frame(body, [bor]opts, th);
+};
+
+pro[exp] view_jwt(jv[bor]: JwtView, th[bor]: theme::Theme): str = {
+    var v_pill: str = theme::paint_toned_pill(th, 2, 32, 214, libcolr::TONE_MODE_OKLCH, "✓ VERIFIED");
+    var[mut] vp: str = v_pill;
+    if (not jv.verified) { vp = theme::paint_toned_pill(th, 1, 32, 214, libcolr::TONE_MODE_OKLCH, "✗ INVALID"); };
+    var hdr_bar: str = theme::paint_toned_pill(th, 4, 34, 216, libcolr::TONE_MODE_OKLCH, jv.alg)
+    + " " + vp + " " + theme::paint_muted(th, "exp: " + jv.expires_in);
+    var tok_ribbon: str = theme::paint_toned(th, 1, 66, libcolr::TONE_MODE_OKLCH, false, jv.raw_hdr)
+    + theme::paint_border(th, ".")
+    + theme::paint_toned(th, 5, 66, libcolr::TONE_MODE_OKLCH, false, jv.raw_pay)
+    + theme::paint_border(th, ".")
+    + theme::paint_toned(th, 6, 66, libcolr::TONE_MODE_OKLCH, false, jv.raw_sig);
+
+    var[mut] out: str = hdr_bar + "\n" + tok_ribbon + "\n" + theme::paint_border(th, text::repeat("─", .max(20, jv.width - 4)));
+    var[mut] i: int = 0;
+    while (i < .len(jv.claims)) {
+        out = out + "\n" + theme::paint_text(th, jv.claims[i]);
+        i = i + 1;
+    };
+    var[mut] opts: box::FrameOpts = box::frame_opts();
+    opts.title = "JWT Inspector";
+    opts.width = jv.width;
+    opts.gradient_title = true;
+    return box::frame(out, [bor]opts, th);
+};
+
+pro[exp] view_flow_mirror(fm[bor]: FlowMirror, th[bor]: theme::Theme): str = {
+    var nr: int = .len(fm.rows);
+    if (nr == 0) { return theme::paint_muted(th, "(no flows)"); };
+    var[mut] max_v: flt = 1.0;
+    var[mut] i: int = 0;
+    while (i < nr) {
+        if (fm.rows[i].tx_val > max_v) { max_v = fm.rows[i].tx_val; };
+        if (fm.rows[i].rx_val > max_v) { max_v = fm.rows[i].rx_val; };
+        i = i + 1;
+    };
+
+    var inner_w: int = .max(46, fm.width - 4);
+    var lbl_w: int = 14;
+    var num_w: int = 9;
+    var side_w: int = .max(6, (inner_w - lbl_w - (num_w * 2) - 5) / 2);
+
+    var hdr: str = theme::paint_title(th, text::fit("Socket", lbl_w, text::ALIGN_LEFT))
+    + "  " + theme::paint_toned(th, 5, 68, libcolr::TONE_MODE_OKLCH, true, text::pad_left(fm.left_title + " ◄", num_w + side_w))
+    + theme::paint_border(th, "│")
+    + theme::paint_toned(th, 6, 68, libcolr::TONE_MODE_OKLCH, true, text::pad_right("► " + fm.right_title, num_w + side_w));
+
+    var[mut] out: str = hdr + "\n" + theme::paint_border(th, text::repeat("─", inner_w));
+    i = 0;
+    while (i < nr) {
+        var r: FlowRow = [cln]fm.rows[i];
+        var tx_c: int = libcolr::math::clamp_int(.flt_to_int(((r.tx_val / max_v) * .int_to_flt(side_w)) + 0.5), 0, side_w);
+        var rx_c: int = libcolr::math::clamp_int(.flt_to_int(((r.rx_val / max_v) * .int_to_flt(side_w)) + 0.5), 0, side_w);
+        var tx_bar: str = text::repeat(" ", side_w - tx_c) + theme::paint_toned(th, 5, 72, libcolr::TONE_MODE_OKLCH, false, text::repeat("█", tx_c));
+        var rx_bar: str = theme::paint_toned(th, 6, 72, libcolr::TONE_MODE_OKLCH, false, text::repeat("█", rx_c)) + text::repeat(" ", side_w - rx_c);
+        out = out + "\n" + theme::paint_bold(th, text::fit(r.label, lbl_w, text::ALIGN_LEFT))
+        + "  " + theme::paint_muted(th, text::pad_left(r.tx_str, num_w)) + " " + tx_bar
+        + theme::paint_border(th, "│")
+        + rx_bar + " " + theme::paint_muted(th, text::pad_right(r.rx_str, num_w));
+        i = i + 1;
+    };
+
+    var[mut] opts: box::FrameOpts = box::frame_opts();
+    opts.title = fm.title;
+    opts.width = fm.width;
+    opts.gradient_title = true;
+    return box::frame(out, [bor]opts, th);
+};

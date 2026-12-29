@@ -1,52 +1,84 @@
-// Stopwatch: elapsed wall-clock time, start/stop/reset.
+// Elapsed stopwatch widget with lap splits and formatted readout.
 
 use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use timer: loc = {"../timer"};
+use event: loc = {"../event"};
 
-typ[exp] Stopwatch: rec = { started_ms: int, banked_ms: int, running: bol };
+typ[exp] Stopwatch: rec = {
+    elapsed_ms: int,
+    running: bol,
+    laps: vec[int],
+    label: str,
+};
 
 fun[exp] new(): Stopwatch = {
-    return { started_ms = 0, banked_ms = 0, running = false };
+    return { elapsed_ms = 0, running = true, laps = {}, label = "" };
 };
 
-pro[exp] start(watch: Stopwatch): Stopwatch = {
-    if ([cpy]watch.running) {
-        return [mov]watch;
-    }
-    return { started_ms = std::time::now_ms(), banked_ms = [cpy]watch.banked_ms, running = true };
+fun[exp] with_label(sw: Stopwatch, label: str): Stopwatch = {
+    var[mut] out: Stopwatch = sw;
+    out.label = label;
+    return out;
 };
 
-pro[exp] stop(watch: Stopwatch): Stopwatch = {
-    if ([cpy]watch.running) {
-        var grown: int = [cpy]watch.banked_ms + std::time::now_ms() - [cpy]watch.started_ms;
-        return { started_ms = 0, banked_ms = grown, running = false };
-    }
-    return [mov]watch;
+fun[exp] start(sw: Stopwatch): Stopwatch = { var[mut] out: Stopwatch = sw; out.running = true; return out; };
+fun[exp] stop(sw: Stopwatch): Stopwatch = { var[mut] out: Stopwatch = sw; out.running = false; return out; };
+fun[exp] toggle(sw: Stopwatch): Stopwatch = { var[mut] out: Stopwatch = sw; out.running = not out.running; return out; };
+
+fun[exp] reset(sw: Stopwatch): Stopwatch = {
+    var[mut] out: Stopwatch = sw;
+    out.elapsed_ms = 0;
+    out.laps.clear();
+    return out;
 };
 
-fun[exp] reset(): Stopwatch = {
-    return new();
+fun[exp] lap(sw: Stopwatch): Stopwatch = {
+    var[mut] out: Stopwatch = sw;
+    out.laps.push(out.elapsed_ms);
+    return out;
 };
 
-pro[exp] elapsed_ms(watch[bor]: Stopwatch): int = {
-    if (watch.running) {
-        return watch.banked_ms + std::time::now_ms() - watch.started_ms;
-    }
-    return watch.banked_ms;
+fun[exp] tick(sw: Stopwatch, dt_ms: int): Stopwatch = {
+    if (not sw.running) { return sw; };
+    var[mut] out: Stopwatch = sw;
+    out.elapsed_ms = out.elapsed_ms + .max(0, dt_ms);
+    return out;
 };
 
-// "M:SS.d" rendering of the elapsed time.
-pro[exp] view(watch[bor]: Stopwatch): str = {
-    var total: int = elapsed_ms(watch);
-    var minutes: int = total / 60000;
-    var seconds: int = total % 60000 / 1000;
-    var tenths: int = total % 1000 / 100;
-    var[mut] second_text: str = std::fmt::int_to_str(seconds);
-    if (seconds < 10) {
-        second_text = "0" + second_text;
-    }
-    return std::fmt::int_to_str(minutes) + ":" + second_text + "." + std::fmt::int_to_str(tenths);
+fun[exp] update(sw: Stopwatch, ev: event::Event): Stopwatch = {
+    if (event::is_tick([bor]ev)) { return tick(sw, ev.dt_ms); };
+    if (event::is_space([bor]ev)) { return toggle(sw); };
+    if (event::is_char_eq([bor]ev, "l")) { return lap(sw); };
+    return sw;
 };
 
-fun[exp] is_running(watch[bor]: Stopwatch): bol = {
-    return watch.running;
+pro[exp] view(sw[bor]: Stopwatch, th[bor]: theme::Theme): str = {
+    var[mut] icon: str = "▸ ";
+    var[mut] col: libcolr::Color = th.accent;
+    if (not sw.running) {
+        icon = "‖ ";
+        col = th.muted_fg;
+    };
+    var[mut] out: str = "";
+    if (.len(sw.label) > 0) {
+        out = theme::paint_muted(th, sw.label + " ");
+    };
+    out = out + theme::paint_fg_bold(th, col, icon + timer::format_ms(sw.elapsed_ms));
+    var nl: int = .len(sw.laps);
+    if (nl > 0) {
+        var[mut] i: int = 0;
+        var[mut] prev_ms: int = 0;
+        while (i < nl) {
+            var split: int = sw.laps[i] - prev_ms;
+            prev_ms = sw.laps[i];
+            out = out + "\n  "
+            + theme::paint_muted(th, "#" + std::fmt::int_to_str(i + 1))
+            + " " + theme::paint_text(th, timer::format_ms(sw.laps[i]))
+            + " " + theme::paint_info(th, "(+" + timer::format_ms(split) + ")");
+            i = i + 1;
+        };
+    };
+    return out;
 };

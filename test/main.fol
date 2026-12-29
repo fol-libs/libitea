@@ -1,157 +1,738 @@
+// Comprehensive test suite covering all libitea foundations and 28 widgets.
+
 use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
 use libitea: loc = {"../src"};
 
-pro[] expect_true(label: str, ok: bol): int = {
-    when(ok) {
-        case(true) {
-            std::io::echo_str("ok   " + label);
-            return 0;
-        }
-        * {
-            std::io::echo_str("FAIL " + label);
-            return 1;
-        }
-    }
+pro[] expect(label: str, ok: bol): int = {
+    if (ok) {
+        std::io::echo_str("ok   " + label);
+        return 0;
+    };
+    std::io::echo_str("FAIL " + label);
+    return 1;
+};
+
+pro[] test_foundations(): int = {
+    var[mut] bad: int = 0;
+    var th: libitea::theme::Theme = libitea::theme::theme_dark();
+    var th_plain: libitea::theme::Theme = libitea::theme::theme_with_policy(libitea::theme::theme_dark(), libcolr::policy_plain());
+    var th_seed: libitea::theme::Theme = libitea::theme::theme_from_seed(libcolr::color_rgb(236, 72, 153), true);
+    var th_toned: libitea::theme::Theme = libitea::theme::theme_ansi_toned(5);
+    var th_glass: libitea::theme::Theme = libitea::theme::theme_glass(libitea::theme::theme_dark(), 80);
+    var th_ns: libitea::theme::Theme = libitea::theme::theme_with_ns(libitea::theme::theme_dark(), 4);
+
+    bad = bad + expect("version constant", libitea::VERSION == "0.7.0");
+    bad = bad + expect("seed theme enforces readable WCAG contrast", libcolr::color_contrast_ratio(th_seed.surface_bg, th_seed.accent) >= 4.5);
+    bad = bad + expect("plain policy emits zero escape codes", not std::strn::contains(libitea::theme::paint_accent([bor]th_plain, "hi"), "\e"));
+    bad = bad + expect("ansi toned theme emits OSC 44105 inline tone", std::strn::contains(libitea::theme::paint_accent([bor]th_toned, "hi"), "35:82"));
+    bad = bad + expect("glass theme emits OSC 44101 opacity", std::strn::contains(libitea::theme::paint_panel([bor]th_glass, "hi"), "44101;use;"));
+    bad = bad + expect("ns theme emits OSC 44100 palette namespace", std::strn::contains(libitea::theme::paint_accent([bor]th_ns, "hi"), "44100;use;4"));
+    bad = bad + expect("curly error underline emits SGR 4:3", std::strn::contains(libitea::theme::paint_curly_err([bor]th, "oops"), "4:3"));
+    var info_st: libcolr::Style = th.info_style;
+    bad = bad + expect("OSC 8 hyperlink emitted", std::strn::contains(libitea::theme::paint_link([bor]th, [bor]info_st, "fol", "https://example.com"), "\e]8;;https://example.com"));
+
+    var grad_s: str = libitea::text::gradient_text_bold("OKLCH", [bor]th.grad_accent, [bor]th.policy);
+    bad = bad + expect("gradient text visible width matches plain text", libitea::text::width(grad_s) == 5 and libitea::text::strip(grad_s) == "OKLCH");
+    bad = bad + expect("ansi-aware truncate bounds width", libitea::text::width(libitea::text::truncate(grad_s, 3, "…")) == 3);
+    bad = bad + expect("fuzzy score matches subsequence and rejects miss", libitea::text::fuzzy_score("Command Palette", "cpal") > 0 and libitea::text::fuzzy_score("Command", "xyz") < 0);
+
+    var[mut] fo: libitea::box::FrameOpts = libitea::box::frame_opts();
+    fo.title = "Box";
+    fo.width = 20;
+    var framed: str = libitea::box::frame("hello", [bor]fo, [bor]th);
+    bad = bad + expect("box frame includes title and body", std::strn::contains(libitea::text::strip(framed), "Box") and std::strn::contains(libitea::text::strip(framed), "hello"));
+    var join_in: vec[str] = { "A\nB", "C" };
+    var joined: str = libitea::box::join_horizontal(2, [bor]join_in);
+    bad = bad + expect("join_horizontal aligns rows", libitea::text::strip(joined) == "A  C\nB   ");
+    return bad;
+};
+
+pro[] test_bubbles_widgets(): int = {
+    var[mut] bad: int = 0;
+    var th: libitea::theme::Theme = libitea::theme::theme_dark();
+
+    var[mut] sp: libitea::spinner::Spinner = libitea::spinner::with_label(libitea::spinner::new(libitea::spinner::LINE), "Run");
+    bad = bad + expect("spinner initial glyph", libitea::spinner::glyph([bor]sp) == "|");
+    sp = libitea::spinner::update(sp, libitea::event::tick(100));
+    bad = bad + expect("spinner advances on tick", libitea::spinner::glyph([bor]sp) == "/" and std::strn::contains(libitea::text::strip(libitea::spinner::view([bor]sp, [bor]th)), "Run"));
+
+    var p: libitea::progress::Progress = libitea::progress::set_percent(libitea::progress::new(20), 0.5);
+    var pv: str = libitea::text::strip(libitea::progress::view([bor]p, [bor]th));
+    bad = bad + expect("progress bar renders percent", std::strn::contains(pv, "50%"));
+    var pi: libitea::progress::Progress = libitea::progress::tick(libitea::progress::with_indeterminate(libitea::progress::new(12), true));
+    bad = bad + expect("indeterminate progress renders", libitea::text::width(libitea::progress::view([bor]pi, [bor]th)) == 12);
+
+    var[mut] inp: libitea::input::TextInput = libitea::input::with_suggestion(libitea::input::new("name"), "hello");
+    inp = libitea::input::update(inp, libitea::event::char_ev("h"));
+    inp = libitea::input::update(inp, libitea::event::char_ev("e"));
+    inp = libitea::input::update(inp, libitea::event::key(libitea::event::KEY_RIGHT));
+    bad = bad + expect("input accepts ghost suggestion on right arrow", inp.value == "hello");
+    inp = libitea::input::update(inp, libitea::event::key(libitea::event::KEY_BACKSPACE));
+    bad = bad + expect("input backspace removes char", inp.value == "hell");
+    inp = libitea::input::set_validation(inp, libitea::input::VAL_ERR, "bad");
+    bad = bad + expect("input error uses curly underline", std::strn::contains(libitea::input::view([bor]inp, [bor]th), "4:3"));
+
+    var[mut] ta: libitea::textarea::TextArea = libitea::textarea::new(30, 4);
+    ta = libitea::textarea::update(ta, libitea::event::char_ev("a"));
+    ta = libitea::textarea::update(ta, libitea::event::key(libitea::event::KEY_ENTER));
+    ta = libitea::textarea::update(ta, libitea::event::char_ev("b"));
+    bad = bad + expect("textarea inserts newline and text", libitea::textarea::value([bor]ta) == "a\nb");
+    bad = bad + expect("textarea view renders footer", std::strn::contains(libitea::text::strip(libitea::textarea::view([bor]ta, [bor]th)), "2 lines"));
+
+    var[mut] pg: libitea::paginator::Paginator = libitea::paginator::new(25, 10);
+    bad = bad + expect("paginator computes total pages", libitea::paginator::total_pages([bor]pg) == 3);
+    pg = libitea::paginator::update(pg, libitea::event::key(libitea::event::KEY_RIGHT));
+    bad = bad + expect("paginator advances page", pg.page == 1 and libitea::paginator::slice_start([bor]pg) == 10);
+    pg.style = libitea::paginator::STYLE_ARABIC;
+    bad = bad + expect("paginator arabic view", libitea::text::strip(libitea::paginator::view([bor]pg, [bor]th)) == "2 / 3");
+
+    var items: vec[libitea::list::ListItem] = {
+        libitea::list::item_badged("Alpha", "First item", "v1"),
+        libitea::list::item("Beta", "Second item"),
+        libitea::list::item("Gamma", "Third item"),
+    };
+    var[mut] lst: libitea::list::List = libitea::list::new("Pick", [mov]items);
+    lst = libitea::list::update(lst, libitea::event::key(libitea::event::KEY_DOWN));
+    var sel_opt: opt[libitea::list::ListItem] = libitea::list::selected([bor]lst);
+    var[mut] sel_title: str = "";
+    when(sel_opt) { on(it) { sel_title = it.title; } * {} };
+    bad = bad + expect("list moves cursor down", sel_title == "Beta");
+    lst = libitea::list::set_filter(lst, "gam");
+    bad = bad + expect("list filters items", .len(libitea::list::filtered_indices([bor]lst)) == 1);
+    bad = bad + expect("list view renders", std::strn::contains(libitea::text::strip(libitea::list::view([bor]lst, [bor]th)), "Gamma"));
+
+    var cols: vec[libitea::table::Column] = {
+        libitea::table::col("Name", 8, libitea::text::ALIGN_LEFT),
+        libitea::table::col("Score", 6, libitea::text::ALIGN_RIGHT),
+    };
+    var rows: vec[vec[str]] = { { "Zed", "10" }, { "Ada", "99" } };
+    var[mut] tbl: libitea::table::Table = libitea::table::sort_by(libitea::table::new([mov]cols, [mov]rows), 0, true);
+    bad = bad + expect("table sort_by orders ascending", tbl.rows[0][0] == "Ada");
+    tbl = libitea::table::update(tbl, libitea::event::key(libitea::event::KEY_DOWN));
+    bad = bad + expect("table view renders cursor row", tbl.cursor == 1 and std::strn::contains(libitea::text::strip(libitea::table::view([bor]tbl, [bor]th)), "Ada"));
+
+    var[mut] vp: libitea::viewport::Viewport = libitea::viewport::set_content(libitea::viewport::new(24, 3), "L1\nL2\nL3\nL4\nL5");
+    vp = libitea::viewport::update(vp, libitea::event::key(libitea::event::KEY_DOWN));
+    bad = bad + expect("viewport scrolls and reports percent", vp.y_offset == 1 and libitea::viewport::scroll_percent([bor]vp) == 50);
+    bad = bad + expect("viewport view renders", std::strn::contains(libitea::text::strip(libitea::viewport::view([bor]vp, [bor]th)), "50%"));
+
+    var fp_entries: vec[str] = { ".git/", "src/", "build.fol", "README.md" };
+    var[mut] fp: libitea::filepicker::FilePicker = libitea::filepicker::from_entries("/work", [mov]fp_entries);
+    bad = bad + expect("filepicker hides dotfiles by default", .len(libitea::filepicker::visible_entries([bor]fp)) == 3);
+    fp = libitea::filepicker::update_pure(fp, libitea::event::char_ev("."));
+    bad = bad + expect("filepicker toggles dotfiles", .len(libitea::filepicker::visible_entries([bor]fp)) == 4);
+    bad = bad + expect("filepicker view renders", std::strn::contains(libitea::text::strip(libitea::filepicker::view([bor]fp, [bor]th)), "build.fol"));
+
+    var bindings: vec[libitea::help::KeyBinding] = { libitea::help::binding("q", "quit"), libitea::help::binding("?", "help") };
+    var km: libitea::help::KeyMap = libitea::help::new([mov]bindings);
+    bad = bad + expect("help renders short and full", std::strn::contains(libitea::text::strip(libitea::help::view([bor]km, [bor]th)), "quit") and std::strn::contains(libitea::text::strip(libitea::help::view_full([bor]km, [bor]th)), "help"));
+
+    var[mut] tm: libitea::timer::Timer = libitea::timer::new(5000);
+    tm = libitea::timer::update(tm, libitea::event::tick(5000));
+    bad = bad + expect("timer reaches zero on tick", libitea::timer::done([bor]tm) and std::strn::contains(libitea::text::strip(libitea::timer::view([bor]tm, [bor]th)), "00:00.0"));
+
+    var[mut] sw: libitea::stopwatch::Stopwatch = libitea::stopwatch::new();
+    sw = libitea::stopwatch::update(sw, libitea::event::tick(1500));
+    sw = libitea::stopwatch::lap(sw);
+    bad = bad + expect("stopwatch tracks elapsed and laps", sw.elapsed_ms == 1500 and .len(sw.laps) == 1 and std::strn::contains(libitea::text::strip(libitea::stopwatch::view([bor]sw, [bor]th)), "00:01.5"));
+
+    var md_out: str = libitea::markdown::render("# Title\nSee [docs](https://fol.dev) and `code`.", 40, [bor]th);
+    bad = bad + expect("markdown renders OSC 8 link and title", std::strn::contains(md_out, "\e]8;;https://fol.dev") and std::strn::contains(libitea::text::strip(md_out), "Title"));
+    return bad;
+};
+
+pro[] test_forms_and_data_widgets(): int = {
+    var[mut] bad: int = 0;
+    var th: libitea::theme::Theme = libitea::theme::theme_dark();
+
+    var[mut] btn: libitea::button::Button = libitea::button::set_focused(libitea::button::new("Submit"), true);
+    btn = libitea::button::update(btn, libitea::event::key(libitea::event::KEY_ENTER));
+    bad = bad + expect("button activates on enter", btn.activated and std::strn::contains(libitea::text::strip(libitea::button::view([bor]btn, [bor]th)), "Submit"));
+
+    var cb_labels: vec[str] = { "A", "B" };
+    var[mut] cg: libitea::checkbox::CheckboxGroup = libitea::checkbox::group_new("Opts", [mov]cb_labels);
+    cg = libitea::checkbox::group_update(cg, libitea::event::key(libitea::event::KEY_SPACE));
+    bad = bad + expect("checkbox group toggles selection", .len(libitea::checkbox::group_selected([bor]cg)) == 1 and std::strn::contains(libitea::text::strip(libitea::checkbox::group_view([bor]cg, [bor]th)), "[✓]"));
+
+    var r_opts: vec[libitea::radio::RadioOption] = { libitea::radio::option("One", ""), libitea::radio::option("Two", "") };
+    var[mut] rg: libitea::radio::RadioGroup = libitea::radio::new("Pick", [mov]r_opts);
+    rg = libitea::radio::update(rg, libitea::event::key(libitea::event::KEY_DOWN));
+    bad = bad + expect("radio selects second option", libitea::radio::value([bor]rg) == "Two" and std::strn::contains(libitea::text::strip(libitea::radio::view([bor]rg, [bor]th)), "◉ Two"));
+
+    var[mut] tg: libitea::toggle::Toggle = libitea::toggle::new("Dark", false);
+    tg.focused = true;
+    tg = libitea::toggle::update(tg, libitea::event::key(libitea::event::KEY_SPACE));
+    bad = bad + expect("toggle flips on space", tg.active and std::strn::contains(libitea::text::strip(libitea::toggle::view([bor]tg, [bor]th)), "ON"));
+
+    var sel_opts: vec[str] = { "Red", "Green", "Blue" };
+    var[mut] sel: libitea::dropdown::Select = libitea::dropdown::new("Color", [mov]sel_opts);
+    sel = libitea::dropdown::update(sel, libitea::event::key(libitea::event::KEY_ENTER));
+    sel = libitea::dropdown::update(sel, libitea::event::key(libitea::event::KEY_DOWN));
+    sel = libitea::dropdown::update(sel, libitea::event::key(libitea::event::KEY_ENTER));
+    bad = bad + expect("select opens, moves, and picks option", not sel.open and libitea::dropdown::value([bor]sel) == "Green");
+
+    var[mut] sl: libitea::slider::Slider = libitea::slider::new("Vol", 0.0, 100.0, 10.0, 50.0);
+    sl = libitea::slider::update(sl, libitea::event::key(libitea::event::KEY_RIGHT));
+    bad = bad + expect("slider increments by step", sl.value > 59.9 and sl.value < 60.1 and std::strn::contains(libitea::text::strip(libitea::slider::view([bor]sl, [bor]th)), "60.0"));
+
+    var t_items: vec[libitea::tabs::TabItem] = { libitea::tabs::tab("One"), libitea::tabs::tab_badged("Two", "3") };
+    var[mut] tb: libitea::tabs::Tabs = libitea::tabs::new([mov]t_items);
+    tb = libitea::tabs::update(tb, libitea::event::key(libitea::event::KEY_TAB));
+    bad = bad + expect("tabs advances on tab", tb.active == 1 and std::strn::contains(libitea::text::strip(libitea::tabs::view([bor]tb, [bor]th)), "Two"));
+
+    bad = bad + expect("badge solid/soft/dot render", std::strn::contains(libitea::text::strip(libitea::badge::solid("OK", libitea::badge::TONE_OK, [bor]th)), "OK"));
+    var card_w: libitea::card::Card = libitea::card::with_badge(libitea::card::new("Card", "Body"), "Tag", libitea::badge::TONE_INFO);
+    var c_out: str = libitea::text::strip(libitea::card::view([bor]card_w, [bor]th));
+    bad = bad + expect("card renders title, badge, and body", std::strn::contains(c_out, "Card") and std::strn::contains(c_out, "Tag") and std::strn::contains(c_out, "Body"));
+    var alert_w: libitea::alert::Alert = libitea::alert::new(libitea::alert::LEVEL_WARN, "Heads up", "Check config");
+    var a_out: str = libitea::text::strip(libitea::alert::view([bor]alert_w, [bor]th));
+    bad = bad + expect("alert renders title and message", std::strn::contains(a_out, "Heads up") and std::strn::contains(a_out, "Check config"));
+
+    var[mut] tst: libitea::toast::Toast = libitea::toast::new(libitea::alert::LEVEL_OK, "Saved", "Done", 1000);
+    bad = bad + expect("toast visible before expiry", libitea::toast::is_visible([bor]tst) and std::strn::contains(libitea::text::strip(libitea::toast::view([bor]tst, [bor]th)), "Saved"));
+    tst = libitea::toast::update(tst, libitea::event::tick(1000));
+    bad = bad + expect("toast expires on ttl", not libitea::toast::is_visible([bor]tst) and libitea::toast::view([bor]tst, [bor]th) == "");
+
+    var[mut] mod: libitea::modal::Modal = libitea::modal::confirm("Delete?", "Cannot undo.");
+    mod = libitea::modal::update(mod, libitea::event::key(libitea::event::KEY_TAB));
+    mod = libitea::modal::update(mod, libitea::event::key(libitea::event::KEY_ENTER));
+    bad = bad + expect("modal tab + enter cancels", mod.state == libitea::modal::STATE_CANCELLED);
+
+    var nodes: vec[libitea::tree::TreeNode] = {
+        libitea::tree::branch("root", 0, true),
+        libitea::tree::leaf("child", 1, "ok"),
+    };
+    var[mut] tr: libitea::tree::Tree = libitea::tree::new("Tree", [mov]nodes);
+    bad = bad + expect("tree expanded shows 2 nodes", .len(libitea::tree::visible_indices([bor]tr)) == 2);
+    tr = libitea::tree::update(tr, libitea::event::key(libitea::event::KEY_ENTER));
+    bad = bad + expect("tree collapses on enter", .len(libitea::tree::visible_indices([bor]tr)) == 1 and std::strn::contains(libitea::text::strip(libitea::tree::view([bor]tr, [bor]th)), "root"));
+
+    var g: libitea::gauge::Gauge = libitea::gauge::new("CPU", 75.0, 0.0, 100.0);
+    bad = bad + expect("gauge renders value", std::strn::contains(libitea::text::strip(libitea::gauge::view([bor]g, [bor]th)), "75.0%"));
+
+    var sp_vals: vec[flt] = { 1.0, 4.0, 2.0, 8.0 };
+    var[mut] spk: libitea::sparkline::Sparkline = libitea::sparkline::new("CPU", [mov]sp_vals);
+    spk = libitea::sparkline::push(spk, 6.0, 4);
+    bad = bad + expect("sparkline enforces max_len and renders", .len(spk.values) == 4 and std::strn::contains(libitea::text::strip(libitea::sparkline::view([bor]spk, [bor]th)), "6.0"));
+
+    var bars: vec[libitea::barchart::Bar] = { libitea::barchart::bar("A", 10.0), libitea::barchart::bar("B", 20.0) };
+    var[mut] bc: libitea::barchart::BarChart = libitea::barchart::new("Stats", [mov]bars);
+    bad = bad + expect("barchart horizontal renders", std::strn::contains(libitea::text::strip(libitea::barchart::view([bor]bc, [bor]th)), "Stats"));
+    bc.horizontal = false;
+    bad = bad + expect("barchart vertical renders", std::strn::contains(libitea::text::strip(libitea::barchart::view([bor]bc, [bor]th)), "A"));
+
+    var cmds: vec[libitea::palette::CommandItem] = {
+        libitea::palette::command("save", "Save File", "File", "Ctrl+S"),
+        libitea::palette::command("quit", "Quit App", "App", "Ctrl+Q"),
+    };
+    var[mut] pal: libitea::palette::Palette = libitea::palette::new("Commands", [mov]cmds);
+    pal = libitea::palette::update(pal, libitea::event::char_ev("qu"));
+    pal = libitea::palette::update(pal, libitea::event::key(libitea::event::KEY_ENTER));
+    bad = bad + expect("command palette filters and selects", pal.chosen_id == "quit" and std::strn::contains(libitea::text::strip(libitea::palette::view([bor]pal, [bor]th)), "Quit App"));
+    return bad;
+};
+
+pro[] test_new_widgets(): int = {
+    var[mut] bad: int = 0;
+    var th: libitea::theme::Theme = libitea::theme::theme_dark();
+    var th_plain: libitea::theme::Theme = libitea::theme::theme_with_policy(libitea::theme::theme_dark(), libcolr::policy_plain());
+
+    // LinePlot
+    var s1: vec[flt] = { 10.0, 25.0, 18.0, 40.0, 35.0 };
+    var lp_s: vec[libitea::lineplot::Series] = { libitea::lineplot::series("CPU", [mov]s1) };
+    var lp: libitea::lineplot::LinePlot = libitea::lineplot::new("Load", [mov]lp_s);
+    bad = bad + expect("lineplot renders title and legend", std::strn::contains(libitea::text::strip(libitea::lineplot::view([bor]lp, [bor]th)), "CPU"));
+
+    // Heatmap
+    var hm_g: vec[vec[flt]] = { { 0.0, 2.0, 4.0 }, { 1.0, 3.0, 5.0 } };
+    var hm: libitea::heatmap::Heatmap = libitea::heatmap::new("Activity", [mov]hm_g);
+    bad = bad + expect("heatmap renders legend", std::strn::contains(libitea::text::strip(libitea::heatmap::view([bor]hm, [bor]th)), "More"));
+
+    // Meter
+    var ms: vec[libitea::meter::Slice] = { libitea::meter::slice("Used", 60.0), libitea::meter::slice("Free", 40.0) };
+    var mt: libitea::meter::Meter = libitea::meter::new("Disk", [mov]ms, 24);
+    bad = bad + expect("meter renders proportions", std::strn::contains(libitea::text::strip(libitea::meter::view([bor]mt, [bor]th)), "60%"));
+
+    // Donut
+    var dw: vec[libitea::donut::Wedge] = { libitea::donut::wedge("A", 70.0), libitea::donut::wedge("B", 30.0) };
+    var dn: libitea::donut::Donut = libitea::donut::new("Mix", [mov]dw);
+    bad = bad + expect("donut renders legend percentages", std::strn::contains(libitea::text::strip(libitea::donut::view([bor]dn, [bor]th)), "70.0%"));
+
+    // KPI
+    var ksp: vec[flt] = { 1.0, 2.0, 3.0 };
+    var kp: libitea::kpi::Kpi = libitea::kpi::with_spark(libitea::kpi::new("RPS", "12k", "+5%", libitea::kpi::TREND_UP), [mov]ksp);
+    bad = bad + expect("kpi renders value and delta", std::strn::contains(libitea::text::strip(libitea::kpi::view([bor]kp, [bor]th)), "+5%"));
+
+    // Breadcrumb
+    var bc_ls: vec[str] = { "root", "a", "b", "c", "leaf" };
+    var[mut] bc: libitea::breadcrumb::Breadcrumb = libitea::breadcrumb::new([mov]bc_ls);
+    bc.max_width = 20;
+    bad = bad + expect("breadcrumb truncates middle", std::strn::contains(libitea::text::strip(libitea::breadcrumb::view([bor]bc, [bor]th)), "…"));
+
+    // Stepper
+    var st_ls: vec[str] = { "Init", "Build", "Ship" };
+    var[mut] stp: libitea::stepper::Stepper = libitea::stepper::new([mov]st_ls, 0);
+    stp = libitea::stepper::update(stp, libitea::event::key(libitea::event::KEY_RIGHT));
+    bad = bad + expect("stepper advances step", stp.current == 1 and std::strn::contains(libitea::text::strip(libitea::stepper::view([bor]stp, [bor]th)), "Build"));
+
+    // Accordion
+    var ac_s: vec[libitea::accordion::Section] = {
+        libitea::accordion::section("One", "1", "Body one", false),
+        libitea::accordion::section("Two", "2", "Body two", false),
+    };
+    var[mut] acc: libitea::accordion::Accordion = libitea::accordion::new([mov]ac_s);
+    acc = libitea::accordion::update(acc, libitea::event::key(libitea::event::KEY_ENTER));
+    bad = bad + expect("accordion expands section", acc.sections[0].expanded and std::strn::contains(libitea::text::strip(libitea::accordion::view([bor]acc, [bor]th)), "Body one"));
+
+    // Timeline
+    var tls: vec[libitea::timeline::TimelineEvent] = { libitea::timeline::item("12:00", "Deploy", "v0.7.0", "ok", libitea::timeline::STATUS_DONE) };
+    var tl: libitea::timeline::Timeline = libitea::timeline::new("Log", [mov]tls);
+    bad = bad + expect("timeline renders event", std::strn::contains(libitea::text::strip(libitea::timeline::view([bor]tl, [bor]th)), "Deploy"));
+
+    // Kanban
+    var kcs: vec[libitea::kanban::KanbanCard] = { libitea::kanban::card("#1", "Task A", "dev", libitea::kanban::PRIO_HIGH) };
+    var kcols: vec[libitea::kanban::KanbanColumn] = { libitea::kanban::column("Todo", [mov]kcs) };
+    var kb: libitea::kanban::Kanban = libitea::kanban::new([mov]kcols);
+    bad = bad + expect("kanban renders card", std::strn::contains(libitea::text::strip(libitea::kanban::view([bor]kb, [bor]th)), "Task A"));
+
+    // Calendar
+    var[mut] cal: libitea::calendar::Calendar = libitea::calendar::new(2026, 12, 15, 29);
+    cal = libitea::calendar::update(cal, libitea::event::key(libitea::event::KEY_RIGHT));
+    bad = bad + expect("calendar steps day and renders month", cal.selected_day == 16 and std::strn::contains(libitea::text::strip(libitea::calendar::view([bor]cal, [bor]th)), "December 2026"));
+
+    // Diff
+    var dls: vec[libitea::diff::DiffLine] = { libitea::diff::del(1, "old"), libitea::diff::add(1, "new") };
+    var[mut] dv: libitea::diff::DiffView = libitea::diff::new("a.fol", [mov]dls);
+    bad = bad + expect("diff unified renders", std::strn::contains(libitea::text::strip(libitea::diff::view([bor]dv, [bor]th)), "+1 -1"));
+    dv.side_by_side = true;
+    bad = bad + expect("diff split renders", std::strn::contains(libitea::text::strip(libitea::diff::view([bor]dv, [bor]th)), "new"));
+
+    // CodeView
+    var cv: libitea::codeview::CodeView = libitea::codeview::with_diagnostic(libitea::codeview::new("f.fol", "FOL", "var x: int = 1;"), 1, "unused");
+    bad = bad + expect("codeview renders diagnostic", std::strn::contains(libitea::text::strip(libitea::codeview::view([bor]cv, [bor]th)), "unused"));
+
+    // LogView
+    var lgs: vec[libitea::logview::LogEntry] = { libitea::logview::entry("12:00", libitea::logview::LVL_ERR, "api", "timeout", "ms=500") };
+    var lv: libitea::logview::LogView = libitea::logview::new("Logs", [mov]lgs);
+    bad = bad + expect("logview renders entry", std::strn::contains(libitea::text::strip(libitea::logview::view([bor]lv, [bor]th)), "timeout"));
+
+    // BigText
+    var bt: libitea::bigtext::BigText = libitea::bigtext::new("FOL");
+    bad = bad + expect("bigtext renders 3 rows", .len(libitea::text::split_lines(libitea::bigtext::view([bor]bt, [bor]th))) == 3);
+
+    // Rating
+    var[mut] rt: libitea::rating::Rating = libitea::rating::new("Score", 3, 5);
+    rt = libitea::rating::update(rt, libitea::event::key(libitea::event::KEY_RIGHT));
+    bad = bad + expect("rating increments", rt.value == 4 and std::strn::contains(libitea::text::strip(libitea::rating::view([bor]rt, [bor]th)), "4/5"));
+
+    // StatusBar
+    var sbl: vec[libitea::statusbar::BarItem] = { libitea::statusbar::item("OK", libitea::badge::TONE_OK, true) };
+    var sbc: vec[libitea::statusbar::BarItem] = {};
+    var sbr: vec[libitea::statusbar::BarItem] = { libitea::statusbar::item("v0.7", libitea::badge::TONE_INFO, false) };
+    var sb: libitea::statusbar::StatusBar = libitea::statusbar::new([mov]sbl, [mov]sbc, [mov]sbr, 40);
+    bad = bad + expect("statusbar plain has no escapes", not std::strn::contains(libitea::statusbar::view([bor]sb, [bor]th_plain), "\e"));
+
+    // Skeleton
+    var sk: libitea::skeleton::Skeleton = libitea::skeleton::tick(libitea::skeleton::new(24, 3));
+    bad = bad + expect("skeleton renders 3 rows", .len(libitea::text::split_lines(libitea::skeleton::view([bor]sk, [bor]th))) == 3);
+
+    // KV
+    var kvr: vec[libitea::kv::KvRow] = { libitea::kv::row("Key", "Val") };
+    var kvc: libitea::kv::KvCard = libitea::kv::new("Meta", [mov]kvr);
+    bad = bad + expect("kv card renders pair", std::strn::contains(libitea::text::strip(libitea::kv::view([bor]kvc, [bor]th)), "Val"));
+
+    // Regression: password input with cursor > 0 never slices UTF-8 bullet
+    var pwd: libitea::input::TextInput = libitea::input::with_password(libitea::input::set_value(libitea::input::new("pw"), "abcd"), true);
+    bad = bad + expect("password input renders clean bullets", std::strn::contains(libitea::text::strip(libitea::input::view([bor]pwd, [bor]th)), "••••"));
+
+    return bad;
+};
+
+pro[] test_round2_widgets(): int = {
+    var[mut] bad: int = 0;
+    var th: libitea::theme::Theme = libitea::theme::theme_dark();
+
+    // OSC 44105 tone gradient text & toned progress
+    var tg: str = libitea::text::tone_gradient_text("FLAME", 1, 45, 180, libcolr::TONE_MODE_OKLCH, true, [bor]th.policy);
+    bad = bad + expect("tone_gradient_text preserves visible width", libitea::text::width(tg) == 5);
+    var dtg: str = libitea::text::dual_tone_gradient("GRADIENT", 4, 6, 50, 90, libcolr::TONE_MODE_OKLCH, true, [bor]th.policy);
+    bad = bad + expect("dual_tone_gradient preserves visible width", libitea::text::width(dtg) == 8);
+    var tp: libitea::progress::Progress = libitea::progress::with_tone_ansi(libitea::progress::set_percent(libitea::progress::new(16), 0.65), 1);
+    bad = bad + expect("progress with tone_ansi renders", std::strn::contains(libitea::text::strip(libitea::progress::view([bor]tp, [bor]th)), "65%"));
+
+    // ToneRamp
+    var tr: libitea::toneramp::ToneRamp = libitea::toneramp::default_studio();
+    bad = bad + expect("toneramp renders color1..6", std::strn::contains(libitea::text::strip(libitea::toneramp::view([bor]tr, [bor]th)), "color1"));
+
+    // Digits
+    var dg: libitea::digits::Digits = libitea::digits::with_tone_ansi(libitea::digits::new("12:34"), 6);
+    bad = bad + expect("digits renders 3 rows", .len(libitea::text::split_lines(libitea::digits::view([bor]dg, [bor]th))) == 3);
+
+    // FlameGraph
+    var f0: vec[libitea::flamegraph::Span] = { libitea::flamegraph::span_focused("root", 0.0, 1.0) };
+    var fls: vec[vec[libitea::flamegraph::Span]] = { [mov]f0 };
+    var fg: libitea::flamegraph::FlameGraph = libitea::flamegraph::new("CPU", [mov]fls);
+    bad = bad + expect("flamegraph renders focused span", std::strn::contains(libitea::text::strip(libitea::flamegraph::view([bor]fg, [bor]th)), "root"));
+
+    // Gantt
+    var gts: vec[libitea::gantt::GanttTask] = {
+        libitea::gantt::task("Build", 0, 5, 0.8, libitea::gantt::STATE_ACTIVE),
+        libitea::gantt::milestone("Ship", 6, libitea::gantt::STATE_DONE),
+    };
+    var gn: libitea::gantt::Gantt = libitea::gantt::new("Plan", [mov]gts, 10, 4);
+    bad = bad + expect("gantt renders task and milestone", std::strn::contains(libitea::text::strip(libitea::gantt::view([bor]gn, [bor]th)), "Build"));
+
+    // Funnel
+    var fst: vec[libitea::funnel::Stage] = { libitea::funnel::stage("Visit", 100.0), libitea::funnel::stage("Buy", 25.0) };
+    var fn_w: libitea::funnel::Funnel = libitea::funnel::new("Conv", [mov]fst);
+    bad = bad + expect("funnel renders drop-off", std::strn::contains(libitea::text::strip(libitea::funnel::view([bor]fn_w, [bor]th)), "25%"));
+
+    // Radar
+    var rax: vec[str] = { "A", "B", "C", "D" };
+    var rvs: vec[flt] = { 80.0, 60.0, 90.0, 70.0 };
+    var rss: vec[libitea::radar::RadarSeries] = { libitea::radar::series("S1", [mov]rvs) };
+    var rd: libitea::radar::Radar = libitea::radar::new("Radar", [mov]rax, [mov]rss);
+    bad = bad + expect("radar renders series legend", std::strn::contains(libitea::text::strip(libitea::radar::view([bor]rd, [bor]th)), "S1"));
+
+    // Scatter
+    var spts: vec[libitea::scatter::Point] = { libitea::scatter::pt(1.0, 2.0), libitea::scatter::pt(3.0, 4.0) };
+    var sss: vec[libitea::scatter::ScatterSeries] = { libitea::scatter::series("Pts", [mov]spts) };
+    var sc: libitea::scatter::Scatter = libitea::scatter::new("Scatter", [mov]sss);
+    bad = bad + expect("scatter renders legend", std::strn::contains(libitea::text::strip(libitea::scatter::view([bor]sc, [bor]th)), "Pts"));
+
+    // Chat
+    var cms: vec[libitea::chat::Message] = {
+        libitea::chat::user("U", "12:00", "Hello"),
+        libitea::chat::tool_call("test", "5ms", "ok", true),
+        libitea::chat::assistant("AI", "12:01", "Hi"),
+    };
+    var ch: libitea::chat::ChatThread = libitea::chat::new([mov]cms, 48);
+    bad = bad + expect("chat renders user, tool, assistant", std::strn::contains(libitea::text::strip(libitea::chat::view([bor]ch, [bor]th)), "Hello"));
+
+    // HexDump
+    var hd: libitea::hexdump::HexDump = libitea::hexdump::from_str("Hex", "HELLO\n");
+    bad = bad + expect("hexdump renders hex bytes", std::strn::contains(libitea::text::strip(libitea::hexdump::view([bor]hd, [bor]th)), "48 45 4c 4c 4f"));
+
+    // JsonView
+    var jns: vec[libitea::jsonview::JsonNode] = {
+        libitea::jsonview::obj("cfg", "1 key", 0, true),
+        libitea::jsonview::leaf("port", libitea::jsonview::TYPE_NUM, "8080", 1),
+    };
+    var[mut] jv: libitea::jsonview::JsonView = libitea::jsonview::new("JSON", [mov]jns);
+    jv = libitea::jsonview::update(jv, libitea::event::key(libitea::event::KEY_ENTER));
+    bad = bad + expect("jsonview collapses object on enter", not jv.nodes[0].expanded and std::strn::contains(libitea::text::strip(libitea::jsonview::view([bor]jv, [bor]th)), "1 key"));
+
+    // TagInput
+    var tgs: vec[str] = { "fol" };
+    var[mut] ti: libitea::taginput::TagInput = libitea::taginput::new("Tags", [mov]tgs);
+    ti = libitea::taginput::update(ti, libitea::event::char_ev("tui"));
+    ti = libitea::taginput::update(ti, libitea::event::key(libitea::event::KEY_ENTER));
+    bad = bad + expect("taginput appends tag on enter", .len(ti.tags) == 2 and std::strn::contains(libitea::text::strip(libitea::taginput::view([bor]ti, [bor]th)), "tui"));
+
+    // SpinBox
+    var[mut] sb: libitea::spinbox::SpinBox = libitea::spinbox::new("Count", 10, 0, 20, 5);
+    sb = libitea::spinbox::update(sb, libitea::event::key(libitea::event::KEY_RIGHT));
+    bad = bad + expect("spinbox steps value", sb.value == 15 and std::strn::contains(libitea::text::strip(libitea::spinbox::view([bor]sb, [bor]th)), "15"));
+
+    // ContextMenu
+    var mis: vec[libitea::menu::MenuItem] = {
+        libitea::menu::action("✎", "Edit", "E"),
+        libitea::menu::divider(""),
+        libitea::menu::danger("✕", "Delete", "D"),
+    };
+    var[mut] cm: libitea::menu::ContextMenu = libitea::menu::new("Menu", [mov]mis);
+    cm = libitea::menu::update(cm, libitea::event::key(libitea::event::KEY_DOWN));
+    bad = bad + expect("context menu skips divider on down", cm.cursor == 2 and std::strn::contains(libitea::text::strip(libitea::menu::view([bor]cm, [bor]th)), "Delete"));
+
+    // GitGraph & DiffStat
+    var gcs: vec[libitea::gitgraph::CommitRow] = { libitea::gitgraph::commit("◉", 0, "abc1234", "main", "init", "1m") };
+    var gg: libitea::gitgraph::GitGraph = libitea::gitgraph::new_graph("Log", [mov]gcs);
+    bad = bad + expect("gitgraph renders commit", std::strn::contains(libitea::text::strip(libitea::gitgraph::view_graph([bor]gg, [bor]th)), "abc1234"));
+    var dfs: vec[libitea::gitgraph::FileStat] = { libitea::gitgraph::file_stat("a.fol", 10, 2) };
+    var ds: libitea::gitgraph::DiffStat = libitea::gitgraph::new_diffstat("Stat", [mov]dfs);
+    bad = bad + expect("diffstat renders delta", std::strn::contains(libitea::text::strip(libitea::gitgraph::view_diffstat([bor]ds, [bor]th)), "+10 -2"));
+
+    // Monitor
+    var ph: vec[flt] = { 10.0, 20.0, 30.0 };
+    var prs: vec[libitea::monitor::ProcRow] = { libitea::monitor::proc_row("fol", "RUN", 42.0, "100M", [mov]ph) };
+    var mon: libitea::monitor::Monitor = libitea::monitor::new("Sys", 30.0, 10.0, 5.0, [mov]prs);
+    bad = bad + expect("monitor renders process", std::strn::contains(libitea::text::strip(libitea::monitor::view([bor]mon, [bor]th)), "fol"));
+
+    // Wizard
+    var ws: vec[str] = { "One", "Two" };
+    var wf: vec[libitea::wizard::WizardField] = { libitea::wizard::field("Name", "itea", "", "", true) };
+    var wz: libitea::wizard::Wizard = libitea::wizard::new("Setup", [mov]ws, 0, [mov]wf);
+    bad = bad + expect("wizard renders stepper and field", std::strn::contains(libitea::text::strip(libitea::wizard::view([bor]wz, [bor]th)), "Step 1 of 2"));
+
+    return bad;
+};
+
+pro test_round3_motion(): int = {
+    var[mut] bad: int = 0;
+    var th: libitea::theme::Theme = libitea::theme::theme_dark();
+
+    // All 48 spinner presets render non-empty glyphs & names
+    var[mut] pi: int = 0;
+    var[mut] all_ok: bol = true;
+    while (pi < libitea::spinner::PRESET_COUNT) {
+        var sp: libitea::spinner::Spinner = libitea::spinner::tick(libitea::spinner::new(pi));
+        if (.len(libitea::spinner::glyph([bor]sp)) == 0 or .len(libitea::spinner::preset_name(pi)) == 0) {
+            all_ok = false;
+        };
+        pi = pi + 1;
+    };
+    bad = bad + expect("all 48 spinner presets have glyphs and names", all_ok and libitea::spinner::PRESET_COUNT == 48);
+
+    // Spinner lifecycle states & OSC 44105 tone_ansi
+    var sp_ok: libitea::spinner::Spinner = libitea::spinner::succeed(libitea::spinner::new(libitea::spinner::AESTHETIC), "Done");
+    bad = bad + expect("spinner succeed renders check", std::strn::contains(libitea::text::strip(libitea::spinner::view([bor]sp_ok, [bor]th)), "✓ Done"));
+    var sp_err: libitea::spinner::Spinner = libitea::spinner::fail(libitea::spinner::new(libitea::spinner::BINARY), "Oops");
+    bad = bad + expect("spinner fail renders cross", std::strn::contains(libitea::text::strip(libitea::spinner::view([bor]sp_err, [bor]th)), "✗ Oops"));
+    var sp_t: libitea::spinner::Spinner = libitea::spinner::with_tone_ansi(libitea::spinner::new(libitea::spinner::SHARK), 6);
+    bad = bad + expect("spinner tone_ansi renders", .len(libitea::text::strip(libitea::spinner::view([bor]sp_t, [bor]th))) > 0);
+
+    // Echo-inspired progress bar styles, themes, bytes/speed/ETA & bounce
+    var p_cls: libitea::progress::Progress = libitea::progress::with_style(libitea::progress::set_percent(libitea::progress::new(16), 0.5), libitea::progress::STYLE_CLASSIC);
+    bad = bad + expect("progress classic style renders brackets", std::strn::contains(libitea::text::strip(libitea::progress::view([bor]p_cls, [bor]th)), "["));
+    var p_fire: libitea::progress::Progress = libitea::progress::with_bar_theme(libitea::progress::set_percent(libitea::progress::new(16), 0.75), libitea::progress::BAR_THEME_FIRE);
+    bad = bad + expect("progress fire theme renders 75%", std::strn::contains(libitea::text::strip(libitea::progress::view([bor]p_fire, [bor]th)), "75%"));
+    var p_tr: libitea::progress::Progress = libitea::progress::with_transfer(libitea::progress::new(16), 5242880, 10485760, 4000, 1310720.0);
+    var p_tr_s: str = libitea::text::strip(libitea::progress::view([bor]p_tr, [bor]th));
+    bad = bad + expect("progress transfer shows MB and speed", std::strn::contains(p_tr_s, "MB") and std::strn::contains(p_tr_s, "MB/s"));
+    var p_bnc: libitea::progress::Progress = libitea::progress::tick(libitea::progress::with_bounce(libitea::progress::new(16), true));
+    bad = bad + expect("progress bounce renders", .len(libitea::text::strip(libitea::progress::view([bor]p_bnc, [bor]th))) >= 16);
+
+    // TaskList
+    var t_items: vec[libitea::tasklist::TaskItem] = {
+        libitea::tasklist::task("Fetch", "cached", libitea::tasklist::TASK_DONE, "0.4s"),
+        libitea::tasklist::running_bar("Compile", 0.64, libitea::spinner::DOTS2, 6, "1.2s"),
+        libitea::tasklist::subtask("Link", "", libitea::tasklist::TASK_PENDING, ""),
+    };
+    var tl: libitea::tasklist::TaskList = libitea::tasklist::tick(libitea::tasklist::new("Tasks", [mov]t_items));
+    bad = bad + expect("tasklist renders done/running summary", std::strn::contains(libitea::text::strip(libitea::tasklist::view([bor]tl, [bor]th)), "1/3 done"));
+
+    // MultiProgress
+    var jobs: vec[libitea::multiprogress::JobBar] = {
+        libitea::multiprogress::job("core.tar", 6291456, 10485760, 3000, 2097152.0, 6),
+        libitea::multiprogress::job_themed("assets.zip", 10485760, 10485760, 2000, 5242880.0, libitea::progress::BAR_THEME_OCEAN),
+    };
+    var mp: libitea::multiprogress::MultiProgress = libitea::multiprogress::new("Downloads", [mov]jobs);
+    bad = bad + expect("multiprogress renders overall summary", std::strn::contains(libitea::text::strip(libitea::multiprogress::view([bor]mp, [bor]th)), "1/2 complete"));
+
+    // Banner, Header, Title, Separator
+    bad = bad + expect("banner renders heavy box", std::strn::contains(libitea::text::strip(libitea::banner::banner("ECHO", "sub", libitea::banner::STYLE_HEAVY, 40, [bor]th)), "ECHO"));
+    bad = bad + expect("header renders double border", std::strn::contains(libitea::text::strip(libitea::banner::header("HDR", 32, [bor]th)), "╔"));
+    bad = bad + expect("separator renders bracketed label", std::strn::contains(libitea::text::strip(libitea::banner::separator("SEC", "=", 32, [bor]th)), "[ SEC ]"));
+
+    // Kinetic Loaders (all 6)
+    var[mut] lk: int = 0;
+    var[mut] l_ok: bol = true;
+    while (lk < 6) {
+        var ld: libitea::loader::Loader = libitea::loader::tick(libitea::loader::with_label(libitea::loader::new(lk, 12), "load"));
+        if (not std::strn::contains(libitea::text::strip(libitea::loader::view([bor]ld, [bor]th)), "load")) {
+            l_ok = false;
+        };
+        lk = lk + 1;
+    };
+    bad = bad + expect("all 6 kinetic loaders render", l_ok);
+
+    // StepFlow
+    var fsteps: vec[libitea::stepflow::FlowStep] = {
+        libitea::stepflow::step("Init", "Complete", libitea::stepflow::STEP_DONE, "0.2s"),
+        libitea::stepflow::step("Deploy", "Uploading", libitea::stepflow::STEP_ACTIVE, "1.1s"),
+    };
+    var sf: libitea::stepflow::StepFlow = libitea::stepflow::new("Workflow", [mov]fsteps);
+    bad = bad + expect("stepflow renders step fraction", std::strn::contains(libitea::text::strip(libitea::stepflow::view([bor]sf, [bor]th)), "Step 1/2"));
+
+    return bad;
+};
+
+pro test_round4_scout_widgets(): int = {
+    var[mut] bad: int = 0;
+    var th: libitea::theme::Theme = libitea::theme::theme_dark();
+
+    // TokenBar
+    var tbs: vec[libitea::tokenbar::TokenBucket] = {
+        libitea::tokenbar::bucket("Sys", 12000, 4),
+        libitea::tokenbar::bucket("Files", 64000, 6),
+    };
+    var tb: libitea::tokenbar::TokenBar = libitea::tokenbar::new("gemini-pro", [mov]tbs, 200000);
+    bad = bad + expect("tokenbar renders usage percent", std::strn::contains(libitea::text::strip(libitea::tokenbar::view([bor]tb, [bor]th)), "38%"));
+
+    // ApprovalCard
+    var toks: vec[str] = { "cmd:rm", "path:./build" };
+    var chs: vec[str] = { "Allow once", "Deny" };
+    var[mut] ap: libitea::approval::ApprovalCard = libitea::approval::new("Bash", libitea::approval::RISK_HIGH, [mov]toks, "rm -rf ./build", [mov]chs);
+    ap = libitea::approval::update(ap, libitea::event::key(libitea::event::KEY_DOWN));
+    bad = bad + expect("approval card moves choice cursor", ap.cursor == 1 and std::strn::contains(libitea::text::strip(libitea::approval::view([bor]ap, [bor]th)), "HIGH RISK"));
+
+    // AgentTree
+    var ags: vec[libitea::agenttree::AgentNode] = {
+        libitea::agenttree::node("main", "opus", 0, 48, "orchestrating", "12s", libitea::agenttree::AGENT_RUNNING),
+        libitea::agenttree::node("scout", "flash", 1, 20, "done", "4s", libitea::agenttree::AGENT_DONE),
+    };
+    var ag_tr: libitea::agenttree::AgentTree = libitea::agenttree::new("Agents", [mov]ags, "$0.14");
+    bad = bad + expect("agenttree renders active count", std::strn::contains(libitea::text::strip(libitea::agenttree::view([bor]ag_tr, [bor]th)), "1 active"));
+
+    // WhichKey + kbd
+    var wcs: vec[libitea::whichkey::KeyChord] = {
+        libitea::whichkey::chord("s", "Status"),
+        libitea::whichkey::group("g", "Git"),
+    };
+    var wk: libitea::whichkey::WhichKey = libitea::whichkey::new("Space", [mov]wcs);
+    bad = bad + expect("whichkey renders group chord", std::strn::contains(libitea::text::strip(libitea::whichkey::view([bor]wk, [bor]th)), "+Git"));
+    bad = bad + expect("kbd renders keycap", std::strn::contains(libitea::text::strip(libitea::whichkey::kbd("Ctrl+K", [bor]th)), "Ctrl+K"));
+
+    // OtpInput
+    var[mut] otp: libitea::otpinput::OtpInput = libitea::otpinput::set_value(libitea::otpinput::new("2FA", 6), "482");
+    otp = libitea::otpinput::update(otp, libitea::event::char_ev("9"));
+    bad = bad + expect("otpinput appends digit", otp.value == "4829" and std::strn::contains(libitea::text::strip(libitea::otpinput::view([bor]otp, [bor]th)), "4"));
+
+    // RangeSlider
+    var[mut] rs: libitea::rangeslider::RangeSlider = libitea::rangeslider::new("Temp", 0.0, 100.0, 5.0, 20.0, 75.0);
+    rs = libitea::rangeslider::update(rs, libitea::event::key(libitea::event::KEY_RIGHT));
+    bad = bad + expect("rangeslider moves active thumb", rs.low > 24.0 and std::strn::contains(libitea::text::strip(libitea::rangeslider::view([bor]rs, [bor]th)), "75.0"));
+
+    // ColorWheel
+    var[mut] cw: libitea::colorwheel::ColorWheel = libitea::colorwheel::new("OKLCH", 0.72, 0.16, 220.0);
+    cw = libitea::colorwheel::update(cw, libitea::event::key(libitea::event::KEY_UP));
+    bad = bad + expect("colorwheel renders hex and wcag", std::strn::contains(libitea::text::strip(libitea::colorwheel::view([bor]cw, [bor]th)), "#"));
+
+    // CronView
+    var cfs: vec[libitea::cronview::CronField] = {
+        libitea::cronview::field("*/15", "MIN", "every 15m"),
+        libitea::cronview::field("9-17", "HR", "work hours"),
+    };
+    var chrs: vec[int] = { 9, 10, 11, 12, 13, 14, 15, 16, 17 };
+    var cr: libitea::cronview::CronView = libitea::cronview::new("Cron", [mov]cfs, "Every 15m", "in 4m", [mov]chrs);
+    bad = bad + expect("cronview renders 24h ruler", std::strn::contains(libitea::text::strip(libitea::cronview::view([bor]cr, [bor]th)), "24h:"));
+
+    // Candlestick
+    var cnds: vec[libitea::candlestick::Candle] = {
+        libitea::candlestick::candle(100.0, 106.0, 98.0, 104.0, 50.0),
+        libitea::candlestick::candle(104.0, 108.0, 101.0, 102.0, 70.0),
+    };
+    var csc: libitea::candlestick::Candlestick = libitea::candlestick::new("Price", "FOL", [mov]cnds);
+    bad = bad + expect("candlestick renders last price", std::strn::contains(libitea::text::strip(libitea::candlestick::view([bor]csc, [bor]th)), "102.00"));
+
+    // Histogram
+    var hbs: vec[libitea::histogram::HistBucket] = {
+        libitea::histogram::bucket("0-10ms", 120, ""),
+        libitea::histogram::bucket("10-20ms", 340, "p50"),
+    };
+    var hist: libitea::histogram::Histogram = libitea::histogram::new("Latency", [mov]hbs, "p50=14ms");
+    bad = bad + expect("histogram renders percentile marker", std::strn::contains(libitea::text::strip(libitea::histogram::view([bor]hist, [bor]th)), "p50"));
+
+    // BoxPlot
+    var bps: vec[libitea::boxplot::BoxSeries] = {
+        libitea::boxplot::series("folc", 12.0, 16.0, 18.0, 21.0, 26.0, "1.0x"),
+    };
+    var bp: libitea::boxplot::BoxPlot = libitea::boxplot::new("Bench", [mov]bps, "ms");
+    bad = bad + expect("boxplot renders median", std::strn::contains(libitea::text::strip(libitea::boxplot::view([bor]bp, [bor]th)), "18.0ms"));
+
+    // Treemap
+    var tms: vec[libitea::treemap::TreeTile] = {
+        libitea::treemap::tile("target/", "14G", 51.0, 4),
+        libitea::treemap::tile("src/", "6G", 29.0, 6),
+        libitea::treemap::tile(".git/", "4G", 20.0, 5),
+    };
+    var tm: libitea::treemap::Treemap = libitea::treemap::new("Disk", [mov]tms);
+    bad = bad + expect("treemap renders partitions", std::strn::contains(libitea::text::strip(libitea::treemap::view([bor]tm, [bor]th)), "target/"));
+
+    // BulletGraph & Waffle
+    var bis: vec[libitea::bullet::BulletItem] = {
+        libitea::bullet::item("SLA", 96.0, 95.0, 100.0, 80.0, 92.0, "%"),
+    };
+    var bg: libitea::bullet::BulletGraph = libitea::bullet::new("KPIs", [mov]bis);
+    bad = bad + expect("bullet graph renders target", std::strn::contains(libitea::text::strip(libitea::bullet::view([bor]bg, [bor]th)), "96/95%"));
+    var wfs: vec[libitea::bullet::WaffleSlice] = {
+        libitea::bullet::waffle_slice("Pass", 82, 2),
+        libitea::bullet::waffle_slice("Skip", 18, 3),
+    };
+    var wf: libitea::bullet::Waffle = libitea::bullet::new_waffle("Mix", [mov]wfs);
+    bad = bad + expect("waffle renders 100-unit legend", std::strn::contains(libitea::text::strip(libitea::bullet::view_waffle([bor]wf, [bor]th)), "82%"));
+
+    // Waterfall
+    var tsp: vec[libitea::waterfall::TraceSpan] = {
+        libitea::waterfall::span("GET /api", 0, 0.0, 120.0, 4, false),
+        libitea::waterfall::span("db.query", 1, 20.0, 80.0, 6, false),
+    };
+    var wfl: libitea::waterfall::Waterfall = libitea::waterfall::new("Trace", [mov]tsp, 120.0);
+    bad = bad + expect("waterfall renders spans", std::strn::contains(libitea::text::strip(libitea::waterfall::view([bor]wfl, [bor]th)), "db.query"));
+
+    // Diagnostic
+    var dsps: vec[libitea::diagnostic::SourceSpan] = {
+        libitea::diagnostic::span(42, "var x: int = \"hi\";", 13, 4, "expected int", true),
+    };
+    var diag: libitea::diagnostic::Diagnostic = libitea::diagnostic::new(libitea::diagnostic::SEV_ERR, "T1001", "type mismatch", "main.fol:42", [mov]dsps, "use integer literal");
+    bad = bad + expect("diagnostic renders error code and carets", std::strn::contains(libitea::text::strip(libitea::diagnostic::view([bor]diag, [bor]th)), "^^^^"));
+
+    // Flowchart & Sequence
+    var fns: vec[libitea::flowchart::FlowNode] = {
+        libitea::flowchart::node("Parse", "AST", 4, false),
+        libitea::flowchart::node("Emit", "", 2, true),
+    };
+    var fc: libitea::flowchart::Flowchart = libitea::flowchart::new_flow("Pipeline", [mov]fns);
+    bad = bad + expect("flowchart renders arrow", std::strn::contains(libitea::text::strip(libitea::flowchart::view_flow([bor]fc, [bor]th)), "▶"));
+    var acts: vec[str] = { "Client", "API" };
+    var sms: vec[libitea::flowchart::SeqMsg] = { libitea::flowchart::msg(0, 1, "POST /v1", false, false) };
+    var sq: libitea::flowchart::Sequence = libitea::flowchart::new_seq("RPC", [mov]acts, [mov]sms);
+    bad = bad + expect("sequence renders actors", std::strn::contains(libitea::text::strip(libitea::flowchart::view_seq([bor]sq, [bor]th)), "POST /v1"));
+
+    // ReqBar, JwtView & FlowMirror
+    var rb: libitea::reqbar::ReqBar = libitea::reqbar::new_req("POST", "https://api.fol/v1", 201, "Created", 42, "2KB");
+    bad = bad + expect("reqbar renders status", std::strn::contains(libitea::text::strip(libitea::reqbar::view_req([bor]rb, [bor]th)), "201 Created"));
+    var clms: vec[str] = { "sub: user_42" };
+    var jwt: libitea::reqbar::JwtView = libitea::reqbar::new_jwt("RS256", true, "41m", "eyJhbG", "eyJzdWI", "SflKxw", [mov]clms);
+    bad = bad + expect("jwtview renders verified badge", std::strn::contains(libitea::text::strip(libitea::reqbar::view_jwt([bor]jwt, [bor]th)), "VERIFIED"));
+    var flrs: vec[libitea::reqbar::FlowRow] = { libitea::reqbar::flow_row("nginx", 12.0, 4.0, "12 MB/s", "4 MB/s") };
+    var flm: libitea::reqbar::FlowMirror = libitea::reqbar::new_flow("Net", "TX", "RX", [mov]flrs);
+    bad = bad + expect("flowmirror renders socket", std::strn::contains(libitea::text::strip(libitea::reqbar::view_flow_mirror([bor]flm, [bor]th)), "nginx"));
+
+    // Spectrum, VuMeter & Oscilloscope
+    var sbnds: vec[flt] = { 0.4, 0.8, 0.6, 0.9, 0.5 };
+    var spks: vec[flt] = { 0.6, 0.95, 0.7, 1.0, 0.6 };
+    var spec: libitea::spectrum::Spectrum = libitea::spectrum::new_spectrum("FFT", [mov]sbnds, [mov]spks);
+    bad = bad + expect("spectrum renders footer", std::strn::contains(libitea::text::strip(libitea::spectrum::view_spectrum([bor]spec, [bor]th)), "16kHz"));
+    var vu: libitea::spectrum::VuMeter = libitea::spectrum::new_vu("VU", 0.72, 0.65, 0.95, 0.80);
+    bad = bad + expect("vu meter renders channels", std::strn::contains(libitea::text::strip(libitea::spectrum::view_vu([bor]vu, [bor]th)), "-48dB"));
+    var scs: vec[flt] = { 0.0, 0.7, 1.0, 0.5, 0.0 - 0.5, 0.0 - 1.0, 0.0 };
+    var osc: libitea::spectrum::Oscilloscope = libitea::spectrum::new_scope("Scope", [mov]scs);
+    bad = bad + expect("oscilloscope renders braille", std::strn::contains(libitea::text::strip(libitea::spectrum::view_scope([bor]osc, [bor]th)), "Braille"));
+
+    // QrCode, Barcode & SysFetch
+    var qr: libitea::qrcode::QrCode = libitea::qrcode::new_qr("QR", "https://fol-libs.dev");
+    bad = bad + expect("qrcode renders payload footer", std::strn::contains(libitea::text::strip(libitea::qrcode::view_qr([bor]qr, [bor]th)), "fol-libs"));
+    var bc: libitea::qrcode::Barcode = libitea::qrcode::new_barcode("EAN", "0742-9018");
+    bad = bad + expect("barcode renders code digits", std::strn::contains(libitea::text::strip(libitea::qrcode::view_barcode([bor]bc, [bor]th)), "0742-9018"));
+    var emb: vec[str] = { " /\\ ", "/  \\" };
+    var spcs: vec[libitea::qrcode::SpecRow] = { libitea::qrcode::spec("OS", "NixOS") };
+    var sft: libitea::qrcode::SysFetch = libitea::qrcode::new_fetch("user@fol", [mov]emb, [mov]spcs);
+    bad = bad + expect("sysfetch renders host header", std::strn::contains(libitea::text::strip(libitea::qrcode::view_fetch([bor]sft, [bor]th)), "user@fol"));
+
+    // WorldClock, AnalogClock & WeatherCard
+    var wzs: vec[libitea::worldclock::TimeZoneRow] = { libitea::worldclock::zone("Berlin", 1, "UTC+1") };
+    var wcl: libitea::worldclock::WorldClock = libitea::worldclock::new_world("Zones", 14, 30, [mov]wzs);
+    bad = bad + expect("worldclock renders local time", std::strn::contains(libitea::text::strip(libitea::worldclock::view_world([bor]wcl, [bor]th)), "15:30"));
+    var acl: libitea::worldclock::AnalogClock = libitea::worldclock::new_analog("Clock", 10, 10, 30);
+    bad = bad + expect("analog clock renders footer time", std::strn::contains(libitea::text::strip(libitea::worldclock::view_analog([bor]acl, [bor]th)), "10:10:30"));
+    var fds: vec[libitea::worldclock::ForecastDay] = { libitea::worldclock::forecast("Tue", "☀", 22, 13) };
+    var wth: libitea::worldclock::WeatherCard = libitea::worldclock::new_weather("Zurich", "Clear", 19, 18, "8 km/h", 48, [mov]fds);
+    bad = bad + expect("weather card renders temp", std::strn::contains(libitea::text::strip(libitea::worldclock::view_weather([bor]wth, [bor]th)), "19°C"));
+
+    return bad;
 };
 
 pro[] main(): int = {
     var[mut] bad: int = 0;
-
-    // Core libitea tests.
-    bad = bad + expect_true("nl is crlf", libitea::nl() == "\r\n");
-    bad = bad + expect_true("quit key q", libitea::is_quit_key(113));
-    bad = bad + expect_true("quit key esc", libitea::is_quit_key(27));
-    bad = bad + expect_true("quit key ctrl-c", libitea::is_quit_key(3));
-    bad = bad + expect_true("non-quit key a", libitea::is_quit_key(97) == false);
-
-    var bolded: str = libitea::style::bold("hello");
-    bad = bad + expect_true("ansi-aware width", libitea::text::width(bolded) == 5);
-    bad = bad + expect_true("plain width", libitea::text::width("hello") == 5);
-
-    var bar: str = libitea::progress::bar(50, 10);
-    bad = bad + expect_true("progress bar percent", std::strn::contains(bar, "50%"));
-
-    var[mut] sp: libitea::spin::Spinner = libitea::spin::new(libitea::spin::LINE);
-    bad = bad + expect_true("spinner initial frame", libitea::spin::view([bor]sp) == "|");
-    sp = libitea::spin::tick([mov]sp);
-    bad = bad + expect_true("spinner ticked frame", libitea::spin::view([bor]sp) == "/");
-
-    // Caps detection tests (44xxx + OSC 44000;have reply).
-    var ext_env: str = "44000:1,44001:1,44100:1,44101:2,44102:1,44103:1,44200:2,44201:2,44202:2,44203:2,44204:2,44300:1,44400:1,44401:1";
-    var c_term: libitea::caps::Caps = libitea::caps::from_env(ext_env, "term", "", "xterm-kitty");
-    var c_ssh: libitea::caps::Caps = libitea::caps::from_caps_have_body("have;" + ext_env);
-    var c_plain: libitea::caps::Caps = libitea::caps::from_env("", "xterm", "", "xterm-256color");
-    bad = bad + expect_true(
-        "caps parses TERM_EXT_OSC 44xxx versions and OSC 44000;have replies",
-        libitea::caps::has_caps_query([bor]c_term)
-        and libitea::caps::has_layers_v2([bor]c_term)
-        and libitea::caps::has_vectors([bor]c_term)
-        and libitea::caps::has_borders([bor]c_term)
-        and c_term.opacity == 2 and c_term.kitty_gfx and c_term.sync_output
-        and libitea::caps::has_layers_v2([bor]c_ssh)
-        and not libitea::caps::has_layers([bor]c_plain)
-        and not c_plain.kitty_gfx
-    );
-
-    // OSC framing, reply parser, and standard/Kitty/44xxx OSCs.
-    var rep_st: libitea::osc::OscReply = libitea::osc::parse_reply("\e]44200;alloc;id=7;name=modal\e\\");
-    var rep_bel: libitea::osc::OscReply = libitea::osc::parse_reply("\e]44204;hit;layer=3;name=toast;z=950;lx=4;ly=1\x07");
-    var ar: libitea::layer::AllocReply = libitea::layer::parse_alloc([bor]rep_st);
-    var hr: libitea::layer::HitReply = libitea::layer::parse_hit([bor]rep_bel);
-    bad = bad + expect_true(
-        "osc reply parser handles ST/BEL and typed 44200/44204 alloc/hit replies",
-        rep_st.ok and rep_st.code == 44200 and ar.ok and ar.id == 7 and ar.name == "modal"
-        and rep_bel.ok and rep_bel.code == 44204 and hr.hit and hr.layer == 3 and hr.name == "toast" and hr.z == 950 and hr.lx == 4 and hr.ly == 1
-    );
-
-    var nopts: libitea::osc::NotifyOpts = libitea::osc::notify_opts("Build", "0 errors");
-    bad = bad + expect_true(
-        "osc standard/kitty/44xxx emitters match term wire formats",
-        libitea::osc::sync("X") == "\e[?2026hX\e[?2026l"
-        and libitea::osc::caps_ask() == "\e]44000;ask\e\\"
-        and libitea::osc::progress(libitea::osc::PROG_NORMAL, 75) == "\e]9;4;1;75\e\\"
-        and std::strn::contains(libitea::osc::notify([bor]nopts), "\e]99;u=1:d=0:p=title;Build\e\\")
-        and libitea::osc::pointer_push(libitea::osc::PTR_POINTER) == "\e]22;>pointer\e\\"
-        and libitea::osc::palette_ns_set(4, "1=#ff5555") == "\e]44100;set;4;1=#ff5555\e\\"
-        and libitea::osc::lifecycle(libitea::osc::LIFE_WORKING, "compiling") == "\e]44400;set;working;compiling\e\\"
-        and libitea::osc::event_emit("build", "{\"ok\":true}") == "\e]44401;emit;build;{\"ok\":true}\e\\"
-        and libitea::osc::introspect_cell(3, 1, "final", "q1", "bg,layers") == "\e]44001;get;x=3;y=1;layer=final;id=q1;fields=bg,layers\e\\"
-    );
-
-    // Modern style extensions (underlines, OSC 44101, OSC 66, OSC 44102).
-    bad = bad + expect_true(
-        "style modern underlines, OSC 44101 opacity, OSC 66 sizing, and OSC 44102 stretch lines",
-        libitea::style::underline_curly_rgb("err", 247, 118, 142) == "\e[4:3;58:2::247:118:142merr\e[4:0;59m"
-        and libitea::style::with_alpha("hi", 80, 40) == "\e]44101;use;fg=80;bg=40\e\\hi\e]44101;end\e\\"
-        and libitea::style::sized("BIG", 2) == "\e]66;s=2;BIG\e\\"
-        and libitea::style::stretch_line("L ", "─", " R") == "\e]44102;begin\e\\L \e]44102;fill;─\e\\ R\e]44102;end\e\\"
-    );
-
-    // OSC 44200-44204 v2 layer namespace.
-    var[mut] lcfg: libitea::layer::LayerCfg = libitea::layer::default_cfg();
-    lcfg.rw = "40c";
-    lcfg.rh = "10c";
-    lcfg.anchor = "cc";
-    lcfg.clip = 1;
-    lcfg.local = 1;
-    lcfg.panel_bg = "#1e1e2e";
-    lcfg.panel_a = 90;
-    lcfg.radius = 12;
-    lcfg.backdrop_blur = 14;
-    lcfg.blend = libitea::layer::BLEND_SCREEN;
-    lcfg.dur_ms = 180;
-    lcfg.ease = libitea::layer::EASE_OUT;
-    var cfg_seq: str = libitea::layer::cfg("glass", [bor]lcfg);
-    var dl: libitea::layer::DoubleLayer = libitea::layer::new_double("hud", libitea::layer::Z_PANEL, true);
-    bad = bad + expect_true(
-        "layer v2 cfg emits only configured fields and DoubleLayer swaps cleanly",
-        std::strn::contains(cfg_seq, "44200;cfg;layer=glass;clip=1;local=1;anchor=cc;rw=40c;rh=10c;blend=screen;panel_bg=#1e1e2e;panel_a=90;radius=12;backdrop_blur=14;dur=180ms;ease=ease-out")
-        and libitea::layer::alloc("glass", 20, true) == "\e]44200;alloc;name=glass;z=20;pin=1\e\\"
-        and libitea::layer::copy("0", "1", 0, 0, 5, 1, 2, 1, 75, 40) == "\e]44203;copy;src=0;dst=1;x=0;y=0;w=5;h=1;dx=2;dy=1;fa=75;ba=40\e\\"
-        and std::strn::contains(libitea::layer::double_frame([bor]dl, "OK"), "44203;swap;a=hud.front;b=hud.back")
-    );
-
-    // OSC 44103 borders & OSC 44300 vector canvas.
-    var[mut] ro: libitea::canvas::RectOpts = libitea::canvas::rect_opts("card", 2, 1, 20, 6, "#1e2433");
-    ro.fill2 = "#2e3440";
-    ro.grad = libitea::canvas::GRAD_VERT;
-    ro.stroke = "#7aa2f7";
-    ro.sw = 2;
-    ro.r = 8;
-    ro.shadow = 10;
-    ro.z = 0 - 1;
-    ro.hit = true;
-    var rseq: str = libitea::canvas::rect([bor]ro);
-    var bseq: str = libitea::border::box("modal", 0, 0, 30, 8, "#7aa2f7", 1, 80, libitea::border::STYLE_ROUNDED);
-    bad = bad + expect_true(
-        "border OSC 44103 and canvas OSC 44300 emit exact wire sequences",
-        bseq == "\e]44103;box;layer=modal;x=0;y=0;w=30;h=8;color=#7aa2f7;px=1;a=80;style=rounded\e\\"
-        and std::strn::contains(rseq, "44300;rect;id=card;x=2;y=1;w=20;h=6;fill=#1e2433;fill2=#2e3440;grad=v;stroke=#7aa2f7;sw=2;r=8;shadow=10;shx=0;shy=4;z=-1;hit=1")
-    );
-
-    // Kitty Graphics Protocol chunking test (>4096 bytes splits cleanly across m=1 and m=0).
-    var big_b64: str = libitea::text::repeat("AAAA", 1100);
-    var g_small: str = libitea::gfx::png_b64(1, 1, "iVBORw==", 20, 10, 2);
-    var g_big: str = libitea::gfx::png_b64(2, 1, big_b64, 30, 15, 2);
-    bad = bad + expect_true(
-        "gfx emits single-chunk small PNG and multi-chunk >4096B payload",
-        g_small == "\e_Ga=T,f=100,i=1,p=1,c=20,r=10,q=2,m=0;iVBORw==\e\\"
-        and std::strn::contains(g_big, "\e_Ga=T,f=100,i=2,p=1,c=30,r=15,q=2,m=1;")
-        and std::strn::contains(g_big, "\e_Gm=0,q=2;")
-    );
-
-    // High-level UI component GPU vs fallback test.
-    var mod: libitea::ui::Modal = libitea::ui::new_modal("confirm", 30, 6);
-    var base_bg: str = libitea::compose::fill(".", 40, 10);
-    var gpu_out: str = libitea::ui::modal_render([bor]mod, [bor]c_term, base_bg, "Delete?", 5, 2);
-    var fb_out: str = libitea::ui::modal_render([bor]mod, [bor]c_plain, base_bg, "Delete?", 5, 2);
-    bad = bad + expect_true(
-        "ui modal uses OSC 44200 v2 layers on term and falls back to compose::place on plain terminals",
-        std::strn::contains(gpu_out, "\e]44200;alloc;name=confirm;")
-        and not std::strn::contains(fb_out, "\e]44200;")
-        and std::strn::contains(fb_out, "Delete?")
-    );
-
+    bad = bad + test_foundations();
+    bad = bad + test_bubbles_widgets();
+    bad = bad + test_forms_and_data_widgets();
+    bad = bad + test_new_widgets();
+    bad = bad + test_round2_widgets();
+    bad = bad + test_round3_motion();
+    bad = bad + test_round4_scout_widgets();
     std::io::echo_str("failures: " + std::fmt::int_to_str(bad));
     return bad;
 };

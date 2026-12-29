@@ -1,0 +1,102 @@
+// Pagination indicator supporting dots, arabic, and pill styles.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use event: loc = {"../event"};
+
+con[exp] STYLE_DOTS: int = 0;
+con[exp] STYLE_ARABIC: int = 1;
+con[exp] STYLE_PILLS: int = 2;
+
+typ[exp] Paginator: rec = {
+    page: int,
+    per_page: int,
+    total_items: int,
+    style: int,
+};
+
+fun[exp] new(total_items: int, per_page: int): Paginator = {
+    return {
+        page = 0,
+        per_page = .max(1, per_page),
+        total_items = .max(0, total_items),
+        style = STYLE_DOTS,
+    };
+};
+
+fun[exp] total_pages(p[bor]: Paginator): int = {
+    if (p.total_items <= 0) { return 1; };
+    return (p.total_items + p.per_page - 1) / p.per_page;
+};
+
+fun[exp] set_page(p: Paginator, idx: int): Paginator = {
+    var[mut] out: Paginator = p;
+    var last: int = .max(0, total_pages([bor]out) - 1);
+    out.page = libcolr::math::clamp_int(idx, 0, last);
+    return out;
+};
+
+fun[exp] next(p: Paginator): Paginator = {
+    return set_page(p, p.page + 1);
+};
+
+fun[exp] prev(p: Paginator): Paginator = {
+    return set_page(p, p.page - 1);
+};
+
+fun[exp] slice_start(p[bor]: Paginator): int = {
+    return p.page * p.per_page;
+};
+
+fun[exp] slice_end(p[bor]: Paginator): int = {
+    return .min(p.total_items, (p.page + 1) * p.per_page);
+};
+
+fun[exp] update(p: Paginator, ev: event::Event): Paginator = {
+    if (event::is_left([bor]ev) or event::is_pgup([bor]ev)) { return prev(p); };
+    if (event::is_right([bor]ev) or event::is_pgdn([bor]ev)) { return next(p); };
+    return p;
+};
+
+pro[exp] view(p[bor]: Paginator, th[bor]: theme::Theme): str = {
+    var pages: int = total_pages(p);
+    if (p.style == STYLE_ARABIC) {
+        return theme::paint_accent(th, std::fmt::int_to_str(p.page + 1))
+        + theme::paint_muted(th, " / " + std::fmt::int_to_str(pages));
+    };
+    var[mut] win_start: int = 0;
+    var[mut] win_end: int = pages;
+    var max_v: int = 9;
+    if (pages > max_v) {
+        win_start = libcolr::math::clamp_int(p.page - (max_v / 2), 0, pages - max_v);
+        win_end = win_start + max_v;
+    };
+    var[mut] out: str = "";
+    if (win_start > 0) {
+        out = theme::paint_muted(th, "‹… ");
+    };
+    var[mut] i: int = win_start;
+    while (i < win_end) {
+        if (i > win_start) { out = out + " "; };
+        if (p.style == STYLE_PILLS) {
+            var num: str = std::fmt::int_to_str(i + 1);
+            if (i == p.page) {
+                out = out + theme::paint_pill(th, th.accent, num);
+            } else {
+                out = out + theme::paint_muted(th, " " + num + " ");
+            };
+        } else {
+            if (i == p.page) {
+                out = out + theme::paint_accent(th, "●");
+            } else {
+                out = out + theme::paint_muted(th, "○");
+            };
+        };
+        i = i + 1;
+    };
+    if (win_end < pages) {
+        out = out + theme::paint_muted(th, " …›");
+    };
+    return out;
+};

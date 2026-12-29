@@ -1,0 +1,110 @@
+// Vertical connected execution step log inspired by bresilla/echo::steps and clack workflows (finite & infinite).
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+use box: loc = {"../box"};
+use spinner: loc = {"../spinner"};
+use event: loc = {"../event"};
+
+con[exp] STEP_PENDING: int = 0;
+con[exp] STEP_ACTIVE: int = 1;
+con[exp] STEP_DONE: int = 2;
+con[exp] STEP_FAILED: int = 3;
+
+typ[exp] FlowStep: rec = {
+    name: str,
+    note: str,
+    status: int,
+    elapsed: str,
+};
+
+typ[exp] StepFlow: rec = {
+    title: str,
+    steps: vec[FlowStep],
+    infinite: bol,
+    spinner_preset: int,
+    frame: int,
+    width: int,
+};
+
+fun[exp] step(name: str, note: str, status: int, elapsed: str): FlowStep = {
+    return { name = name, note = note, status = status, elapsed = elapsed };
+};
+
+fun[exp] new(title: str, steps: vec[FlowStep]): StepFlow = {
+    return {
+        title = title,
+        steps = [mov]steps,
+        infinite = false,
+        spinner_preset = spinner::ARC,
+        frame = 0,
+        width = 56,
+    };
+};
+
+fun[exp] tick(sf: StepFlow): StepFlow = {
+    var[mut] out: StepFlow = sf;
+    out.frame = out.frame + 1;
+    return out;
+};
+
+fun[exp] update(sf: StepFlow, ev: event::Event): StepFlow = {
+    if (event::is_tick([bor]ev)) { return tick(sf); };
+    return sf;
+};
+
+pro[exp] view(sf[bor]: StepFlow, th[bor]: theme::Theme): str = {
+    var n: int = .len(sf.steps);
+    if (n == 0) { return theme::paint_muted(th, "(no steps)"); };
+    var inner_w: int = .max(34, sf.width - 4);
+    var[mut] out: str = "";
+    var[mut] i: int = 0;
+    while (i < n) {
+        var st: FlowStep = [cln]sf.steps[i];
+        var num_s: str = "Step " + std::fmt::int_to_str(i + 1);
+        var[mut] badge_s: str = num_s;
+        if (not sf.infinite) { badge_s = num_s + "/" + std::fmt::int_to_str(n); };
+
+        var[mut] glyph_s: str = theme::paint_muted(th, "◇");
+        var[mut] title_s: str = theme::paint_muted(th, st.name);
+        if (st.status == STEP_DONE) {
+            glyph_s = theme::paint_fg_bold(th, th.ok, "◆");
+            title_s = theme::paint_text(th, st.name);
+        } else if (st.status == STEP_FAILED) {
+            glyph_s = theme::paint_fg_bold(th, th.err, "✖");
+            title_s = theme::paint_fg_bold(th, th.err, st.name);
+        } else if (st.status == STEP_ACTIVE) {
+            var[mut] sp: spinner::Spinner = spinner::new(sf.spinner_preset);
+            sp.frame = sf.frame;
+            glyph_s = spinner::view([bor]sp, th);
+            title_s = theme::paint_accent(th, st.name);
+        };
+
+        var el_w: int = text::width(st.elapsed);
+        var head_left: str = glyph_s + " " + theme::paint_muted(th, badge_s + ":") + " " + title_s;
+        var gap: int = .max(1, inner_w - text::width(head_left) - el_w);
+        if (i > 0) { out = out + "\n"; };
+        out = out + head_left + text::repeat(" ", gap) + theme::paint_muted(th, st.elapsed);
+
+        var has_next: bol = i + 1 < n;
+        var[mut] rail: str = " ";
+        if (has_next) { rail = theme::paint_border(th, "│"); };
+        if (.len(st.note) > 0) {
+            var[mut] note_line: str = theme::paint_muted(th, st.note);
+            if (st.status == STEP_DONE) { note_line = theme::paint_ok(th, "✓ " + st.note); }
+            else if (st.status == STEP_FAILED) { note_line = theme::paint_err(th, "✗ " + st.note); };
+            out = out + "\n" + rail + "  " + note_line;
+        } else if (has_next) {
+            out = out + "\n" + rail;
+        };
+        i = i + 1;
+    };
+
+    var[mut] opts: box::FrameOpts = box::frame_opts();
+    opts.title = sf.title;
+    opts.width = sf.width;
+    opts.gradient_title = true;
+    return box::frame(out, [bor]opts, th);
+};

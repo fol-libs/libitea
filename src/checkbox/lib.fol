@@ -1,0 +1,111 @@
+// Single checkbox and multi-select CheckboxGroup widgets.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+use event: loc = {"../event"};
+
+typ[exp] Checkbox: rec = {
+    label: str,
+    checked: bol,
+    focused: bol,
+    disabled: bol,
+};
+
+typ[exp] CheckboxGroup: rec = {
+    title: str,
+    items: vec[Checkbox],
+    cursor: int,
+    focused: bol,
+};
+
+fun[exp] new(label: str, checked: bol): Checkbox = {
+    return { label = label, checked = checked, focused = false, disabled = false };
+};
+
+fun[exp] toggle(cb: Checkbox): Checkbox = {
+    if (cb.disabled) { return cb; };
+    var[mut] out: Checkbox = cb;
+    out.checked = not out.checked;
+    return out;
+};
+
+fun[exp] update(cb: Checkbox, ev: event::Event): Checkbox = {
+    if (not cb.focused or cb.disabled) { return cb; };
+    if (event::is_space([bor]ev) or event::is_enter([bor]ev)) { return toggle(cb); };
+    return cb;
+};
+
+pro[exp] view(cb[bor]: Checkbox, th[bor]: theme::Theme): str = {
+    var[mut] box_s: str = "";
+    var[mut] lbl_st: libcolr::Style = th.text;
+    if (cb.disabled) {
+        if (cb.checked) { box_s = theme::paint_muted(th, "[✓]"); }
+        else { box_s = theme::paint_muted(th, "[ ]"); };
+        lbl_st = th.muted;
+    } else if (cb.checked) {
+        box_s = theme::paint_fg_bold(th, th.ok, "[✓]");
+        if (cb.focused) { lbl_st = th.accent_style; };
+    } else {
+        if (cb.focused) {
+            box_s = theme::paint_accent(th, "[ ]");
+            lbl_st = th.accent_style;
+        } else {
+            box_s = theme::paint_border(th, "[ ]");
+        };
+    };
+    var[mut] pfx: str = "  ";
+    if (cb.focused) { pfx = theme::paint_accent(th, "▸ "); };
+    return pfx + box_s + " " + theme::paint(th, [bor]lbl_st, cb.label);
+};
+
+fun[exp] group_new(title: str, labels: vec[str]): CheckboxGroup = {
+    var[mut] items: vec[Checkbox] = {};
+    var[mut] i: int = 0;
+    while (i < .len(labels)) {
+        items.push(new(labels[i], false));
+        i = i + 1;
+    };
+    return { title = title, items = [mov]items, cursor = 0, focused = true };
+};
+
+fun[exp] group_selected(g[bor]: CheckboxGroup): vec[str] = {
+    var[mut] out: vec[str] = {};
+    var[mut] i: int = 0;
+    while (i < .len(g.items)) {
+        if (g.items[i].checked) { out.push(g.items[i].label); };
+        i = i + 1;
+    };
+    return out;
+};
+
+fun[exp] group_update(g: CheckboxGroup, ev: event::Event): CheckboxGroup = {
+    var[mut] out: CheckboxGroup = g;
+    var n: int = .len(out.items);
+    if (n == 0 or not out.focused) { return out; };
+    if (event::is_up([bor]ev)) {
+        out.cursor = libcolr::math::clamp_int(out.cursor - 1, 0, n - 1);
+    } else if (event::is_down([bor]ev)) {
+        out.cursor = libcolr::math::clamp_int(out.cursor + 1, 0, n - 1);
+    } else if (event::is_space([bor]ev) or event::is_enter([bor]ev)) {
+        var idx: int = libcolr::math::clamp_int(out.cursor, 0, n - 1);
+        out.items[idx] = toggle([cln]out.items[idx]);
+    };
+    return out;
+};
+
+pro[exp] group_view(g[bor]: CheckboxGroup, th[bor]: theme::Theme): str = {
+    var[mut] lines: vec[str] = {};
+    if (.len(g.title) > 0) {
+        lines.push(theme::paint_title(th, g.title));
+    };
+    var[mut] i: int = 0;
+    while (i < .len(g.items)) {
+        var[mut] cb: Checkbox = [cln]g.items[i];
+        cb.focused = g.focused and i == g.cursor;
+        lines.push(view([bor]cb, th));
+        i = i + 1;
+    };
+    return text::join_lines([bor]lines);
+};

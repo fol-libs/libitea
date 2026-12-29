@@ -1,0 +1,102 @@
+// Multi-segment status bar widget with pure-Unicode half-block pill caps and 3-zone layout.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+use badge: loc = {"../badge"};
+
+typ[exp] BarItem: rec = {
+    text: str,
+    tone: int,
+    solid: bol,
+};
+
+typ[exp] StatusBar: rec = {
+    left: vec[BarItem],
+    center: vec[BarItem],
+    right: vec[BarItem],
+    width: int,
+    pill_caps: bol,
+};
+
+fun[exp] item(text_s: str, tone: int, solid: bol): BarItem = {
+    return { text = text_s, tone = tone, solid = solid };
+};
+
+fun[exp] new(left: vec[BarItem], center: vec[BarItem], right: vec[BarItem], width: int): StatusBar = {
+    return {
+        left = [mov]left,
+        center = [mov]center,
+        right = [mov]right,
+        width = .max(20, width),
+        pill_caps = true,
+    };
+};
+
+fun item_color(tone: int, th[bor]: theme::Theme): libcolr::Color = {
+    if (tone == badge::TONE_ACCENT) { return th.accent; };
+    if (tone == badge::TONE_SECONDARY) { return th.secondary; };
+    if (tone == badge::TONE_OK) { return th.ok; };
+    if (tone == badge::TONE_WARN) { return th.warn; };
+    if (tone == badge::TONE_ERR) { return th.err; };
+    if (tone == badge::TONE_INFO) { return th.info; };
+    return th.muted_fg;
+};
+
+pro render_zone(items[bor]: vec[BarItem], pill_caps: bol, bar_bg: libcolr::Color, use_rgb: bol, th[bor]: theme::Theme): str = {
+    var[mut] out: str = "";
+    var[mut] i: int = 0;
+    while (i < .len(items)) {
+        if (i > 0) {
+            if (use_rgb) { out = out + theme::paint_on_bg(th, th.border_fg, bar_bg, false, " "); }
+            else { out = out + " "; };
+        };
+        var it: BarItem = [cln]items[i];
+        var col: libcolr::Color = item_color(it.tone, th);
+        if (it.solid and use_rgb) {
+            var fg: libcolr::Color = libcolr::color_text_color(col);
+            if (pill_caps) {
+                out = out + theme::paint_on_bg(th, col, bar_bg, false, "▐")
+                + theme::paint_on_bg(th, fg, col, true, " " + it.text + " ")
+                + theme::paint_on_bg(th, col, bar_bg, false, "▌");
+            } else {
+                out = out + theme::paint_on_bg(th, fg, col, true, " " + it.text + " ");
+            };
+        } else if (it.solid) {
+            out = out + theme::paint_pill(th, col, it.text);
+        } else if (use_rgb) {
+            out = out + theme::paint_on_bg(th, col, bar_bg, false, " " + it.text + " ");
+        } else {
+            out = out + theme::paint_fg(th, col, " " + it.text + " ");
+        };
+        i = i + 1;
+    };
+    return out;
+};
+
+pro[exp] view(sb[bor]: StatusBar, th[bor]: theme::Theme): str = {
+    var w: int = .max(20, sb.width);
+    var use_rgb: bol = th.policy.enabled and th.policy.profile != libcolr::PROFILE_NONE and not libcolr::color_is_default([bor]th.panel_bg);
+    var bar_bg: libcolr::Color = th.panel_bg;
+
+    var l_s: str = render_zone([bor]sb.left, sb.pill_caps, bar_bg, use_rgb, th);
+    var c_s: str = render_zone([bor]sb.center, sb.pill_caps, bar_bg, use_rgb, th);
+    var r_s: str = render_zone([bor]sb.right, sb.pill_caps, bar_bg, use_rgb, th);
+
+    var lw: int = text::width(l_s);
+    var cw: int = text::width(c_s);
+    var rw: int = text::width(r_s);
+
+    var total_gap: int = .max(0, w - lw - cw - rw);
+    var left_gap: int = total_gap / 2;
+    var right_gap: int = total_gap - left_gap;
+
+    var[mut] fill_l: str = text::repeat(" ", left_gap);
+    var[mut] fill_r: str = text::repeat(" ", right_gap);
+    if (use_rgb) {
+        if (left_gap > 0) { fill_l = theme::paint_on_bg(th, th.fg, bar_bg, false, fill_l); };
+        if (right_gap > 0) { fill_r = theme::paint_on_bg(th, th.fg, bar_bg, false, fill_r); };
+    };
+    return l_s + fill_l + c_s + fill_r + r_s;
+};

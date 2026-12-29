@@ -1,0 +1,205 @@
+// Fuzzy-filterable command palette widget with category badges, shortcut keycaps, and highlighted matches.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+use box: loc = {"../box"};
+use badge: loc = {"../badge"};
+use event: loc = {"../event"};
+
+typ[exp] CommandItem: rec = {
+    id: str,
+    title: str,
+    category: str,
+    shortcut: str,
+};
+
+typ[exp] Palette: rec = {
+    title: str,
+    query: str,
+    commands: vec[CommandItem],
+    cursor: int,
+    max_visible: int,
+    width: int,
+    chosen_id: str,
+    closed: bol,
+};
+
+fun[exp] command(id: str, title: str, category: str, shortcut: str): CommandItem = {
+    return { id = id, title = title, category = category, shortcut = shortcut };
+};
+
+fun[exp] new(title: str, commands: vec[CommandItem]): Palette = {
+    return {
+        title = title,
+        query = "",
+        commands = [mov]commands,
+        cursor = 0,
+        max_visible = 7,
+        width = 58,
+        chosen_id = "",
+        closed = false,
+    };
+};
+
+fun[exp] matched_indices(p[bor]: Palette): vec[int] = {
+    var[mut] idxs: vec[int] = {};
+    var[mut] scores: vec[int] = {};
+    var n: int = .len(p.commands);
+    var[mut] i: int = 0;
+    while (i < n) {
+        var s1: int = text::fuzzy_score(p.commands[i].title, p.query);
+        var s2: int = text::fuzzy_score(p.commands[i].category, p.query);
+        var best: int = .max(s1, s2);
+        if (.len(p.query) == 0 or best >= 0) {
+            idxs.push(i);
+            scores.push(best);
+        };
+        i = i + 1;
+    };
+    var m: int = .len(idxs);
+    var[mut] a: int = 1;
+    while (a < m) {
+        var k_idx: int = idxs[a];
+        var k_sc: int = scores[a];
+        var[mut] b: int = a - 1;
+        while (b >= 0 and scores[b] < k_sc) {
+            idxs[b + 1] = idxs[b];
+            scores[b + 1] = scores[b];
+            b = b - 1;
+        };
+        idxs[b + 1] = k_idx;
+        scores[b + 1] = k_sc;
+        a = a + 1;
+    };
+    return idxs;
+};
+
+fun[exp] selected(p[bor]: Palette): opt[CommandItem] = {
+    var idxs: vec[int] = matched_indices(p);
+    if (.len(idxs) == 0) { return nil; };
+    var cur: int = libcolr::math::clamp_int(p.cursor, 0, .len(idxs) - 1);
+    return [cln]p.commands[idxs[cur]];
+};
+
+fun[exp] update(p: Palette, ev: event::Event): Palette = {
+    var[mut] out: Palette = p;
+    out.chosen_id = "";
+    if (event::is_esc([bor]ev)) {
+        out.closed = true;
+        return out;
+    };
+    var idxs: vec[int] = matched_indices([bor]out);
+    var count: int = .len(idxs);
+    if (event::is_key([bor]ev, event::KEY_UP)) {
+        if (count > 0) { out.cursor = libcolr::math::clamp_int(out.cursor - 1, 0, count - 1); };
+        return out;
+    };
+    if (event::is_key([bor]ev, event::KEY_DOWN)) {
+        if (count > 0) { out.cursor = libcolr::math::clamp_int(out.cursor + 1, 0, count - 1); };
+        return out;
+    };
+    if (event::is_enter([bor]ev)) {
+        if (count > 0) {
+            var cur: int = libcolr::math::clamp_int(out.cursor, 0, count - 1);
+            out.chosen_id = out.commands[idxs[cur]].id;
+        };
+        return out;
+    };
+    if (event::is_backspace([bor]ev)) {
+        if (.len(out.query) > 0) {
+            out.query = std::strn::sub(out.query, 0, .len(out.query) - 1);
+            out.cursor = 0;
+        };
+        return out;
+    };
+    if (event::is_char([bor]ev)) {
+        out.query = out.query + ev.ch;
+        out.cursor = 0;
+        return out;
+    };
+    return out;
+};
+
+pro[exp] view(p[bor]: Palette, th[bor]: theme::Theme): str = {
+    if (p.closed) { return ""; };
+    var inner_w: int = .max(24, p.width - 4);
+    var idxs: vec[int] = matched_indices(p);
+    var count: int = .len(idxs);
+    var cur: int = libcolr::math::clamp_int(p.cursor, 0, .max(0, count - 1));
+    var max_v: int = .max(1, p.max_visible);
+    var[mut] scroll: int = 0;
+    if (cur >= max_v) { scroll = cur - max_v + 1; };
+    var end_i: int = .min(count, scroll + max_v);
+
+    var[mut] rows: vec[str] = {};
+    var[mut] q_display: str = theme::paint_accent_solid(th, " ") + theme::paint_muted(th, "Type a command...");
+    if (.len(p.query) > 0) {
+        q_display = theme::paint_text(th, p.query) + theme::paint_accent_solid(th, " ");
+    };
+    rows.push(theme::paint_accent(th, "⌘ ") + q_display);
+    rows.push(box::divider("", inner_w, th));
+
+    if (count == 0) {
+        rows.push(theme::paint_muted(th, "No matching commands."));
+    } else {
+        var sel_bg: libcolr::Color = theme::selection_bg(th);
+        var has_sel_bg: bol = not libcolr::color_is_default([bor]sel_bg);
+        var match_st: libcolr::Style = th.accent_style.underline();
+        var[mut] match_sel_st: libcolr::Style = th.accent_style.underline();
+        var[mut] base_sel_st: libcolr::Style = [cln]th.selection;
+        if (has_sel_bg) {
+            var sel_fg: libcolr::Color = libcolr::color_text_color(sel_bg);
+            var b_base: libcolr::Style = libcolr::style_fg_bg(sel_fg, sel_bg);
+            base_sel_st = libcolr::style_with_attr([bor]b_base, libcolr::ATTR_BOLD, true);
+            var m_base: libcolr::Style = libcolr::style_fg_bg(th.accent, sel_bg).underline();
+            match_sel_st = libcolr::style_with_attr([bor]m_base, libcolr::ATTR_BOLD, true);
+        };
+        var[mut] i: int = scroll;
+        while (i < end_i) {
+            var cmd: CommandItem = [cln]p.commands[idxs[i]];
+            var is_sel: bol = i == cur;
+            var[mut] cat_plain: str = "";
+            if (.len(cmd.category) > 0) { cat_plain = "[" + cmd.category + "] "; };
+            var[mut] key_plain: str = "";
+            if (.len(cmd.shortcut) > 0) { key_plain = "[" + cmd.shortcut + "]"; };
+            var avail_t: int = .max(6, inner_w - 2 - text::width(cat_plain) - text::width(key_plain) - 1);
+            var fit_title: str = text::truncate(cmd.title, avail_t, "…");
+            var gap: int = .max(1, inner_w - 2 - text::width(cat_plain) - text::width(fit_title) - text::width(key_plain));
+            if (is_sel) {
+                var[mut] row: str = theme::paint_accent(th, "▎")
+                + theme::paint_on_selection(th, th.accent, true, " ");
+                if (.len(cat_plain) > 0) {
+                    row = row + theme::paint_on_selection(th, th.secondary, false, cat_plain);
+                };
+                row = row + text::highlight_query(fit_title, p.query, [bor]base_sel_st, [bor]match_sel_st, [bor]th.policy)
+                + theme::paint_on_selection(th, th.fg, false, text::repeat(" ", gap));
+                if (.len(key_plain) > 0) {
+                    row = row + theme::paint_on_selection(th, th.accent, true, key_plain);
+                };
+                rows.push(row);
+            } else {
+                var[mut] row: str = "  ";
+                if (.len(cat_plain) > 0) {
+                    row = row + theme::paint_fg(th, th.secondary, cat_plain);
+                };
+                row = row + text::highlight_query(fit_title, p.query, [bor]th.text, [bor]match_st, [bor]th.policy)
+                + text::repeat(" ", gap);
+                if (.len(key_plain) > 0) {
+                    row = row + theme::paint_muted(th, key_plain);
+                };
+                rows.push(row);
+            };
+            i = i + 1;
+        };
+    };
+
+    var[mut] opts: box::FrameOpts = box::frame_opts();
+    opts.title = p.title;
+    opts.width = p.width;
+    opts.focused = true;
+    opts.gradient_title = true;
+    opts.footer = std::fmt::int_to_str(count) + " commands";
+    return box::frame(text::join_lines([bor]rows), [bor]opts, th);
+};

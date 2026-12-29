@@ -1,0 +1,82 @@
+// Numeric stepper / spinbox widget with minus/plus buttons and bound dimming.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+use event: loc = {"../event"};
+
+typ[exp] SpinBox: rec = {
+    label: str,
+    value: int,
+    min: int,
+    max: int,
+    step: int,
+    unit: str,
+    compact: bol,
+    focused: bol,
+};
+
+fun[exp] new(label: str, value: int, min_v: int, max_v: int, step: int): SpinBox = {
+    return {
+        label = label,
+        value = libcolr::math::clamp_int(value, min_v, max_v),
+        min = min_v,
+        max = max_v,
+        step = .max(1, step),
+        unit = "",
+        compact = false,
+        focused = true,
+    };
+};
+
+fun[exp] with_unit(sb: SpinBox, u: str): SpinBox = { var[mut] out: SpinBox = sb; out.unit = u; return out; };
+
+fun[exp] update(sb: SpinBox, ev: event::Event): SpinBox = {
+    if (not sb.focused) { return sb; };
+    var[mut] out: SpinBox = sb;
+    if (event::is_left([bor]ev) or event::is_down([bor]ev) or event::is_char_eq([bor]ev, "-")) {
+        out.value = libcolr::math::clamp_int(out.value - out.step, out.min, out.max);
+    } else if (event::is_right([bor]ev) or event::is_up([bor]ev) or event::is_char_eq([bor]ev, "+")) {
+        out.value = libcolr::math::clamp_int(out.value + out.step, out.min, out.max);
+    } else if (event::is_home([bor]ev)) {
+        out.value = out.min;
+    } else if (event::is_end([bor]ev)) {
+        out.value = out.max;
+    };
+    return out;
+};
+
+pro[exp] view(sb[bor]: SpinBox, th[bor]: theme::Theme): str = {
+    var val_s: str = std::fmt::int_to_str(sb.value) + sb.unit;
+    var at_min: bol = sb.value <= sb.min;
+    var at_max: bol = sb.value >= sb.max;
+    var[mut] m_btn: str = theme::paint_accent(th, "−");
+    var[mut] p_btn: str = theme::paint_accent(th, "+");
+    if (at_min) { m_btn = theme::paint_muted(th, "−"); };
+    if (at_max) { p_btn = theme::paint_muted(th, "+"); };
+
+    if (sb.compact) {
+        var[mut] pfx: str = "";
+        if (.len(sb.label) > 0) { pfx = theme::paint_text(th, sb.label) + "  "; };
+        return pfx
+        + theme::paint_border(th, "[ ") + m_btn + theme::paint_border(th, " ]")
+        + "  " + theme::paint_bold(th, text::center(val_s, 6)) + "  "
+        + theme::paint_border(th, "[ ") + p_btn + theme::paint_border(th, " ]");
+    };
+
+    var vw: int = .max(8, text::width(val_s) + 2);
+    var[mut] bdr_st: libcolr::Style = th.border;
+    if (sb.focused) { bdr_st = th.border_focus; };
+    var top: str = theme::paint(th, [bor]bdr_st, "╭───┬" + text::repeat("─", vw) + "┬───╮");
+    var mid: str = theme::paint(th, [bor]bdr_st, "│ ") + m_btn
+    + theme::paint(th, [bor]bdr_st, " │")
+    + theme::paint_bold(th, text::center(val_s, vw))
+    + theme::paint(th, [bor]bdr_st, "│ ") + p_btn
+    + theme::paint(th, [bor]bdr_st, " │");
+    var bot: str = theme::paint(th, [bor]bdr_st, "╰───┴" + text::repeat("─", vw) + "┴───╯");
+    if (.len(sb.label) > 0) {
+        return theme::paint_title(th, sb.label) + "\n" + top + "\n" + mid + "\n" + bot;
+    };
+    return top + "\n" + mid + "\n" + bot;
+};

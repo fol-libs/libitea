@@ -1,0 +1,172 @@
+// Unified and side-by-side code diff viewer with OKLab-tinted add/del backgrounds and dual gutters.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+use box: loc = {"../box"};
+
+con[exp] KIND_CTX: int = 0;
+con[exp] KIND_ADD: int = 1;
+con[exp] KIND_DEL: int = 2;
+con[exp] KIND_HUNK: int = 3;
+
+typ[exp] DiffLine: rec = {
+    kind: int,
+    old_ln: int,
+    new_ln: int,
+    text: str,
+};
+
+typ[exp] DiffView: rec = {
+    title: str,
+    lines: vec[DiffLine],
+    side_by_side: bol,
+    width: int,
+};
+
+fun[exp] ctx(old_ln: int, new_ln: int, s: str): DiffLine = {
+    return { kind = KIND_CTX, old_ln = old_ln, new_ln = new_ln, text = s };
+};
+
+fun[exp] add(new_ln: int, s: str): DiffLine = {
+    return { kind = KIND_ADD, old_ln = 0, new_ln = new_ln, text = s };
+};
+
+fun[exp] del(old_ln: int, s: str): DiffLine = {
+    return { kind = KIND_DEL, old_ln = old_ln, new_ln = 0, text = s };
+};
+
+fun[exp] hunk(header: str): DiffLine = {
+    return { kind = KIND_HUNK, old_ln = 0, new_ln = 0, text = header };
+};
+
+fun[exp] new(title: str, lines: vec[DiffLine]): DiffView = {
+    return { title = title, lines = [mov]lines, side_by_side = false, width = 64 };
+};
+
+fun fmt_ln(n: int): str = {
+    if (n <= 0) { return "   "; };
+    return text::pad_left(std::fmt::int_to_str(n), 3);
+};
+
+pro view_unified(dv[bor]: DiffView, th[bor]: theme::Theme, inner_w: int, use_bg: bol, add_bg: libcolr::Color, del_bg: libcolr::Color): str = {
+    var code_w: int = .max(8, inner_w - 11);
+    var[mut] out: str = "";
+    var[mut] i: int = 0;
+    while (i < .len(dv.lines)) {
+        var dl: DiffLine = [cln]dv.lines[i];
+        var[mut] row: str = "";
+        if (dl.kind == KIND_HUNK) {
+            var htxt: str = " " + text::truncate(dl.text, .max(6, inner_w - 8), "…") + " ";
+            var rem: int = .max(0, inner_w - 3 - text::width(htxt));
+            row = theme::paint_border(th, "───") + theme::paint_info(th, htxt) + theme::paint_border(th, text::repeat("─", rem));
+        } else if (dl.kind == KIND_ADD) {
+            var fit_s: str = text::fit(dl.text, code_w, text::ALIGN_LEFT);
+            if (use_bg) {
+                row = theme::paint_on_bg(th, th.ok, add_bg, false, fmt_ln(dl.old_ln) + " " + fmt_ln(dl.new_ln))
+                + theme::paint_on_bg(th, th.ok, add_bg, true, " │ +")
+                + theme::paint_on_bg(th, th.fg, add_bg, false, fit_s);
+            } else {
+                row = theme::paint_muted(th, fmt_ln(dl.old_ln) + " " + fmt_ln(dl.new_ln))
+                + theme::paint_fg_bold(th, th.ok, " │ +")
+                + theme::paint_ok(th, fit_s);
+            };
+        } else if (dl.kind == KIND_DEL) {
+            var fit_s: str = text::fit(dl.text, code_w, text::ALIGN_LEFT);
+            if (use_bg) {
+                row = theme::paint_on_bg(th, th.err, del_bg, false, fmt_ln(dl.old_ln) + " " + fmt_ln(dl.new_ln))
+                + theme::paint_on_bg(th, th.err, del_bg, true, " │ -")
+                + theme::paint_on_bg(th, th.fg, del_bg, false, fit_s);
+            } else {
+                row = theme::paint_muted(th, fmt_ln(dl.old_ln) + " " + fmt_ln(dl.new_ln))
+                + theme::paint_fg_bold(th, th.err, " │ -")
+                + theme::paint_err(th, fit_s);
+            };
+        } else {
+            var fit_s: str = text::fit(dl.text, code_w, text::ALIGN_LEFT);
+            row = theme::paint_muted(th, fmt_ln(dl.old_ln) + " " + fmt_ln(dl.new_ln))
+            + theme::paint_border(th, " │  ")
+            + theme::paint_text(th, fit_s);
+        };
+        if (i > 0) { out = out + "\n"; };
+        out = out + row;
+        i = i + 1;
+    };
+    return out;
+};
+
+pro view_split(dv[bor]: DiffView, th[bor]: theme::Theme, inner_w: int, use_bg: bol, add_bg: libcolr::Color, del_bg: libcolr::Color): str = {
+    var half: int = .max(12, (inner_w - 3) / 2);
+    var code_w: int = .max(6, half - 6);
+    var filler: str = theme::paint_border(th, text::repeat("╱", half));
+    var mid_sep: str = theme::paint_border(th, " │ ");
+    var[mut] out: str = "";
+    var[mut] i: int = 0;
+    while (i < .len(dv.lines)) {
+        var dl: DiffLine = [cln]dv.lines[i];
+        var[mut] row: str = "";
+        if (dl.kind == KIND_HUNK) {
+            row = theme::paint_info(th, text::fit(dl.text, inner_w, text::ALIGN_LEFT));
+        } else if (dl.kind == KIND_DEL) {
+            var fit_s: str = text::fit(dl.text, code_w, text::ALIGN_LEFT);
+            var[mut] left: str = "";
+            if (use_bg) {
+                left = theme::paint_on_bg(th, th.err, del_bg, false, fmt_ln(dl.old_ln) + " - ")
+                + theme::paint_on_bg(th, th.fg, del_bg, false, fit_s);
+            } else {
+                left = theme::paint_err(th, fmt_ln(dl.old_ln) + " - " + fit_s);
+            };
+            row = left + mid_sep + filler;
+        } else if (dl.kind == KIND_ADD) {
+            var fit_s: str = text::fit(dl.text, code_w, text::ALIGN_LEFT);
+            var[mut] right: str = "";
+            if (use_bg) {
+                right = theme::paint_on_bg(th, th.ok, add_bg, false, fmt_ln(dl.new_ln) + " + ")
+                + theme::paint_on_bg(th, th.fg, add_bg, false, fit_s);
+            } else {
+                right = theme::paint_ok(th, fmt_ln(dl.new_ln) + " + " + fit_s);
+            };
+            row = filler + mid_sep + right;
+        } else {
+            var fit_s: str = text::fit(dl.text, code_w, text::ALIGN_LEFT);
+            var left: str = theme::paint_muted(th, fmt_ln(dl.old_ln) + "   ") + theme::paint_text(th, fit_s);
+            var right: str = theme::paint_muted(th, fmt_ln(dl.new_ln) + "   ") + theme::paint_text(th, fit_s);
+            row = left + mid_sep + right;
+        };
+        if (i > 0) { out = out + "\n"; };
+        out = out + row;
+        i = i + 1;
+    };
+    return out;
+};
+
+pro[exp] view(dv[bor]: DiffView, th[bor]: theme::Theme): str = {
+    if (.len(dv.lines) == 0) { return theme::paint_muted(th, "(no diff)"); };
+    var inner_w: int = .max(24, dv.width - 4);
+    var use_bg: bol = th.policy.enabled and th.policy.profile != libcolr::PROFILE_NONE and not libcolr::color_is_default([bor]th.panel_bg);
+    var add_bg: libcolr::Color = libcolr::color_mix_in(th.surface_bg, th.ok, 0.16, libcolr::MIX_OKLAB, libcolr::channel::HUE_SHORTER);
+    var del_bg: libcolr::Color = libcolr::color_mix_in(th.surface_bg, th.err, 0.18, libcolr::MIX_OKLAB, libcolr::channel::HUE_SHORTER);
+
+    var[mut] added: int = 0;
+    var[mut] removed: int = 0;
+    var[mut] i: int = 0;
+    while (i < .len(dv.lines)) {
+        if (dv.lines[i].kind == KIND_ADD) { added = added + 1; }
+        else if (dv.lines[i].kind == KIND_DEL) { removed = removed + 1; };
+        i = i + 1;
+    };
+
+    var[mut] body: str = "";
+    if (dv.side_by_side) {
+        body = view_split(dv, th, inner_w, use_bg, add_bg, del_bg);
+    } else {
+        body = view_unified(dv, th, inner_w, use_bg, add_bg, del_bg);
+    };
+
+    var[mut] opts: box::FrameOpts = box::frame_opts();
+    opts.title = dv.title;
+    opts.width = dv.width;
+    opts.footer = "+" + std::fmt::int_to_str(added) + " -" + std::fmt::int_to_str(removed);
+    return box::frame(body, [bor]opts, th);
+};

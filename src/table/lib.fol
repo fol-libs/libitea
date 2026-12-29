@@ -1,125 +1,192 @@
-// Table widget: tab-separated cells, newline-separated rows, fixed column
-// widths, a cursor row, and j/k / arrow movement.
+// Structured data table with column alignment, zebra tint, sorting, scrolling, and active row highlight.
 
 use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
 use text: loc = {"../text"};
-use key: loc = {"../key"};
+use box: loc = {"../box"};
+use event: loc = {"../event"};
 
-typ[exp] Table: rec = { header: str, rows: str, widths: str, cursor: int };
-
-fun[exp] new(header: str, rows: str, widths: str): Table = {
-    return { header = header, rows = rows, widths = widths, cursor = 0 };
+typ[exp] Column: rec = {
+    title: str,
+    width: int,
+    align: int,
 };
 
-fun[exp] update(grid: Table, pressed: int): Table = {
-    var header: str = [cln]grid.header;
-    var rows: str = [cln]grid.rows;
-    var widths: str = [cln]grid.widths;
-    var cursor: int = [cpy]grid.cursor;
-    var count: int = text::count_lines(rows);
-    var[mut] moved: int = cursor;
-    if (pressed == key::UP) {
-        moved = moved - 1;
-    }
-    if (pressed == 107) {
-        moved = moved - 1;
-    }
-    if (pressed == key::DOWN) {
-        moved = moved + 1;
-    }
-    if (pressed == 106) {
-        moved = moved + 1;
-    }
-    if (moved < 0) {
-        moved = 0;
-    }
-    if (moved > count - 1) {
-        moved = count - 1;
-    }
-    return { header = header, rows = rows, widths = widths, cursor = moved };
+typ[exp] Table: rec = {
+    title: str,
+    columns: vec[Column],
+    rows: vec[vec[str]],
+    cursor: int,
+    scroll: int,
+    height: int,
+    focused: bol,
+    zebra: bol,
+    border: int,
+    sort_col: int,
+    sort_asc: bol,
 };
 
-fun[exp] selected(grid[bor]: Table): str = {
-    return text::line_at([cln]grid.rows, grid.cursor);
+fun[exp] col(title: str, width: int, align: int): Column = {
+    return { title = title, width = .max(3, width), align = align };
 };
 
-// The `wanted` column width (0-based) out of the comma-separated widths.
-fun[] width_at(widths: str, wanted: int): int = {
-    var total: int = .len(widths);
-    var[mut] index: int = 0;
-    var[mut] column: int = 0;
-    var[mut] value: int = 0;
-    loop (index <= total) {
-        var byte: int = std::strn::byte_at(widths, index);
-        if (byte >= 48) {
-            if (byte <= 57) {
-                value = value * 10 + byte - 48;
-            }
-        }
-        if (byte == 44) {
-            if (column == wanted) {
-                return value;
-            }
-            column = column + 1;
-            value = 0;
-        }
-        if (index == total) {
-            if (column == wanted) {
-                return value;
-            }
-        }
-        index = index + 1;
-    }
-    return 8;
+fun[exp] new(columns: vec[Column], rows: vec[vec[str]]): Table = {
+    return {
+        title = "",
+        columns = [mov]columns,
+        rows = [mov]rows,
+        cursor = 0,
+        scroll = 0,
+        height = 8,
+        focused = true,
+        zebra = true,
+        border = box::BORDER_ROUNDED,
+        sort_col = 0 - 1,
+        sort_asc = true,
+    };
 };
 
-// Render one tab-separated row padded to the column widths.
-fun[] render_cells(line: str, widths: str): str = {
-    var total: int = .len(line);
-    var[mut] built: str = "";
-    var[mut] cell: str = "";
-    var[mut] column: int = 0;
-    var[mut] index: int = 0;
-    loop (index <= total) {
-        var byte: int = std::strn::byte_at(line, index);
-        var cell_end: bol = false;
-        if (byte == 9) {
-            cell_end = true;
-        }
-        if (index == total) {
-            cell_end = true;
-        }
-        if (cell_end) {
-            built = built + text::pad_right(cell, width_at(widths, column)) + " ";
-            cell = "";
-            column = column + 1;
-        } else {
-            cell = cell + std::strn::sub(line, index, 1);
-        }
-        index = index + 1;
-    }
-    return built;
+fun[exp] selected_row(t[bor]: Table): opt[vec[str]] = {
+    if (.len(t.rows) == 0) { return nil; };
+    var idx: int = libcolr::math::clamp_int(t.cursor, 0, .len(t.rows) - 1);
+    return [cln]t.rows[idx];
 };
 
-fun[exp] view(grid[bor]: Table): str = {
-    var header: str = [cln]grid.header;
-    var rows: str = [cln]grid.rows;
-    var widths: str = [cln]grid.widths;
-    var cursor: int = grid.cursor;
-    var count: int = text::count_lines(rows);
-    var[mut] built: str = "\e[1m" + render_cells(header, widths) + "\e[0m\r\n";
-    var[mut] index: int = 0;
-    loop (index < count) {
-        var line: str = render_cells(text::line_at(rows, index), widths);
-        if (index == cursor) {
-            built = built + "\e[7m" + line + "\e[0m";
-        } else {
-            built = built + line;
-        }
-        if (index < count - 1) {
-            built = built + "\r\n";
-        }
-        index = index + 1;
-    }
-    return built;
+fun str_cmp(a: str, b: str): int = {
+    var na: int = .len(a);
+    var nb: int = .len(b);
+    var lim: int = .min(na, nb);
+    var[mut] i: int = 0;
+    while (i < lim) {
+        var ba: int = std::strn::byte_at(a, i);
+        var bb: int = std::strn::byte_at(b, i);
+        if (ba < bb) { return 0 - 1; };
+        if (ba > bb) { return 1; };
+        i = i + 1;
+    };
+    if (na < nb) { return 0 - 1; };
+    if (na > nb) { return 1; };
+    return 0;
+};
+
+fun[exp] sort_by(t: Table, col_idx: int, asc: bol): Table = {
+    var[mut] out: Table = t;
+    if (col_idx < 0 or col_idx >= .len(out.columns)) { return out; };
+    out.sort_col = col_idx;
+    out.sort_asc = asc;
+    var n: int = .len(out.rows);
+    var[mut] i: int = 1;
+    while (i < n) {
+        var key_row: vec[str] = [cln]out.rows[i];
+        var[mut] key_val: str = "";
+        if (col_idx < .len(key_row)) { key_val = key_row[col_idx]; };
+        var[mut] j: int = i - 1;
+        while (j >= 0) {
+            var[mut] cur_val: str = "";
+            if (col_idx < .len(out.rows[j])) { cur_val = out.rows[j][col_idx]; };
+            var c: int = str_cmp(cur_val, key_val);
+            var swap: bol = (asc and c > 0) or (not asc and c < 0);
+            if (not swap) { break; };
+            out.rows[j + 1] = [cln]out.rows[j];
+            j = j - 1;
+        };
+        out.rows[j + 1] = [mov]key_row;
+        i = i + 1;
+    };
+    return out;
+};
+
+fun[exp] update(t: Table, ev: event::Event): Table = {
+    var[mut] out: Table = t;
+    var n: int = .len(out.rows);
+    if (n == 0) { return out; };
+    if (event::is_up([bor]ev)) {
+        out.cursor = libcolr::math::clamp_int(out.cursor - 1, 0, n - 1);
+    } else if (event::is_down([bor]ev)) {
+        out.cursor = libcolr::math::clamp_int(out.cursor + 1, 0, n - 1);
+    } else if (event::is_pgup([bor]ev)) {
+        out.cursor = libcolr::math::clamp_int(out.cursor - out.height, 0, n - 1);
+    } else if (event::is_pgdn([bor]ev)) {
+        out.cursor = libcolr::math::clamp_int(out.cursor + out.height, 0, n - 1);
+    } else if (event::is_home([bor]ev)) {
+        out.cursor = 0;
+    } else if (event::is_end([bor]ev)) {
+        out.cursor = n - 1;
+    };
+    if (out.cursor < out.scroll) { out.scroll = out.cursor; };
+    if (out.cursor >= out.scroll + out.height) { out.scroll = out.cursor - out.height + 1; };
+    if (out.scroll < 0) { out.scroll = 0; };
+    return out;
+};
+
+pro[exp] view(t[bor]: Table, th[bor]: theme::Theme): str = {
+    var nc: int = .len(t.columns);
+    var nr: int = .len(t.rows);
+    var[mut] out_lines: vec[str] = {};
+
+    var[mut] hdr: str = "";
+    var[mut] rule: str = "";
+    var[mut] ci: int = 0;
+    while (ci < nc) {
+        if (ci > 0) {
+            hdr = hdr + theme::paint_border(th, " │ ");
+            rule = rule + theme::paint_border(th, "─┼─");
+        };
+        var[mut] label: str = t.columns[ci].title;
+        if (t.sort_col == ci) {
+            if (t.sort_asc) { label = label + " ▲"; } else { label = label + " ▼"; };
+        };
+        var cell_s: str = text::fit(label, t.columns[ci].width, t.columns[ci].align);
+        hdr = hdr + theme::paint_title(th, cell_s);
+        rule = rule + theme::paint_border(th, text::repeat("─", t.columns[ci].width));
+        ci = ci + 1;
+    };
+    out_lines.push(hdr);
+    out_lines.push(rule);
+
+    var zebra_bg: libcolr::Color = libcolr::color_mix_in(th.surface_bg, th.panel_bg, 0.7, libcolr::MIX_OKLAB, libcolr::channel::HUE_SHORTER);
+    var zebra_st: libcolr::Style = libcolr::style_fg_bg(th.fg, zebra_bg);
+    var zebra_sep_st: libcolr::Style = libcolr::style_fg_bg(th.border_fg, zebra_bg);
+    var has_rgb_bg: bol = not libcolr::color_is_default([bor]th.panel_bg);
+
+    var end_r: int = .min(nr, t.scroll + .max(1, t.height));
+    var[mut] ri: int = t.scroll;
+    while (ri < end_r) {
+        var is_sel: bol = ri == t.cursor;
+        var is_zebra: bol = t.zebra and (ri % 2 == 1) and not is_sel and has_rgb_bg;
+        var[mut] line: str = "";
+        ci = 0;
+        while (ci < nc) {
+            if (ci > 0) {
+                if (is_sel) {
+                    line = line + theme::paint_selection(th, " │ ");
+                } else if (is_zebra) {
+                    line = line + theme::paint(th, [bor]zebra_sep_st, " │ ");
+                } else {
+                    line = line + theme::paint_border(th, " │ ");
+                };
+            };
+            var[mut] val: str = "";
+            if (ci < .len(t.rows[ri])) { val = t.rows[ri][ci]; };
+            var fitted: str = text::fit(val, t.columns[ci].width, t.columns[ci].align);
+            if (is_sel) {
+                line = line + theme::paint_selection(th, fitted);
+            } else if (is_zebra) {
+                line = line + theme::paint(th, [bor]zebra_st, fitted);
+            } else {
+                line = line + theme::paint_text(th, fitted);
+            };
+            ci = ci + 1;
+        };
+        out_lines.push(line);
+        ri = ri + 1;
+    };
+
+    var[mut] opts: box::FrameOpts = box::frame_opts();
+    opts.border = t.border;
+    opts.title = t.title;
+    opts.focused = t.focused;
+    opts.footer = "Row " + std::fmt::int_to_str(.min(nr, t.cursor + 1)) + "/" + std::fmt::int_to_str(nr);
+    return box::frame(text::join_lines([bor]out_lines), [bor]opts, th);
 };

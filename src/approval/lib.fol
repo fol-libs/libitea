@@ -1,0 +1,103 @@
+// AI agent tool permission / approval gate card with risk badge, parsed context tokens, and scoped choices.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+use box: loc = {"../box"};
+use event: loc = {"../event"};
+
+con[exp] RISK_LOW: int = 0;
+con[exp] RISK_MED: int = 1;
+con[exp] RISK_HIGH: int = 2;
+
+typ[exp] ApprovalCard: rec = {
+    tool_name: str,
+    risk: int,
+    tokens: vec[str],
+    command: str,
+    choices: vec[str],
+    cursor: int,
+    width: int,
+};
+
+fun[exp] new(tool_name: str, risk: int, tokens: vec[str], command: str, choices: vec[str]): ApprovalCard = {
+    return {
+        tool_name = tool_name,
+        risk = risk,
+        tokens = [mov]tokens,
+        command = command,
+        choices = [mov]choices,
+        cursor = 0,
+        width = 62,
+    };
+};
+
+fun[exp] update(ac: ApprovalCard, ev: event::Event): ApprovalCard = {
+    var nc: int = .len(ac.choices);
+    if (nc == 0) { return ac; };
+    var[mut] out: ApprovalCard = ac;
+    if (event::is_key([bor]ev, event::KEY_DOWN) or event::is_char_eq([bor]ev, "j")) {
+        out.cursor = (out.cursor + 1) % nc;
+    } else if (event::is_key([bor]ev, event::KEY_UP) or event::is_char_eq([bor]ev, "k")) {
+        out.cursor = (out.cursor + nc - 1) % nc;
+    };
+    return out;
+};
+
+pro[exp] view(ac[bor]: ApprovalCard, th[bor]: theme::Theme): str = {
+    var inner_w: int = .max(34, ac.width - 4);
+    var[mut] risk_pill: str = theme::paint_toned_pill(th, 2, 34, 214, libcolr::TONE_MODE_OKLCH, "LOW RISK");
+    var[mut] border_col: libcolr::Color = th.info;
+    if (ac.risk == RISK_MED) {
+        risk_pill = theme::paint_toned_pill(th, 3, 34, 214, libcolr::TONE_MODE_OKLCH, "MED RISK");
+        border_col = th.warn;
+    } else if (ac.risk == RISK_HIGH) {
+        risk_pill = theme::paint_toned_pill(th, 1, 34, 214, libcolr::TONE_MODE_OKLCH, "HIGH RISK");
+        border_col = th.err;
+    };
+
+    // Context tokens strip
+    var[mut] tok_s: str = theme::paint_muted(th, "Tokens: ");
+    var[mut] i: int = 0;
+    while (i < .len(ac.tokens)) {
+        if (i > 0) { tok_s = tok_s + " "; };
+        var ansi_i: int = (i % 6) + 1;
+        tok_s = tok_s + theme::paint_toned_pill(th, ansi_i, 36, 218, libcolr::TONE_MODE_OKLCH, ac.tokens[i]);
+        i = i + 1;
+    };
+
+    var hdr_l: str = theme::paint_fg_bold(th, border_col, "⚠ " + ac.tool_name);
+    var h_gap: int = .max(1, inner_w - text::width(hdr_l) - text::width(risk_pill));
+    var[mut] out: str = hdr_l + text::repeat(" ", h_gap) + risk_pill;
+    if (.len(ac.tokens) > 0) {
+        out = out + "\n" + tok_s;
+    };
+
+    // Command preview box
+    var cmd_w: int = .max(16, inner_w - 4);
+    var cmd_fit: str = text::fit("$ " + ac.command, cmd_w, text::ALIGN_LEFT);
+    out = out + "\n" + theme::paint_border(th, "┌" + text::repeat("─", cmd_w + 2) + "┐")
+    + "\n" + theme::paint_border(th, "│ ") + theme::paint_bold(th, cmd_fit) + theme::paint_border(th, " │")
+    + "\n" + theme::paint_border(th, "└" + text::repeat("─", cmd_w + 2) + "┘");
+
+    // Scoped approval choices
+    i = 0;
+    while (i < .len(ac.choices)) {
+        var num_s: str = "[" + std::fmt::int_to_str(i + 1) + "] " + ac.choices[i];
+        var fit_c: str = text::fit(num_s, inner_w - 3, text::ALIGN_LEFT);
+        if (i == ac.cursor) {
+            out = out + "\n" + theme::paint_on_selection(th, th.accent, true, " ▸ " + fit_c);
+        } else {
+            out = out + "\n" + theme::paint_text(th, "   " + fit_c);
+        };
+        i = i + 1;
+    };
+
+    var[mut] opts: box::FrameOpts = box::frame_opts();
+    opts.title = "Permission Required";
+    opts.width = ac.width;
+    opts.focused = true;
+    opts.footer = "↑↓ select • 1-3 quick pick • Esc deny";
+    return box::frame(out, [bor]opts, th);
+};

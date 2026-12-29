@@ -1,0 +1,154 @@
+// Textual-style 3x3 heavy box-drawing big digital display for clocks, counters, and KPIs.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+
+typ[exp] Digits: rec = {
+    value: str,
+    use_gradient: bol,
+    tone_ansi: int,
+    subtitle: str,
+};
+
+fun[exp] new(value: str): Digits = {
+    return { value = value, use_gradient = true, tone_ansi = 0 - 1, subtitle = "" };
+};
+
+fun[exp] with_tone_ansi(d: Digits, ansi_idx: int): Digits = {
+    var[mut] out: Digits = d;
+    out.tone_ansi = libcolr::math::clamp_int(ansi_idx, 0, 255);
+    return out;
+};
+
+fun[exp] with_subtitle(d: Digits, sub: str): Digits = {
+    var[mut] out: Digits = d;
+    out.subtitle = sub;
+    return out;
+};
+
+fun digit_row(b: int, r: int): str = {
+    if (b == 48) {
+        if (r == 0) { return "┏━┓"; };
+        if (r == 1) { return "┃ ┃"; };
+        return "┗━┛";
+    };
+    if (b == 49) {
+        if (r == 0) { return "╺┓ "; };
+        if (r == 1) { return " ┃ "; };
+        return "╺┻╸";
+    };
+    if (b == 50) {
+        if (r == 0) { return "┏━┓"; };
+        if (r == 1) { return "┏━┛"; };
+        return "┗━╸";
+    };
+    if (b == 51) {
+        if (r == 0) { return "┏━┓"; };
+        if (r == 1) { return "╺━┫"; };
+        return "┗━┛";
+    };
+    if (b == 52) {
+        if (r == 0) { return "╻ ╻"; };
+        if (r == 1) { return "┗━┫"; };
+        return "  ╹";
+    };
+    if (b == 53) {
+        if (r == 0) { return "┏━╸"; };
+        if (r == 1) { return "┗━┓"; };
+        return "╺━┛";
+    };
+    if (b == 54) {
+        if (r == 0) { return "┏━╸"; };
+        if (r == 1) { return "┣━┓"; };
+        return "┗━┛";
+    };
+    if (b == 55) {
+        if (r == 0) { return "┏━┓"; };
+        if (r == 1) { return "  ┃"; };
+        return "  ╹";
+    };
+    if (b == 56) {
+        if (r == 0) { return "┏━┓"; };
+        if (r == 1) { return "┣━┫"; };
+        return "┗━┛";
+    };
+    if (b == 57) {
+        if (r == 0) { return "┏━┓"; };
+        if (r == 1) { return "┗━┫"; };
+        return "╺━┛";
+    };
+    if (b == 58) {
+        if (r == 0) { return " "; };
+        if (r == 1) { return "•"; };
+        return "•";
+    };
+    if (b == 46) {
+        if (r == 2) { return "•"; };
+        return " ";
+    };
+    if (b == 45) {
+        if (r == 1) { return "━━"; };
+        return "  ";
+    };
+    if (b == 43) {
+        if (r == 1) { return "━╋━"; };
+        if (r == 0) { return " ╻ "; };
+        return " ╹ ";
+    };
+    if (b == 37) {
+        if (r == 0) { return "• ╱"; };
+        if (r == 1) { return " ╱ "; };
+        return "╱ •";
+    };
+    if (b == 107 or b == 75) {
+        if (r == 0) { return "╻ ╻"; };
+        if (r == 1) { return "┣━┛"; };
+        return "╹ ╹";
+    };
+    return "  ";
+};
+
+pro[exp] view(d[bor]: Digits, th[bor]: theme::Theme): str = {
+    var n: int = .len(d.value);
+    if (n == 0) { return ""; };
+    var[mut] r0: str = "";
+    var[mut] r1: str = "";
+    var[mut] r2: str = "";
+    var[mut] i: int = 0;
+    while (i < n) {
+        if (i > 0) {
+            r0 = r0 + " ";
+            r1 = r1 + " ";
+            r2 = r2 + " ";
+        };
+        var b: int = std::strn::byte_at(d.value, i);
+        r0 = r0 + digit_row(b, 0);
+        r1 = r1 + digit_row(b, 1);
+        r2 = r2 + digit_row(b, 2);
+        i = i + 1;
+    };
+
+    var[mut] pol: libcolr::ColorPolicy = [cln]th.policy;
+    if (d.tone_ansi >= 0 and pol.enabled and pol.profile != libcolr::PROFILE_NONE and not libcolr::caps_has_tones([bor]pol.caps)) {
+        pol.tone_fallback = libcolr::TONE_FALLBACK_BAKE_RGB;
+    };
+
+    var[mut] out: str = "";
+    if (d.tone_ansi >= 0) {
+        out = text::tone_gradient_text(r0, d.tone_ansi, 52, 162, libcolr::TONE_MODE_OKLCH, true, [bor]pol)
+        + "\n" + text::tone_gradient_text(r1, d.tone_ansi, 52, 162, libcolr::TONE_MODE_OKLCH, true, [bor]pol)
+        + "\n" + text::tone_gradient_text(r2, d.tone_ansi, 52, 162, libcolr::TONE_MODE_OKLCH, true, [bor]pol);
+    } else if (d.use_gradient) {
+        out = text::gradient_text_bold(r0, [bor]th.grad_accent, [bor]th.policy)
+        + "\n" + text::gradient_text_bold(r1, [bor]th.grad_accent, [bor]th.policy)
+        + "\n" + text::gradient_text_bold(r2, [bor]th.grad_accent, [bor]th.policy);
+    } else {
+        out = theme::paint_accent(th, r0) + "\n" + theme::paint_accent(th, r1) + "\n" + theme::paint_accent(th, r2);
+    };
+    if (.len(d.subtitle) > 0) {
+        out = out + "\n" + theme::paint_muted(th, d.subtitle);
+    };
+    return out;
+};

@@ -1,0 +1,294 @@
+// Multi-timezone 24h OKLCH solar strip (tz/wtf), aspect-corrected Braille analog clock (peaclock), and weather card (wttr/stormy).
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+use box: loc = {"../box"};
+
+typ[exp] TimeZoneRow: rec = {
+    city: str,
+    offset_h: int,
+    utc_label: str,
+};
+
+typ[exp] WorldClock: rec = {
+    title: str,
+    utc_hour: int,
+    utc_min: int,
+    zones: vec[TimeZoneRow],
+    width: int,
+};
+
+typ[exp] AnalogClock: rec = {
+    title: str,
+    hour: int,
+    minute: int,
+    second: int,
+    radius: int,
+};
+
+typ[exp] ForecastDay: rec = {
+    day: str,
+    icon: str,
+    hi_c: int,
+    lo_c: int,
+};
+
+typ[exp] WeatherCard: rec = {
+    location: str,
+    condition: str,
+    temp_c: int,
+    feels_c: int,
+    wind_s: str,
+    humidity_pct: int,
+    days: vec[ForecastDay],
+    width: int,
+};
+
+fun[exp] zone(city: str, offset_h: int, utc_label: str): TimeZoneRow = {
+    return { city = city, offset_h = offset_h, utc_label = utc_label };
+};
+
+fun[exp] new_world(title: str, utc_hour: int, utc_min: int, zones: vec[TimeZoneRow]): WorldClock = {
+    return { title = title, utc_hour = utc_hour, utc_min = utc_min, zones = [mov]zones, width = 62 };
+};
+
+fun[exp] new_analog(title: str, hour: int, minute: int, second: int): AnalogClock = {
+    return { title = title, hour = hour, minute = minute, second = second, radius = 5 };
+};
+
+fun[exp] forecast(day: str, icon: str, hi_c: int, lo_c: int): ForecastDay = {
+    return { day = day, icon = icon, hi_c = hi_c, lo_c = lo_c };
+};
+
+fun[exp] new_weather(location: str, condition: str, temp_c: int, feels_c: int, wind_s: str, humidity_pct: int, days: vec[ForecastDay]): WeatherCard = {
+    return {
+        location = location,
+        condition = condition,
+        temp_c = temp_c,
+        feels_c = feels_c,
+        wind_s = wind_s,
+        humidity_pct = humidity_pct,
+        days = [mov]days,
+        width = 48,
+    };
+};
+
+fun pad2(n: int): str = {
+    if (n < 10) { return "0" + std::fmt::int_to_str(n); };
+    return std::fmt::int_to_str(n);
+};
+
+fun solar_color(h: int): libcolr::Color = {
+    var hr: int = ((h % 24) + 24) % 24;
+    if (hr >= 9 and hr <= 17) {
+        var ok: libcolr::model::Oklch = { l = 0.78, c = 0.11, h = 210.0 };
+        return libcolr::color_from_oklch(ok);
+    };
+    if (hr == 6 or hr == 7 or hr == 8) {
+        var ok: libcolr::model::Oklch = { l = 0.72, c = 0.14, h = 65.0 };
+        return libcolr::color_from_oklch(ok);
+    };
+    if (hr == 18 or hr == 19 or hr == 20) {
+        var ok: libcolr::model::Oklch = { l = 0.56, c = 0.14, h = 320.0 };
+        return libcolr::color_from_oklch(ok);
+    };
+    var ok: libcolr::model::Oklch = { l = 0.28, c = 0.06, h = 265.0 };
+    return libcolr::color_from_oklch(ok);
+};
+
+// Multi-timezone 24-hour circadian solar strip with live meeting-overlap cursor.
+pro[exp] view_world(wc[bor]: WorldClock, th[bor]: theme::Theme): str = {
+    var nz: int = .len(wc.zones);
+    if (nz == 0) { return theme::paint_muted(th, "(no zones)"); };
+    var now_col: int = ((wc.utc_hour % 24) + 24) % 24;
+    var[mut] out: str = "";
+    var[mut] i: int = 0;
+    while (i < nz) {
+        var z: TimeZoneRow = [cln]wc.zones[i];
+        var loc_h: int = (((wc.utc_hour + z.offset_h) % 24) + 24) % 24;
+        var[mut] sky: str = "☽";
+        if (loc_h >= 7 and loc_h <= 18) { sky = "☀"; };
+
+        var[mut] strip: str = "";
+        var[mut] h: int = 0;
+        while (h < 24) {
+            var zh: int = (((h + z.offset_h) % 24) + 24) % 24;
+            var sc: libcolr::Color = solar_color(zh);
+            if (h == now_col) {
+                var st_now: libcolr::Style = libcolr::style_fg_bg(libcolr::color_text_color(sc), sc);
+                strip = strip + theme::paint(th, [bor]st_now, "┃");
+            } else if (zh >= 9 and zh <= 17) {
+                strip = strip + theme::paint_fg(th, sc, "█");
+            } else if (zh >= 6 and zh <= 20) {
+                strip = strip + theme::paint_fg(th, sc, "▓");
+            } else {
+                strip = strip + theme::paint_fg(th, sc, "░");
+            };
+            h = h + 1;
+        };
+
+        if (i > 0) { out = out + "\n"; };
+        out = out + theme::paint_bold(th, text::fit(z.city, 7, text::ALIGN_LEFT))
+        + " " + theme::paint_muted(th, text::fit(z.utc_label, 5, text::ALIGN_LEFT))
+        + " " + theme::paint_accent(th, pad2(loc_h) + ":" + pad2(wc.utc_min))
+        + " " + theme::paint_warn(th, sky)
+        + " " + strip;
+        i = i + 1;
+    };
+
+    var[mut] opts: box::FrameOpts = box::frame_opts();
+    opts.title = wc.title;
+    opts.width = wc.width;
+    opts.gradient_title = true;
+    opts.footer = "█ 09-17 work • ▓ twilight • ░ night • ┃ now";
+    return box::frame(out, [bor]opts, th);
+};
+
+fun c_braille_bit(sx: int, sy: int): int = {
+    if (sx == 0) {
+        if (sy == 0) { return 0x01; };
+        if (sy == 1) { return 0x02; };
+        if (sy == 2) { return 0x04; };
+        return 0x40;
+    };
+    if (sy == 0) { return 0x08; };
+    if (sy == 1) { return 0x10; };
+    if (sy == 2) { return 0x20; };
+    return 0x80;
+};
+
+fun c_braille_ch(mask: int): str = {
+    if (mask <= 0) { return " "; };
+    var cp: int = 0x2800 + .bit_and(mask, 0xFF);
+    var bs: vec[u8] = {
+        libcolr::math::to_u8(0xE0 + .shr(cp, 12)),
+        libcolr::math::to_u8(0x80 + .bit_and(.shr(cp, 6), 0x3F)),
+        libcolr::math::to_u8(0x80 + .bit_and(cp, 0x3F)),
+    };
+    return .str_from_bytes(bs);
+};
+
+pro plot_hand(
+    masks[mut, bor]: vec[int],
+    owners[mut, bor]: vec[int],
+    cw: int,
+    ch: int,
+    cx: flt,
+    cy: flt,
+    ang: flt,
+    len_r: flt,
+    owner: int,
+): non = {
+    var pw: int = cw * 2;
+    var ph: int = ch * 4;
+    var steps: int = 24;
+    var[mut] s: int = 0;
+    while (s <= steps) {
+        var frac: flt = .int_to_flt(s) / .int_to_flt(steps);
+        var px: int = libcolr::math::clamp_int(.flt_to_int(cx + (.cos(ang) * len_r * frac) + 0.5), 0, pw - 1);
+        var py: int = libcolr::math::clamp_int(.flt_to_int(cy + (.sin(ang) * len_r * frac) + 0.5), 0, ph - 1);
+        var idx: int = ((py / 4) * cw) + (px / 2);
+        masks[idx] = .bit_or(masks[idx], c_braille_bit(px % 2, py % 4));
+        owners[idx] = owner;
+        s = s + 1;
+    };
+    return;
+};
+
+// Aspect-corrected 2x4 Braille analog clock face with hour, minute, and Swiss-red second hand.
+pro[exp] view_analog(ac[bor]: AnalogClock, th[bor]: theme::Theme): str = {
+    var rad: int = libcolr::math::clamp_int(ac.radius, 3, 7);
+    var cw: int = (rad * 2) + 2;
+    var ch: int = rad + 1;
+    var pw: int = cw * 2;
+    var ph: int = ch * 4;
+    var cx: flt = .int_to_flt(pw - 1) * 0.5;
+    var cy: flt = .int_to_flt(ph - 1) * 0.5;
+    var r_px: flt = libcolr::math::min_flt(cx, cy) - 0.8;
+
+    var[mut] masks: vec[int] = {};
+    var[mut] owners: vec[int] = {};
+    var[mut] ci: int = 0;
+    while (ci < cw * ch) { masks.push(0); owners.push(0); ci = ci + 1; };
+
+    // Bezel ring + 12 ticks
+    var[mut] k: int = 0;
+    while (k < 48) {
+        var a: flt = (.int_to_flt(k) / 48.0) * 6.2831853;
+        var px: int = libcolr::math::clamp_int(.flt_to_int(cx + (.cos(a) * r_px) + 0.5), 0, pw - 1);
+        var py: int = libcolr::math::clamp_int(.flt_to_int(cy + (.sin(a) * r_px) + 0.5), 0, ph - 1);
+        var idx: int = ((py / 4) * cw) + (px / 2);
+        masks[idx] = .bit_or(masks[idx], c_braille_bit(px % 2, py % 4));
+        k = k + 1;
+    };
+
+    var h_ang: flt = (((.int_to_flt(ac.hour % 12) + (.int_to_flt(ac.minute) / 60.0)) / 12.0) * 6.2831853) - 1.5707963;
+    var m_ang: flt = ((.int_to_flt(ac.minute % 60) / 60.0) * 6.2831853) - 1.5707963;
+    var s_ang: flt = ((.int_to_flt(ac.second % 60) / 60.0) * 6.2831853) - 1.5707963;
+
+    plot_hand([mut, bor]masks, [mut, bor]owners, cw, ch, cx, cy, s_ang, r_px * 0.85, 3);
+    plot_hand([mut, bor]masks, [mut, bor]owners, cw, ch, cx, cy, m_ang, r_px * 0.78, 2);
+    plot_hand([mut, bor]masks, [mut, bor]owners, cw, ch, cx, cy, h_ang, r_px * 0.52, 1);
+
+    var[mut] out: str = "";
+    var[mut] r: int = 0;
+    while (r < ch) {
+        if (r > 0) { out = out + "\n"; };
+        var[mut] c: int = 0;
+        while (c < cw) {
+            var idx: int = (r * cw) + c;
+            var m: int = masks[idx];
+            var ow: int = owners[idx];
+            if (m == 0) { out = out + " "; }
+            else if (ow == 1) { out = out + theme::paint_fg_bold(th, th.fg, c_braille_ch(m)); }
+            else if (ow == 2) { out = out + theme::paint_fg_bold(th, th.accent, c_braille_ch(m)); }
+            else if (ow == 3) { out = out + theme::paint_fg_bold(th, th.err, c_braille_ch(m)); }
+            else { out = out + theme::paint_border(th, c_braille_ch(m)); };
+            c = c + 1;
+        };
+        r = r + 1;
+    };
+
+    var[mut] opts: box::FrameOpts = box::frame_opts();
+    opts.title = ac.title;
+    opts.gradient_title = true;
+    opts.footer = pad2(ac.hour) + ":" + pad2(ac.minute) + ":" + pad2(ac.second);
+    return box::frame(out, [bor]opts, th);
+};
+
+// Weather & multi-day forecast card with thermal OKLCH coloring.
+pro[exp] view_weather(w[bor]: WeatherCard, th[bor]: theme::Theme): str = {
+    var temp_t: flt = libcolr::math::clamp01(.int_to_flt(w.temp_c + 5) / 40.0);
+    var t_col: libcolr::Color = libcolr::gradient_sample([bor]th.grad_heat, temp_t);
+    var sun_c: libcolr::Color = theme::tone_color(3, 64, libcolr::TONE_MODE_OKLCH);
+    var cld_c: libcolr::Color = theme::tone_color(6, 78, libcolr::TONE_MODE_OKLCH);
+
+    var r0: str = theme::paint_fg_bold(th, sun_c, "  \\ | /  ") + "  " + theme::paint_bold(th, w.location);
+    var r1: str = theme::paint_fg_bold(th, sun_c, " ─ ◉ ─  ") + "   " + theme::paint_fg_bold(th, t_col, std::fmt::int_to_str(w.temp_c) + "°C") + "  " + theme::paint_text(th, w.condition);
+    var r2: str = theme::paint_fg(th, cld_c, " ▄█████▄ ") + "  " + theme::paint_muted(th, "Feels " + std::fmt::int_to_str(w.feels_c) + "°C • Wind " + w.wind_s);
+    var r3: str = theme::paint_fg(th, cld_c, " ▀▀▀▀▀▀▀ ") + "  " + theme::paint_muted(th, "Humidity " + std::fmt::int_to_str(w.humidity_pct) + "%");
+
+    var[mut] out: str = r0 + "\n" + r1 + "\n" + r2 + "\n" + r3;
+    if (.len(w.days) > 0) {
+        out = out + "\n" + theme::paint_border(th, text::repeat("─", .max(24, w.width - 4)));
+        var[mut] drow: str = "";
+        var[mut] i: int = 0;
+        while (i < .len(w.days)) {
+            var d: ForecastDay = [cln]w.days[i];
+            if (i > 0) { drow = drow + "  "; };
+            drow = drow + theme::paint_muted(th, d.day) + " " + theme::paint_warn(th, d.icon)
+            + " " + theme::paint_text(th, std::fmt::int_to_str(d.hi_c) + "°")
+            + theme::paint_muted(th, "/" + std::fmt::int_to_str(d.lo_c) + "°");
+            i = i + 1;
+        };
+        out = out + "\n" + drow;
+    };
+
+    var[mut] opts: box::FrameOpts = box::frame_opts();
+    opts.title = "Weather & Forecast";
+    opts.width = w.width;
+    opts.gradient_title = true;
+    return box::frame(out, [bor]opts, th);
+};

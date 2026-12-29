@@ -1,0 +1,103 @@
+// Multi-agent orchestration tree showing parent-to-child delegation, model badges, context %, and active steps.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+use box: loc = {"../box"};
+use spinner: loc = {"../spinner"};
+
+con[exp] AGENT_RUNNING: int = 0;
+con[exp] AGENT_DONE: int = 1;
+con[exp] AGENT_BLOCKED: int = 2;
+con[exp] AGENT_IDLE: int = 3;
+
+typ[exp] AgentNode: rec = {
+    name: str,
+    model: str,
+    depth: int,
+    ctx_pct: int,
+    activity: str,
+    elapsed: str,
+    status: int,
+};
+
+typ[exp] AgentTree: rec = {
+    title: str,
+    nodes: vec[AgentNode],
+    total_cost: str,
+    frame: int,
+    width: int,
+};
+
+fun[exp] node(name: str, model: str, depth: int, ctx_pct: int, activity: str, elapsed: str, status: int): AgentNode = {
+    return {
+        name = name,
+        model = model,
+        depth = .max(0, depth),
+        ctx_pct = libcolr::math::clamp_int(ctx_pct, 0, 100),
+        activity = activity,
+        elapsed = elapsed,
+        status = status,
+    };
+};
+
+fun[exp] new(title: str, nodes: vec[AgentNode], total_cost: str): AgentTree = {
+    return { title = title, nodes = [mov]nodes, total_cost = total_cost, frame = 0, width = 68 };
+};
+
+pro[exp] view(agt[bor]: AgentTree, th[bor]: theme::Theme): str = {
+    var n: int = .len(agt.nodes);
+    if (n == 0) { return theme::paint_muted(th, "(no agents)"); };
+    var inner_w: int = .max(42, agt.width - 4);
+    var[mut] active_c: int = 0;
+    var[mut] out: str = "";
+    var[mut] i: int = 0;
+    while (i < n) {
+        var nd: AgentNode = [cln]agt.nodes[i];
+        if (nd.status == AGENT_RUNNING or nd.status == AGENT_BLOCKED) { active_c = active_c + 1; };
+
+        var[mut] pref: str = "";
+        if (nd.depth > 0) {
+            var is_last: bol = i + 1 >= n or agt.nodes[i + 1].depth < nd.depth;
+            var pad: str = text::repeat("   ", nd.depth - 1);
+            if (is_last) { pref = theme::paint_border(th, pad + "└─ "); }
+            else { pref = theme::paint_border(th, pad + "├─ "); };
+        };
+
+        var[mut] glyph: str = theme::paint_muted(th, "○");
+        if (nd.status == AGENT_DONE) { glyph = theme::paint_fg_bold(th, th.ok, "✓"); }
+        else if (nd.status == AGENT_BLOCKED) { glyph = theme::paint_fg_bold(th, th.warn, "⚠"); }
+        else if (nd.status == AGENT_RUNNING) {
+            var[mut] sp: spinner::Spinner = spinner::new(spinner::ARC);
+            sp.frame = agt.frame + i;
+            glyph = spinner::view([bor]sp, th);
+        };
+
+        var model_ansi: int = ((i % 4) + 3);
+        var m_pill: str = theme::paint_toned(th, model_ansi, 58, libcolr::TONE_MODE_OKLCH, true, "[" + nd.model + "]");
+        var ctx_s: str = "ctx " + std::fmt::int_to_str(nd.ctx_pct) + "%";
+        var[mut] ctx_painted: str = theme::paint_muted(th, ctx_s);
+        if (nd.ctx_pct >= 75) { ctx_painted = theme::paint_warn(th, ctx_s); };
+
+        var left_part: str = pref + glyph + " " + theme::paint_bold(th, nd.name) + " " + m_pill + " " + ctx_painted + " ";
+        var right_part: str = theme::paint_muted(th, nd.elapsed);
+        var avail: int = .max(6, inner_w - text::width(left_part) - text::width(right_part) - 2);
+        var act_fit: str = text::truncate(nd.activity, avail, "…");
+        var[mut] act_s: str = theme::paint_text(th, act_fit);
+        if (nd.status == AGENT_BLOCKED) { act_s = theme::paint_warn(th, act_fit); }
+        else if (nd.status == AGENT_DONE) { act_s = theme::paint_muted(th, act_fit); };
+
+        var gap: int = .max(1, inner_w - text::width(left_part) - text::width(act_s) - text::width(right_part));
+        if (i > 0) { out = out + "\n"; };
+        out = out + left_part + act_s + text::repeat(" ", gap) + right_part;
+        i = i + 1;
+    };
+
+    var[mut] opts: box::FrameOpts = box::frame_opts();
+    opts.title = agt.title + " · " + std::fmt::int_to_str(active_c) + " active";
+    opts.width = agt.width;
+    opts.gradient_title = true;
+    opts.footer = std::fmt::int_to_str(n) + " agents • total " + agt.total_cost;
+    return box::frame(out, [bor]opts, th);
+};

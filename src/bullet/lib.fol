@@ -1,0 +1,163 @@
+// Stephen Few KPI Bullet Graph (3-band qualitative ranges + target tick) and 100-unit half-block Waffle Grid.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+use box: loc = {"../box"};
+
+typ[exp] BulletItem: rec = {
+    label: str,
+    actual: flt,
+    target: flt,
+    max_v: flt,
+    poor_end: flt,
+    ok_end: flt,
+    unit: str,
+};
+
+typ[exp] BulletGraph: rec = {
+    title: str,
+    items: vec[BulletItem],
+    width: int,
+};
+
+typ[exp] WaffleSlice: rec = {
+    label: str,
+    percent: int,
+    tone_ansi: int,
+};
+
+typ[exp] Waffle: rec = {
+    title: str,
+    slices: vec[WaffleSlice],
+};
+
+fun[exp] item(label: str, actual: flt, target: flt, max_v: flt, poor_end: flt, ok_end: flt, unit: str): BulletItem = {
+    return {
+        label = label,
+        actual = actual,
+        target = target,
+        max_v = libcolr::math::max_flt(0.01, max_v),
+        poor_end = poor_end,
+        ok_end = ok_end,
+        unit = unit,
+    };
+};
+
+fun[exp] new(title: str, items: vec[BulletItem]): BulletGraph = {
+    return { title = title, items = [mov]items, width = 62 };
+};
+
+fun[exp] waffle_slice(label: str, percent: int, tone_ansi: int): WaffleSlice = {
+    return { label = label, percent = libcolr::math::clamp_int(percent, 0, 100), tone_ansi = tone_ansi };
+};
+
+fun[exp] new_waffle(title: str, slices: vec[WaffleSlice]): Waffle = {
+    return { title = title, slices = [mov]slices };
+};
+
+pro[exp] view(bg[bor]: BulletGraph, th[bor]: theme::Theme): str = {
+    var ni: int = .len(bg.items);
+    if (ni == 0) { return theme::paint_muted(th, "(no bullet items)"); };
+    var inner_w: int = .max(38, bg.width - 4);
+    var lbl_w: int = 12;
+    var val_w: int = 10;
+    var bar_w: int = .max(12, inner_w - lbl_w - val_w - 4);
+
+    var[mut] out: str = "";
+    var[mut] i: int = 0;
+    while (i < ni) {
+        var it: BulletItem = [cln]bg.items[i];
+        var x_act: int = libcolr::math::clamp_int(.flt_to_int(((it.actual / it.max_v) * .int_to_flt(bar_w)) + 0.5), 0, bar_w);
+        var x_tgt: int = libcolr::math::clamp_int(.flt_to_int(((it.target / it.max_v) * .int_to_flt(bar_w - 1)) + 0.5), 0, bar_w - 1);
+        var x_poor: int = libcolr::math::clamp_int(.flt_to_int(((it.poor_end / it.max_v) * .int_to_flt(bar_w)) + 0.5), 0, bar_w);
+        var x_ok: int = libcolr::math::clamp_int(.flt_to_int(((it.ok_end / it.max_v) * .int_to_flt(bar_w)) + 0.5), x_poor, bar_w);
+
+        var c_poor: libcolr::Color = theme::tone_color(4, 228, libcolr::TONE_MODE_OKLAB);
+        var c_ok: libcolr::Color = theme::tone_color(4, 210, libcolr::TONE_MODE_OKLAB);
+        var c_good: libcolr::Color = theme::tone_color(4, 192, libcolr::TONE_MODE_OKLAB);
+        var[mut] act_c: libcolr::Color = th.ok;
+        if (it.actual < it.poor_end) { act_c = th.err; }
+        else if (it.actual < it.target) { act_c = th.warn; };
+
+        var[mut] bar: str = "";
+        var[mut] x: int = 0;
+        while (x < bar_w) {
+            var[mut] band_bg: libcolr::Color = c_good;
+            if (x < x_poor) { band_bg = c_poor; }
+            else if (x < x_ok) { band_bg = c_ok; };
+
+            if (x == x_tgt) {
+                var st_t: libcolr::Style = libcolr::style_fg_bg(th.fg, band_bg);
+                bar = bar + theme::paint(th, [bor]st_t, "┃");
+            } else if (x < x_act) {
+                var st_a: libcolr::Style = libcolr::style_fg_bg(act_c, band_bg);
+                bar = bar + theme::paint(th, [bor]st_a, "━");
+            } else {
+                var st_b: libcolr::Style = libcolr::style_bg(band_bg);
+                bar = bar + theme::paint(th, [bor]st_b, " ");
+            };
+            x = x + 1;
+        };
+
+        var val_s: str = std::fmt::float_to_str(it.actual, 0) + "/" + std::fmt::float_to_str(it.target, 0) + it.unit;
+        if (i > 0) { out = out + "\n"; };
+        out = out + theme::paint_bold(th, text::fit(it.label, lbl_w, text::ALIGN_LEFT))
+        + "  " + bar + "  "
+        + theme::paint_fg(th, act_c, text::pad_left(val_s, val_w));
+        i = i + 1;
+    };
+
+    var[mut] opts: box::FrameOpts = box::frame_opts();
+    opts.title = bg.title;
+    opts.width = bg.width;
+    opts.gradient_title = true;
+    opts.footer = "━ actual • ┃ target • shaded bands poor/ok/good";
+    return box::frame(out, [bor]opts, th);
+};
+
+fun waffle_color_at(wf[bor]: Waffle, idx: int, th[bor]: theme::Theme): libcolr::Color = {
+    var[mut] acc: int = 0;
+    var[mut] i: int = 0;
+    while (i < .len(wf.slices)) {
+        acc = acc + wf.slices[i].percent;
+        if (idx < acc) {
+            return theme::tone_color(.max(1, wf.slices[i].tone_ansi), 84, libcolr::TONE_MODE_OKLCH);
+        };
+        i = i + 1;
+    };
+    return theme::tone_color(4, 224, libcolr::TONE_MODE_OKLAB);
+};
+
+// 100-unit Waffle square-pie chart packed into 5 rows x 10 cols via half-blocks.
+pro[exp] view_waffle(wf[bor]: Waffle, th[bor]: theme::Theme): str = {
+    var[mut] grid: str = "";
+    var[mut] r: int = 0;
+    while (r < 5) {
+        if (r > 0) { grid = grid + "\n"; };
+        var[mut] c: int = 0;
+        while (c < 10) {
+            var top_i: int = (r * 2 * 10) + c;
+            var bot_i: int = ((r * 2 + 1) * 10) + c;
+            var ct: libcolr::Color = waffle_color_at(wf, top_i, th);
+            var cb: libcolr::Color = waffle_color_at(wf, bot_i, th);
+            var st: libcolr::Style = libcolr::style_fg_bg(ct, cb);
+            grid = grid + theme::paint(th, [bor]st, "▀▀");
+            c = c + 1;
+        };
+        if (r < .len(wf.slices)) {
+            var sl: WaffleSlice = [cln]wf.slices[r];
+            grid = grid + "  " + theme::paint_toned(th, .max(1, sl.tone_ansi), 76, libcolr::TONE_MODE_OKLCH, true, "■")
+            + " " + theme::paint_text(th, text::fit(sl.label, 10, text::ALIGN_LEFT))
+            + " " + theme::paint_muted(th, text::pad_left(std::fmt::int_to_str(sl.percent) + "%", 4));
+        };
+        r = r + 1;
+    };
+
+    var[mut] opts: box::FrameOpts = box::frame_opts();
+    opts.title = wf.title;
+    opts.gradient_title = true;
+    opts.footer = "100 units (1% / block)";
+    return box::frame(grid, [bor]opts, th);
+};

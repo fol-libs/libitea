@@ -1,0 +1,205 @@
+// Braille 2x4 multi-series scatter plot widget with axes, dotted grid, and legend.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+use box: loc = {"../box"};
+
+typ[exp] Point: rec = {
+    x: flt,
+    y: flt,
+};
+
+typ[exp] ScatterSeries: rec = {
+    name: str,
+    points: vec[Point],
+};
+
+typ[exp] Scatter: rec = {
+    title: str,
+    series: vec[ScatterSeries],
+    width: int,
+    height: int,
+    x_label: str,
+    y_label: str,
+};
+
+fun[exp] pt(x: flt, y: flt): Point = { return { x = x, y = y }; };
+
+fun[exp] series(name: str, points: vec[Point]): ScatterSeries = {
+    return { name = name, points = [mov]points };
+};
+
+fun[exp] new(title: str, series_list: vec[ScatterSeries]): Scatter = {
+    return {
+        title = title,
+        series = [mov]series_list,
+        width = 48,
+        height = 8,
+        x_label = "",
+        y_label = "",
+    };
+};
+
+fun s_braille_bit(sx: int, sy: int): int = {
+    if (sx == 0) {
+        if (sy == 0) { return 0x01; };
+        if (sy == 1) { return 0x02; };
+        if (sy == 2) { return 0x04; };
+        return 0x40;
+    };
+    if (sy == 0) { return 0x08; };
+    if (sy == 1) { return 0x10; };
+    if (sy == 2) { return 0x20; };
+    return 0x80;
+};
+
+fun s_braille_char(mask: int): str = {
+    if (mask <= 0) { return " "; };
+    var cp: int = 0x2800 + .bit_and(mask, 0xFF);
+    var bs: vec[u8] = {
+        libcolr::math::to_u8(0xE0 + .shr(cp, 12)),
+        libcolr::math::to_u8(0x80 + .bit_and(.shr(cp, 6), 0x3F)),
+        libcolr::math::to_u8(0x80 + .bit_and(cp, 0x3F)),
+    };
+    return .str_from_bytes(bs);
+};
+
+pro[exp] view(sc[bor]: Scatter, th[bor]: theme::Theme): str = {
+    var ns: int = .len(sc.series);
+    if (ns == 0) { return theme::paint_muted(th, "(no scatter series)"); };
+
+    var[mut] xlo: flt = 0.0;
+    var[mut] xhi: flt = 1.0;
+    var[mut] ylo: flt = 0.0;
+    var[mut] yhi: flt = 1.0;
+    var[mut] has_pt: bol = false;
+    var[mut] si: int = 0;
+    while (si < ns) {
+        var[mut] pi: int = 0;
+        while (pi < .len(sc.series[si].points)) {
+            var p: Point = [cln]sc.series[si].points[pi];
+            if (not has_pt) {
+                xlo = p.x; xhi = p.x; ylo = p.y; yhi = p.y; has_pt = true;
+            } else {
+                if (p.x < xlo) { xlo = p.x; };
+                if (p.x > xhi) { xhi = p.x; };
+                if (p.y < ylo) { ylo = p.y; };
+                if (p.y > yhi) { yhi = p.y; };
+            };
+            pi = pi + 1;
+        };
+        si = si + 1;
+    };
+    if (not has_pt) { return theme::paint_muted(th, "(no points)"); };
+    if (xhi - xlo < 0.0001) { xhi = xlo + 1.0; };
+    if (yhi - ylo < 0.0001) { yhi = ylo + 1.0; };
+
+    var y_hi_s: str = std::fmt::float_to_str(yhi, 0);
+    var y_lo_s: str = std::fmt::float_to_str(ylo, 0);
+    var y_w: int = .max(4, .max(text::width(y_hi_s), text::width(y_lo_s))) + 2;
+    var cw: int = .max(10, sc.width - 4 - y_w);
+    var ch: int = .max(4, sc.height);
+    var pw: int = cw * 2;
+    var ph: int = ch * 4;
+
+    var[mut] masks: vec[int] = {};
+    var[mut] owners: vec[int] = {};
+    var[mut] ci: int = 0;
+    while (ci < cw * ch) {
+        masks.push(0);
+        owners.push(0 - 1);
+        ci = ci + 1;
+    };
+
+    si = 0;
+    while (si < ns) {
+        var[mut] pi: int = 0;
+        while (pi < .len(sc.series[si].points)) {
+            var p: Point = [cln]sc.series[si].points[pi];
+            var nx: flt = (p.x - xlo) / (xhi - xlo);
+            var ny: flt = (p.y - ylo) / (yhi - ylo);
+            var px: int = libcolr::math::clamp_int(.flt_to_int((nx * .int_to_flt(pw - 1)) + 0.5), 0, pw - 1);
+            var py: int = libcolr::math::clamp_int((ph - 1) - .flt_to_int((ny * .int_to_flt(ph - 1)) + 0.5), 0, ph - 1);
+            // 2x2 dot emphasis for crisp visibility
+            var idx: int = ((py / 4) * cw) + (px / 2);
+            masks[idx] = .bit_or(masks[idx], s_braille_bit(px % 2, py % 4));
+            owners[idx] = si;
+            if (px + 1 < pw) {
+                var idx2: int = ((py / 4) * cw) + ((px + 1) / 2);
+                masks[idx2] = .bit_or(masks[idx2], s_braille_bit((px + 1) % 2, py % 4));
+                owners[idx2] = si;
+            };
+            if (py + 1 < ph) {
+                var idx3: int = (((py + 1) / 4) * cw) + (px / 2);
+                masks[idx3] = .bit_or(masks[idx3], s_braille_bit(px % 2, (py + 1) % 4));
+                owners[idx3] = si;
+                if (px + 1 < pw) {
+                    var idx4: int = (((py + 1) / 4) * cw) + ((px + 1) / 2);
+                    masks[idx4] = .bit_or(masks[idx4], s_braille_bit((px + 1) % 2, (py + 1) % 4));
+                    owners[idx4] = si;
+                };
+            };
+            pi = pi + 1;
+        };
+        si = si + 1;
+    };
+
+    var pal: vec[libcolr::Color] = theme::distinct_palette(ns, th);
+    var[mut] cols: vec[libcolr::Color] = {};
+    si = 0;
+    while (si < ns) {
+        if (si == 0) { cols.push(th.accent); }
+        else if (si == 1) { cols.push(th.ok); }
+        else if (si == 2) { cols.push(th.warn); }
+        else if (si < .len(pal)) { cols.push(pal[si]); }
+        else { cols.push(th.secondary); };
+        si = si + 1;
+    };
+
+    var[mut] out: str = "";
+    var[mut] r: int = 0;
+    while (r < ch) {
+        var[mut] y_lbl: str = "";
+        if (r == 0) { y_lbl = y_hi_s; }
+        else if (r == ch - 1) { y_lbl = y_lo_s; };
+        var[mut] line: str = theme::paint_muted(th, text::pad_left(y_lbl, y_w - 2)) + " " + theme::paint_border(th, "│");
+        var[mut] c: int = 0;
+        while (c < cw) {
+            var idx: int = (r * cw) + c;
+            var m: int = masks[idx];
+            if (m == 0) {
+                if (r % 2 == 1 and c % 6 == 3) { line = line + theme::paint_border(th, "·"); }
+                else { line = line + " "; };
+            } else {
+                var col: libcolr::Color = cols[libcolr::math::clamp_int(owners[idx], 0, ns - 1)];
+                line = line + theme::paint_fg(th, col, s_braille_char(m));
+            };
+            c = c + 1;
+        };
+        if (r > 0) { out = out + "\n"; };
+        out = out + line;
+        r = r + 1;
+    };
+
+    out = out + "\n" + text::repeat(" ", y_w - 1) + theme::paint_border(th, "└" + text::repeat("─", cw));
+    var x_lo_s: str = std::fmt::float_to_str(xlo, 0);
+    var x_hi_s: str = std::fmt::float_to_str(xhi, 0);
+    var x_gap: int = .max(1, cw - text::width(x_lo_s) - text::width(x_hi_s));
+    out = out + "\n" + text::repeat(" ", y_w) + theme::paint_muted(th, x_lo_s + text::repeat(" ", x_gap) + x_hi_s);
+    var[mut] leg: str = "";
+    si = 0;
+    while (si < ns) {
+        if (si > 0) { leg = leg + "   "; };
+        leg = leg + theme::paint_fg_bold(th, cols[si], "●") + " " + theme::paint_text(th, sc.series[si].name);
+        si = si + 1;
+    };
+    out = out + "\n" + leg;
+
+    var[mut] opts: box::FrameOpts = box::frame_opts();
+    opts.title = sc.title;
+    opts.width = sc.width;
+    opts.gradient_title = true;
+    return box::frame(out, [bor]opts, th);
+};

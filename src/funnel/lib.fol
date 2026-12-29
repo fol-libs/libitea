@@ -1,0 +1,121 @@
+// Centered symmetric conversion funnel chart with trapezoidal connectors and drop-off deltas.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+use box: loc = {"../box"};
+
+typ[exp] Stage: rec = {
+    label: str,
+    value: flt,
+};
+
+typ[exp] Funnel: rec = {
+    title: str,
+    stages: vec[Stage],
+    width: int,
+    tone_ansi: int,
+};
+
+fun[exp] stage(label: str, value: flt): Stage = {
+    return { label = label, value = libcolr::math::max_flt(0.0, value) };
+};
+
+fun[exp] new(title: str, stages: vec[Stage]): Funnel = {
+    return { title = title, stages = [mov]stages, width = 62, tone_ansi = 0 - 1 };
+};
+
+pro[exp] view(fn[bor]: Funnel, th[bor]: theme::Theme): str = {
+    var n: int = .len(fn.stages);
+    if (n == 0) { return theme::paint_muted(th, "(empty funnel)"); };
+    var[mut] max_v: flt = 0.000001;
+    var[mut] lbl_w: int = 8;
+    var[mut] i: int = 0;
+    while (i < n) {
+        if (fn.stages[i].value > max_v) { max_v = fn.stages[i].value; };
+        var w: int = text::width(fn.stages[i].label);
+        if (w > lbl_w) { lbl_w = w; };
+        i = i + 1;
+    };
+    lbl_w = .min(16, lbl_w);
+
+    var inner_w: int = .max(34, fn.width - 4);
+    var stat_w: int = 16;
+    var bar_max: int = .max(12, inner_w - lbl_w - stat_w - 4);
+    var[mut] pol: libcolr::ColorPolicy = [cln]th.policy;
+    if (fn.tone_ansi >= 0 and pol.enabled and pol.profile != libcolr::PROFILE_NONE and not libcolr::caps_has_tones([bor]pol.caps)) {
+        pol.tone_fallback = libcolr::TONE_FALLBACK_BAKE_RGB;
+    };
+    var use_rgb: bol = pol.enabled and pol.profile != libcolr::PROFILE_NONE;
+
+    var[mut] widths: vec[int] = {};
+    i = 0;
+    while (i < n) {
+        var bw: int = libcolr::math::clamp_int(.flt_to_int(((fn.stages[i].value / max_v) * .int_to_flt(bar_max)) + 0.5), 2, bar_max);
+        widths.push(bw);
+        i = i + 1;
+    };
+
+    var[mut] out: str = "";
+    i = 0;
+    while (i < n) {
+        var stg: Stage = [cln]fn.stages[i];
+        var bw: int = widths[i];
+        var pad_l: int = (bar_max - bw) / 2;
+        var pad_r: int = bar_max - bw - pad_l;
+        var t: flt = .int_to_flt(i) / .int_to_flt(.max(1, n - 1));
+        var[mut] col: libcolr::Color = libcolr::gradient_sample([bor]th.grad_cool, t);
+        if (fn.tone_ansi >= 0) {
+            var tv: int = 62 + .flt_to_int(t * 110.0);
+            col = theme::tone_color(fn.tone_ansi, tv, libcolr::TONE_MODE_OKLCH);
+        };
+
+        var pct_i: int = .flt_to_int(((stg.value / max_v) * 100.0) + 0.5);
+        var pct_s: str = std::fmt::int_to_str(pct_i) + "%";
+        var[mut] bar_mid: str = "";
+        if (use_rgb and bw >= text::width(pct_s) + 2) {
+            var fg_c: libcolr::Color = libcolr::color_text_color(col);
+            var base_st: libcolr::Style = libcolr::style_fg_bg(fg_c, col);
+            var st: libcolr::Style = libcolr::style_with_attr([bor]base_st, libcolr::ATTR_BOLD, true);
+            bar_mid = libcolr::style_paint_with([bor]st, text::center(pct_s, bw), [bor]pol);
+        } else {
+            var st: libcolr::Style = libcolr::style_fg(col);
+            bar_mid = libcolr::style_paint_with([bor]st, text::repeat("█", bw), [bor]pol);
+        };
+
+        var val_s: str = text::pad_left(std::fmt::float_to_str(stg.value, 0), 7);
+        var[mut] drop_s: str = text::pad_left(pct_s, 6);
+        var[mut] drop_styled: str = theme::paint_muted(th, drop_s);
+        if (i > 0 and fn.stages[i - 1].value > 0.0) {
+            var drop_p: int = .flt_to_int((((fn.stages[i - 1].value - stg.value) / fn.stages[i - 1].value) * 100.0) + 0.5);
+            if (drop_p > 0) {
+                drop_styled = theme::paint_err(th, " ▼-" + std::fmt::int_to_str(drop_p) + "%");
+            };
+        };
+
+        if (i > 0) {
+            var prev_pad: int = (bar_max - widths[i - 1]) / 2;
+            var mid_pad: int = (prev_pad + pad_l) / 2;
+            var mid_w: int = .max(2, bar_max - (mid_pad * 2));
+            var conn: str = text::repeat(" ", mid_pad)
+            + theme::paint_border(th, "╲" + text::repeat(" ", .max(0, mid_w - 2)) + "╱")
+            + text::repeat(" ", .max(0, bar_max - mid_pad - mid_w));
+            out = out + "\n" + text::repeat(" ", lbl_w) + "  " + conn;
+        };
+
+        if (i > 0) { out = out + "\n"; };
+        out = out
+        + theme::paint_text(th, text::fit(stg.label, lbl_w, text::ALIGN_RIGHT))
+        + "  "
+        + text::repeat(" ", pad_l) + bar_mid + text::repeat(" ", pad_r)
+        + " " + theme::paint_text(th, val_s) + drop_styled;
+        i = i + 1;
+    };
+
+    var[mut] opts: box::FrameOpts = box::frame_opts();
+    opts.title = fn.title;
+    opts.width = fn.width;
+    opts.gradient_title = true;
+    return box::frame(out, [bor]opts, th);
+};

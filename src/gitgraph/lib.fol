@@ -1,0 +1,146 @@
+// Git commit graph (curved Unicode branch lanes + ref pills) and Diffstat bar widgets.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+use box: loc = {"../box"};
+
+typ[exp] CommitRow: rec = {
+    graph: str,
+    lane: int,
+    hash: str,
+    ref_tag: str,
+    subject: str,
+    meta: str,
+};
+
+typ[exp] GitGraph: rec = {
+    title: str,
+    commits: vec[CommitRow],
+    width: int,
+};
+
+typ[exp] FileStat: rec = {
+    path: str,
+    added: int,
+    removed: int,
+};
+
+typ[exp] DiffStat: rec = {
+    title: str,
+    files: vec[FileStat],
+    width: int,
+};
+
+fun[exp] commit(graph: str, lane: int, hash: str, ref_tag: str, subject: str, meta: str): CommitRow = {
+    return { graph = graph, lane = lane, hash = hash, ref_tag = ref_tag, subject = subject, meta = meta };
+};
+
+fun[exp] new_graph(title: str, commits: vec[CommitRow]): GitGraph = {
+    return { title = title, commits = [mov]commits, width = 62 };
+};
+
+fun[exp] file_stat(path: str, added: int, removed: int): FileStat = {
+    return { path = path, added = .max(0, added), removed = .max(0, removed) };
+};
+
+fun[exp] new_diffstat(title: str, files: vec[FileStat]): DiffStat = {
+    return { title = title, files = [mov]files, width = 56 };
+};
+
+fun lane_color(lane: int, th[bor]: theme::Theme): libcolr::Color = {
+    var m: int = ((lane % 5) + 5) % 5;
+    if (m == 0) { return th.accent; };
+    if (m == 1) { return th.ok; };
+    if (m == 2) { return th.secondary; };
+    if (m == 3) { return th.warn; };
+    return th.info;
+};
+
+pro[exp] view_graph(gg[bor]: GitGraph, th[bor]: theme::Theme): str = {
+    var n: int = .len(gg.commits);
+    if (n == 0) { return theme::paint_muted(th, "(no commits)"); };
+    var inner_w: int = .max(32, gg.width - 4);
+    var[mut] out: str = "";
+    var[mut] i: int = 0;
+    while (i < n) {
+        var c: CommitRow = [cln]gg.commits[i];
+        var lc: libcolr::Color = lane_color(c.lane, th);
+        var g_s: str = theme::paint_fg_bold(th, lc, c.graph);
+        var h_s: str = theme::paint_warn(th, c.hash);
+        var[mut] ref_s: str = "";
+        var[mut] ref_w: int = 0;
+        if (.len(c.ref_tag) > 0) {
+            ref_s = " " + theme::paint_fg_bold(th, th.ok, "[" + c.ref_tag + "]");
+            ref_w = text::width(c.ref_tag) + 3;
+        };
+        var meta_w: int = text::width(c.meta);
+        var used: int = text::width(c.graph) + 1 + text::width(c.hash) + ref_w + 1 + meta_w + 2;
+        var subj_fit: str = text::truncate(c.subject, .max(8, inner_w - used), "…");
+        var gap: int = .max(1, inner_w - text::width(c.graph) - 1 - text::width(c.hash) - ref_w - 1 - text::width(subj_fit) - meta_w);
+        if (i > 0) { out = out + "\n"; };
+        out = out + g_s + " " + h_s + ref_s + " " + theme::paint_text(th, subj_fit) + text::repeat(" ", gap) + theme::paint_muted(th, c.meta);
+        i = i + 1;
+    };
+    var[mut] opts: box::FrameOpts = box::frame_opts();
+    opts.title = gg.title;
+    opts.width = gg.width;
+    opts.footer = std::fmt::int_to_str(n) + " commits";
+    return box::frame(out, [bor]opts, th);
+};
+
+pro[exp] view_diffstat(ds[bor]: DiffStat, th[bor]: theme::Theme): str = {
+    var n: int = .len(ds.files);
+    if (n == 0) { return theme::paint_muted(th, "(no changes)"); };
+    var[mut] max_tot: int = 1;
+    var[mut] sum_a: int = 0;
+    var[mut] sum_r: int = 0;
+    var[mut] i: int = 0;
+    while (i < n) {
+        var tot: int = ds.files[i].added + ds.files[i].removed;
+        if (tot > max_tot) { max_tot = tot; };
+        sum_a = sum_a + ds.files[i].added;
+        sum_r = sum_r + ds.files[i].removed;
+        i = i + 1;
+    };
+
+    var inner_w: int = .max(30, ds.width - 4);
+    var bar_w: int = 14;
+    var delta_w: int = 10;
+    var path_w: int = .max(10, inner_w - bar_w - delta_w - 4);
+    var[mut] out: str = "";
+    i = 0;
+    while (i < n) {
+        var f: FileStat = [cln]ds.files[i];
+        var tot: int = f.added + f.removed;
+        var scaled: int = libcolr::math::clamp_int(((tot * bar_w) + (max_tot / 2)) / max_tot, 1, bar_w);
+        var[mut] add_c: int = 0;
+        var[mut] rem_c: int = 0;
+        if (tot > 0) {
+            add_c = (f.added * scaled) / tot;
+            rem_c = scaled - add_c;
+            if (f.added > 0 and add_c == 0) { add_c = 1; rem_c = .max(0, scaled - 1); };
+            if (f.removed > 0 and rem_c == 0 and scaled > 1) { rem_c = 1; add_c = .max(0, scaled - 1); };
+        };
+        var empty_c: int = .max(0, bar_w - add_c - rem_c);
+        var bar: str = theme::paint_ok(th, text::repeat("█", add_c))
+        + theme::paint_err(th, text::repeat("█", rem_c))
+        + theme::paint_border(th, text::repeat("░", empty_c));
+
+        var a_s: str = "+" + std::fmt::int_to_str(f.added);
+        var r_s: str = "-" + std::fmt::int_to_str(f.removed);
+        var d_pad: int = .max(0, delta_w - text::width(a_s) - 1 - text::width(r_s));
+        var delta_s: str = text::repeat(" ", d_pad) + theme::paint_ok(th, a_s) + " " + theme::paint_err(th, r_s);
+
+        if (i > 0) { out = out + "\n"; };
+        out = out + theme::paint_text(th, text::fit(f.path, path_w, text::ALIGN_LEFT)) + "  " + delta_s + "  " + bar;
+        i = i + 1;
+    };
+
+    var[mut] opts: box::FrameOpts = box::frame_opts();
+    opts.title = ds.title;
+    opts.width = ds.width;
+    opts.footer = std::fmt::int_to_str(n) + " files • +" + std::fmt::int_to_str(sum_a) + " -" + std::fmt::int_to_str(sum_r);
+    return box::frame(out, [bor]opts, th);
+};

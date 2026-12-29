@@ -1,0 +1,149 @@
+// bresilla/echo-inspired decorative banners, double-line headers, centered titles, and bracketed separators.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+use box: loc = {"../box"};
+
+con[exp] STYLE_SINGLE: int = 0;
+con[exp] STYLE_DOUBLE: int = 1;
+con[exp] STYLE_ROUNDED: int = 2;
+con[exp] STYLE_HEAVY: int = 3;
+con[exp] STYLE_DASHED: int = 4;
+con[exp] STYLE_ASCII: int = 5;
+
+fun border_tl(st: int): str = {
+    if (st == STYLE_DOUBLE) { return "╔"; };
+    if (st == STYLE_ROUNDED) { return "╭"; };
+    if (st == STYLE_HEAVY or st == STYLE_DASHED) { return "┏"; };
+    if (st == STYLE_ASCII) { return "+"; };
+    return "┌";
+};
+
+fun border_tr(st: int): str = {
+    if (st == STYLE_DOUBLE) { return "╗"; };
+    if (st == STYLE_ROUNDED) { return "╮"; };
+    if (st == STYLE_HEAVY or st == STYLE_DASHED) { return "┓"; };
+    if (st == STYLE_ASCII) { return "+"; };
+    return "┐";
+};
+
+fun border_bl(st: int): str = {
+    if (st == STYLE_DOUBLE) { return "╚"; };
+    if (st == STYLE_ROUNDED) { return "╰"; };
+    if (st == STYLE_HEAVY or st == STYLE_DASHED) { return "┗"; };
+    if (st == STYLE_ASCII) { return "+"; };
+    return "└";
+};
+
+fun border_br(st: int): str = {
+    if (st == STYLE_DOUBLE) { return "╝"; };
+    if (st == STYLE_ROUNDED) { return "╯"; };
+    if (st == STYLE_HEAVY or st == STYLE_DASHED) { return "┛"; };
+    if (st == STYLE_ASCII) { return "+"; };
+    return "┘";
+};
+
+fun border_h(st: int): str = {
+    if (st == STYLE_DOUBLE) { return "═"; };
+    if (st == STYLE_HEAVY) { return "━"; };
+    if (st == STYLE_DASHED) { return "╍"; };
+    if (st == STYLE_ASCII) { return "-"; };
+    return "─";
+};
+
+fun border_v(st: int): str = {
+    if (st == STYLE_DOUBLE) { return "║"; };
+    if (st == STYLE_HEAVY) { return "┃"; };
+    if (st == STYLE_DASHED) { return "╏"; };
+    if (st == STYLE_ASCII) { return "|"; };
+    return "│";
+};
+
+pro paint_grad_rule(ch: str, count: int, th[bor]: theme::Theme): str = {
+    if (count <= 0) { return ""; };
+    if (not th.policy.enabled or th.policy.profile == libcolr::PROFILE_NONE) {
+        return text::repeat(ch, count);
+    };
+    return text::gradient_text(text::repeat(ch, count), [bor]th.grad_accent, [bor]th.policy);
+};
+
+// echo::separator("SECTION", "=") with centered [ SECTION ] bracket badge and OKLCH gradient rules.
+pro[exp] separator(label: str, rule_ch: str, width: int, th[bor]: theme::Theme): str = {
+    var w: int = .max(12, width);
+    var[mut] ch: str = "─";
+    if (.len(rule_ch) > 0) { ch = rule_ch; };
+    if (.len(label) == 0) {
+        return paint_grad_rule(ch, w, th);
+    };
+    var badge_w: int = text::width(label) + 4;
+    if (badge_w >= w - 2) {
+        return theme::paint_border(th, ch + "[ ") + theme::paint_title(th, label) + theme::paint_border(th, " ]" + ch);
+    };
+    var rem: int = w - badge_w;
+    var left_n: int = rem / 2;
+    var right_n: int = rem - left_n;
+    return paint_grad_rule(ch, left_n, th)
+    + theme::paint_border(th, "[ ")
+    + text::gradient_text_bold(label, [bor]th.grad_accent, [bor]th.policy)
+    + theme::paint_border(th, " ]")
+    + paint_grad_rule(ch, right_n, th);
+};
+
+// echo::title("My App", "=") 3-line centered rule title.
+pro[exp] title(label: str, rule_ch: str, width: int, th[bor]: theme::Theme): str = {
+    var w: int = .max(text::width(label) + 4, width);
+    var[mut] ch: str = "═";
+    if (.len(rule_ch) > 0) { ch = rule_ch; };
+    var rule: str = paint_grad_rule(ch, w, th);
+    var lw: int = text::width(label);
+    var pad_l: int = .max(0, (w - lw) / 2);
+    return rule + "\n" + text::repeat(" ", pad_l) + text::gradient_text_bold(label, [bor]th.grad_accent, [bor]th.policy) + "\n" + rule;
+};
+
+// echo::header("Application Started") crisp 3-line double-border centered header.
+pro[exp] header(label: str, width: int, th[bor]: theme::Theme): str = {
+    var inner: int = .max(text::width(label) + 2, width - 4);
+    var lw: int = text::width(label);
+    var lpad: int = (inner - lw) / 2;
+    var rpad: int = inner - lw - lpad;
+    var top: str = paint_grad_rule("═", inner + 2, th);
+    var tl: str = theme::paint_fg(th, libcolr::gradient_sample([bor]th.grad_accent, 0.0), "╔");
+    var tr: str = theme::paint_fg(th, libcolr::gradient_sample([bor]th.grad_accent, 1.0), "╗");
+    var bl: str = theme::paint_fg(th, libcolr::gradient_sample([bor]th.grad_accent, 0.0), "╚");
+    var br: str = theme::paint_fg(th, libcolr::gradient_sample([bor]th.grad_accent, 1.0), "╝");
+    var vl: str = theme::paint_fg(th, libcolr::gradient_sample([bor]th.grad_accent, 0.0), "║");
+    var vr: str = theme::paint_fg(th, libcolr::gradient_sample([bor]th.grad_accent, 1.0), "║");
+    return tl + top + tr
+    + "\n" + vl + " " + text::repeat(" ", lpad) + text::gradient_text_bold(label, [bor]th.grad_accent, [bor]th.policy) + text::repeat(" ", rpad) + " " + vr
+    + "\n" + bl + top + br;
+};
+
+// echo::banner("WELCOME", STYLE_HEAVY) 5-line padded decorative banner with selectable box style & subtitle.
+pro[exp] banner(label: str, subtitle: str, style: int, width: int, th[bor]: theme::Theme): str = {
+    var content_w: int = .max(.max(text::width(label), text::width(subtitle)) + 4, width - 4);
+    var hch: str = border_h(style);
+    var vch: str = border_v(style);
+    var c0: libcolr::Color = libcolr::gradient_sample([bor]th.grad_accent, 0.0);
+    var c1: libcolr::Color = libcolr::gradient_sample([bor]th.grad_accent, 1.0);
+    var top_rule: str = theme::paint_fg(th, c0, border_tl(style)) + paint_grad_rule(hch, content_w + 2, th) + theme::paint_fg(th, c1, border_tr(style));
+    var bot_rule: str = theme::paint_fg(th, c0, border_bl(style)) + paint_grad_rule(hch, content_w + 2, th) + theme::paint_fg(th, c1, border_br(style));
+    var vl: str = theme::paint_fg(th, c0, vch);
+    var vr: str = theme::paint_fg(th, c1, vch);
+    var blank: str = vl + text::repeat(" ", content_w + 2) + vr;
+
+    var lw: int = text::width(label);
+    var lp: int = (content_w - lw) / 2;
+    var rp: int = content_w - lw - lp;
+    var mid: str = vl + " " + text::repeat(" ", lp) + text::gradient_text_bold(label, [bor]th.grad_accent, [bor]th.policy) + text::repeat(" ", rp) + " " + vr;
+
+    if (.len(subtitle) > 0) {
+        var sw: int = text::width(subtitle);
+        var slp: int = (content_w - sw) / 2;
+        var srp: int = content_w - sw - slp;
+        var sub_l: str = vl + " " + text::repeat(" ", slp) + theme::paint_muted(th, subtitle) + text::repeat(" ", srp) + " " + vr;
+        return top_rule + "\n" + blank + "\n" + mid + "\n" + sub_l + "\n" + blank + "\n" + bot_rule;
+    };
+    return top_rule + "\n" + blank + "\n" + mid + "\n" + blank + "\n" + bot_rule;
+};

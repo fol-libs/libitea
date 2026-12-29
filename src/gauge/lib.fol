@@ -1,0 +1,81 @@
+// Linear and segmented meter gauge with OKLCH heat/cool gradients and threshold readouts.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+
+typ[exp] Gauge: rec = {
+    label: str,
+    value: flt,
+    min: flt,
+    max: flt,
+    unit: str,
+    width: int,
+    segmented: bol,
+    use_heat: bol,
+    show_bounds: bol,
+};
+
+fun[exp] new(label: str, value: flt, min_v: flt, max_v: flt): Gauge = {
+    return {
+        label = label,
+        value = value,
+        min = min_v,
+        max = max_v,
+        unit = "%",
+        width = 26,
+        segmented = false,
+        use_heat = true,
+        show_bounds = false,
+    };
+};
+
+fun[exp] with_unit(g: Gauge, u: str): Gauge = { var[mut] out: Gauge = g; out.unit = u; return out; };
+fun[exp] with_segmented(g: Gauge, s: bol): Gauge = { var[mut] out: Gauge = g; out.segmented = s; return out; };
+
+fun[exp] ratio(g[bor]: Gauge): flt = {
+    if (g.max <= g.min) { return 0.0; };
+    var r: flt = (g.value - g.min) / (g.max - g.min);
+    if (r < 0.0) { return 0.0; };
+    if (r > 1.0) { return 1.0; };
+    return r;
+};
+
+pro[exp] view(g[bor]: Gauge, th[bor]: theme::Theme): str = {
+    var w: int = .max(6, g.width);
+    var r: flt = ratio(g);
+    var[mut] grad: libcolr::Gradient = [cln]th.grad_heat;
+    if (not g.use_heat) { grad = [cln]th.grad_cool; };
+    var fill_w: int = libcolr::math::clamp_int(.flt_to_int((r * .int_to_flt(w)) + 0.5), 0, w);
+    var end_col: libcolr::Color = libcolr::gradient_sample([bor]grad, r);
+
+    var[mut] bar: str = "";
+    var[mut] i: int = 0;
+    while (i < w) {
+        var t: flt = .int_to_flt(i) / .int_to_flt(.max(1, w - 1));
+        var c: libcolr::Color = libcolr::gradient_sample([bor]grad, t);
+        if (i < fill_w) {
+            if (g.segmented) { bar = bar + theme::paint_fg(th, c, "▰"); }
+            else { bar = bar + theme::paint_fg(th, c, "━"); };
+        } else {
+            if (g.segmented) { bar = bar + theme::paint_muted(th, "▱"); }
+            else { bar = bar + theme::paint_border(th, "─"); };
+        };
+        i = i + 1;
+    };
+
+    var val_s: str = std::fmt::float_to_str(g.value, 1) + g.unit;
+    var hdr_gap: int = .max(2, w - text::width(g.label) - text::width(val_s));
+    var header: str = theme::paint_text(th, g.label)
+    + text::repeat(" ", hdr_gap)
+    + theme::paint_fg_bold(th, end_col, val_s);
+    var[mut] out: str = header + "\n" + bar;
+    if (g.show_bounds) {
+        var lo: str = std::fmt::float_to_str(g.min, 0) + g.unit;
+        var hi: str = std::fmt::float_to_str(g.max, 0) + g.unit;
+        var gap: int = .max(1, w - text::width(lo) - text::width(hi));
+        out = out + "\n" + theme::paint_muted(th, lo + text::repeat(" ", gap) + hi);
+    };
+    return out;
+};

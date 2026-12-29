@@ -175,13 +175,13 @@ make.alias("b", "build")
 
 make.recipe{
   name = "run",
-  desc = "run an example: --step <name> (default hello), flags go in --args",
+  desc = "run an example: --step <name> (default gallery), flags go in --args",
   params = {
-    { "--step", desc = "example step name to run (default: hello)" },
+    { "--step", desc = "example step name to run (default: gallery)" },
     { "--args", desc = "a quoted argument string, for arguments starting with a dash" },
   },
   run = function(a)
-    local step = type(a.step) == "string" and a.step or "hello"
+    local step = type(a.step) == "string" and a.step or "gallery"
     local argv = { "code", "run", "--step", step, "--" }
     for _, word in ipairs(a.rest or {}) do argv[#argv + 1] = word end
     if type(a.args) == "string" then

@@ -1,0 +1,148 @@
+// Multi-segment stacked proportion meter with seamless sub-cell boundaries and legend.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+
+typ[exp] Slice: rec = {
+    label: str,
+    value: flt,
+    has_color: bol,
+    color: libcolr::Color,
+};
+
+typ[exp] Meter: rec = {
+    title: str,
+    slices: vec[Slice],
+    width: int,
+    show_legend: bol,
+    unit: str,
+};
+
+fun[exp] slice(label: str, value: flt): Slice = {
+    return { label = label, value = libcolr::math::max_flt(0.0, value), has_color = false, color = libcolr::color_default() };
+};
+
+fun[exp] slice_colored(label: str, value: flt, col: libcolr::Color): Slice = {
+    return { label = label, value = libcolr::math::max_flt(0.0, value), has_color = true, color = col };
+};
+
+fun[exp] new(title: str, slices: vec[Slice], width: int): Meter = {
+    return {
+        title = title,
+        slices = [mov]slices,
+        width = .max(10, width),
+        show_legend = true,
+        unit = "",
+    };
+};
+
+fun partial_left(eighths: int): str = {
+    if (eighths <= 1) { return "▏"; };
+    if (eighths == 2) { return "▎"; };
+    if (eighths == 3) { return "▍"; };
+    if (eighths == 4) { return "▌"; };
+    if (eighths == 5) { return "▋"; };
+    if (eighths == 6) { return "▊"; };
+    return "▉";
+};
+
+pro[exp] view(m[bor]: Meter, th[bor]: theme::Theme): str = {
+    var n: int = .len(m.slices);
+    if (n == 0) { return theme::paint_muted(th, "(empty meter)"); };
+
+    var[mut] total: flt = 0.0;
+    var[mut] i: int = 0;
+    while (i < n) {
+        total = total + m.slices[i].value;
+        i = i + 1;
+    };
+    if (total <= 0.000001) { total = 1.0; };
+
+    var pal: vec[libcolr::Color] = theme::distinct_palette(n, th);
+    var[mut] cols: vec[libcolr::Color] = {};
+    i = 0;
+    while (i < n) {
+        if (m.slices[i].has_color) { cols.push(m.slices[i].color); }
+        else if (i == 0) { cols.push(th.accent); }
+        else if (i == 1) { cols.push(th.ok); }
+        else if (i == 2) { cols.push(th.warn); }
+        else if (i == 3) { cols.push(th.secondary); }
+        else if (i < .len(pal)) { cols.push(pal[i]); }
+        else { cols.push(th.info); };
+        i = i + 1;
+    };
+
+    var w: int = .max(10, m.width);
+    var use_rgb: bol = th.policy.enabled and th.policy.profile != libcolr::PROFILE_NONE and not libcolr::color_is_default([bor]th.panel_bg);
+    var tbg: libcolr::Color = theme::track_bg(th);
+
+    // Map each 1/8th sub-column to its owning slice index.
+    var total_sub: int = w * 8;
+    var[mut] sub_owner: vec[int] = {};
+    var[mut] cum: flt = 0.0;
+    var[mut] prev_e: int = 0;
+    i = 0;
+    while (i < n) {
+        cum = cum + m.slices[i].value;
+        var next_e: int = libcolr::math::clamp_int(.flt_to_int(((cum / total) * .int_to_flt(total_sub)) + 0.5), prev_e, total_sub);
+        var[mut] k: int = prev_e;
+        while (k < next_e) {
+            sub_owner.push(i);
+            k = k + 1;
+        };
+        prev_e = next_e;
+        i = i + 1;
+    };
+    while (.len(sub_owner) < total_sub) {
+        sub_owner.push(n - 1);
+    };
+
+    var[mut] bar: str = "";
+    var[mut] cell: int = 0;
+    while (cell < w) {
+        var base_k: int = cell * 8;
+        var left_own: int = sub_owner[base_k];
+        var right_own: int = sub_owner[base_k + 7];
+        if (left_own == right_own) {
+            if (use_rgb) {
+                var st: libcolr::Style = libcolr::style_fg_bg(cols[left_own], tbg);
+                bar = bar + theme::paint(th, [bor]st, "█");
+            } else {
+                bar = bar + theme::paint_fg(th, cols[left_own], "━");
+            };
+        } else if (use_rgb) {
+            var[mut] cnt: int = 1;
+            while (cnt < 7 and sub_owner[base_k + cnt] == left_own) { cnt = cnt + 1; };
+            var st: libcolr::Style = libcolr::style_fg_bg(cols[left_own], cols[right_own]);
+            bar = bar + theme::paint(th, [bor]st, partial_left(cnt));
+        } else {
+            bar = bar + theme::paint_fg(th, cols[left_own], "━");
+        };
+        cell = cell + 1;
+    };
+
+    var[mut] out: str = "";
+    if (.len(m.title) > 0) {
+        var tot_s: str = std::fmt::float_to_str(total, 1) + m.unit;
+        var gap: int = .max(2, w - text::width(m.title) - text::width(tot_s));
+        out = theme::paint_bold(th, m.title) + text::repeat(" ", gap) + theme::paint_muted(th, tot_s) + "\n";
+    };
+    out = out + bar;
+
+    if (m.show_legend) {
+        var[mut] leg: str = "";
+        i = 0;
+        while (i < n) {
+            if (i > 0) { leg = leg + "  "; };
+            var pct: int = .flt_to_int(((m.slices[i].value / total) * 100.0) + 0.5);
+            leg = leg + theme::paint_fg_bold(th, cols[i], "●") + " "
+            + theme::paint_text(th, m.slices[i].label) + " "
+            + theme::paint_muted(th, std::fmt::int_to_str(pct) + "%");
+            i = i + 1;
+        };
+        out = out + "\n" + leg;
+    };
+    return out;
+};

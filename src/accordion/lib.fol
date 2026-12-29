@@ -1,0 +1,128 @@
+// Collapsible accordion sections widget with disclosure chevrons and vertical guide rails.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+use event: loc = {"../event"};
+
+typ[exp] Section: rec = {
+    title: str,
+    meta: str,
+    body: str,
+    expanded: bol,
+};
+
+typ[exp] Accordion: rec = {
+    sections: vec[Section],
+    cursor: int,
+    width: int,
+    allow_multiple: bol,
+    focused: bol,
+};
+
+fun[exp] section(title: str, meta: str, body: str, expanded: bol): Section = {
+    return { title = title, meta = meta, body = body, expanded = expanded };
+};
+
+fun[exp] new(sections: vec[Section]): Accordion = {
+    return {
+        sections = [mov]sections,
+        cursor = 0,
+        width = 48,
+        allow_multiple = true,
+        focused = true,
+    };
+};
+
+fun[exp] toggle_at(ac: Accordion, idx: int): Accordion = {
+    var n: int = .len(ac.sections);
+    if (n == 0) { return ac; };
+    var[mut] out: Accordion = ac;
+    var k: int = libcolr::math::clamp_int(idx, 0, n - 1);
+    var next_val: bol = not out.sections[k].expanded;
+    if (not out.allow_multiple and next_val) {
+        var[mut] i: int = 0;
+        while (i < n) {
+            out.sections[i].expanded = false;
+            i = i + 1;
+        };
+    };
+    out.sections[k].expanded = next_val;
+    return out;
+};
+
+fun[exp] update(ac: Accordion, ev: event::Event): Accordion = {
+    var n: int = .len(ac.sections);
+    if (n == 0 or not ac.focused) { return ac; };
+    var[mut] out: Accordion = ac;
+    if (event::is_up([bor]ev)) {
+        out.cursor = libcolr::math::clamp_int(out.cursor - 1, 0, n - 1);
+    } else if (event::is_down([bor]ev)) {
+        out.cursor = libcolr::math::clamp_int(out.cursor + 1, 0, n - 1);
+    } else if (event::is_enter([bor]ev) or event::is_space([bor]ev)) {
+        return toggle_at(out, out.cursor);
+    } else if (event::is_right([bor]ev)) {
+        out.sections[libcolr::math::clamp_int(out.cursor, 0, n - 1)].expanded = true;
+    } else if (event::is_left([bor]ev)) {
+        out.sections[libcolr::math::clamp_int(out.cursor, 0, n - 1)].expanded = false;
+    };
+    return out;
+};
+
+pro[exp] view(ac[bor]: Accordion, th[bor]: theme::Theme): str = {
+    var n: int = .len(ac.sections);
+    if (n == 0) { return theme::paint_muted(th, "(no sections)"); };
+    var w: int = .max(20, ac.width);
+    var cur: int = libcolr::math::clamp_int(ac.cursor, 0, n - 1);
+
+    var[mut] out: str = "";
+    var[mut] i: int = 0;
+    while (i < n) {
+        var sec: Section = [cln]ac.sections[i];
+        var is_cur: bol = ac.focused and i == cur;
+        var[mut] chev: str = "▸";
+        if (sec.expanded) { chev = "▾"; };
+
+        var meta_w: int = text::width(sec.meta);
+        var avail: int = .max(8, w - 4 - meta_w);
+        var fit_t: str = text::truncate(sec.title, avail, "…");
+        var gap: int = .max(1, w - 2 - text::width(fit_t) - meta_w);
+
+        var[mut] hdr: str = "";
+        if (is_cur) {
+            hdr = theme::paint_accent(th, "▎")
+            + theme::paint_on_selection(th, th.accent, true, chev + " ")
+            + theme::paint_on_selection(th, th.fg, true, fit_t + text::repeat(" ", .max(0, gap - 1)))
+            + theme::paint_on_selection(th, th.muted_fg, false, sec.meta);
+        } else if (sec.expanded) {
+            hdr = theme::paint_accent(th, chev + " ")
+            + theme::paint_bold(th, fit_t)
+            + text::repeat(" ", gap)
+            + theme::paint_muted(th, sec.meta);
+        } else {
+            hdr = theme::paint_muted(th, chev + " ")
+            + theme::paint_text(th, fit_t)
+            + text::repeat(" ", gap)
+            + theme::paint_muted(th, sec.meta);
+        };
+        if (i > 0) { out = out + "\n"; };
+        out = out + hdr;
+
+        if (sec.expanded) {
+            var body_w: int = .max(12, w - 3);
+            var wrapped: vec[str] = text::wrap(sec.body, body_w);
+            var[mut] rail_st: libcolr::Style = th.border;
+            if (is_cur) { rail_st = th.accent_style; };
+            var rail: str = theme::paint(th, [bor]rail_st, "│");
+            var[mut] li: int = 0;
+            while (li < .len(wrapped)) {
+                out = out + "\n" + rail + " " + theme::paint_text(th, wrapped[li]);
+                li = li + 1;
+            };
+            out = out + "\n" + theme::paint(th, [bor]rail_st, "╰" + text::repeat("─", .max(4, w - 1)));
+        };
+        i = i + 1;
+    };
+    return out;
+};

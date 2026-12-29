@@ -1,0 +1,85 @@
+// Unicode 8-level vertical bar sparkline with per-bar OKLCH gradient coloring.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+
+typ[exp] Sparkline: rec = {
+    label: str,
+    values: vec[flt],
+    use_heat: bol,
+    show_stats: bol,
+};
+
+fun[exp] new(label: str, values: vec[flt]): Sparkline = {
+    return { label = label, values = [mov]values, use_heat = false, show_stats = true };
+};
+
+fun[exp] push(sp: Sparkline, v: flt, max_len: int): Sparkline = {
+    var[mut] out: Sparkline = sp;
+    out.values.push(v);
+    if (max_len > 0 and .len(out.values) > max_len) {
+        var drop: int = .len(out.values) - max_len;
+        var[mut] kept: vec[flt] = {};
+        var[mut] i: int = drop;
+        while (i < .len(out.values)) {
+            kept.push(out.values[i]);
+            i = i + 1;
+        };
+        out.values = [mov]kept;
+    };
+    return out;
+};
+
+fun spark_glyph(level: int): str = {
+    if (level <= 0) { return "▁"; };
+    if (level == 1) { return "▂"; };
+    if (level == 2) { return "▃"; };
+    if (level == 3) { return "▄"; };
+    if (level == 4) { return "▅"; };
+    if (level == 5) { return "▆"; };
+    if (level == 6) { return "▇"; };
+    return "█";
+};
+
+pro[exp] view(sp[bor]: Sparkline, th[bor]: theme::Theme): str = {
+    var n: int = .len(sp.values);
+    if (n == 0) {
+        return theme::paint_muted(th, "(no data)");
+    };
+    var[mut] lo: flt = sp.values[0];
+    var[mut] hi: flt = sp.values[0];
+    var[mut] i: int = 1;
+    while (i < n) {
+        if (sp.values[i] < lo) { lo = sp.values[i]; };
+        if (sp.values[i] > hi) { hi = sp.values[i]; };
+        i = i + 1;
+    };
+    var span: flt = hi - lo;
+    var[mut] grad: libcolr::Gradient = [cln]th.grad_cool;
+    if (sp.use_heat) { grad = [cln]th.grad_heat; };
+
+    var[mut] bars: str = "";
+    i = 0;
+    while (i < n) {
+        var[mut] norm: flt = 0.0;
+        if (span > 0.000001) { norm = (sp.values[i] - lo) / span; }
+        else if (hi > 0.000001) { norm = 0.5; };
+        var lvl: int = libcolr::math::clamp_int(.flt_to_int((norm * 7.0) + 0.5), 0, 7);
+        var col: libcolr::Color = libcolr::gradient_sample([bor]grad, norm);
+        bars = bars + theme::paint_fg(th, col, spark_glyph(lvl));
+        i = i + 1;
+    };
+
+    var[mut] out: str = "";
+    if (.len(sp.label) > 0) {
+        out = theme::paint_text(th, sp.label) + "  ";
+    };
+    out = out + bars;
+    if (sp.show_stats) {
+        var last_v: flt = sp.values[n - 1];
+        out = out + "  " + theme::paint_accent(th, std::fmt::float_to_str(last_v, 1))
+        + theme::paint_muted(th, " [" + std::fmt::float_to_str(lo, 1) + ".." + std::fmt::float_to_str(hi, 1) + "]");
+    };
+    return out;
+};

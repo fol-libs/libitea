@@ -1,0 +1,129 @@
+// Proportional 2D space-partitioning treemap widget with OKLCH hue-by-branch tiles and WCAG-contrasted labels.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+use box: loc = {"../box"};
+
+typ[exp] TreeTile: rec = {
+    label: str,
+    size_str: str,
+    value: flt,
+    tone_ansi: int,
+};
+
+typ[exp] Treemap: rec = {
+    title: str,
+    tiles: vec[TreeTile],
+    width: int,
+    height: int,
+};
+
+fun[exp] tile(label: str, size_str: str, value: flt, tone_ansi: int): TreeTile = {
+    return { label = label, size_str = size_str, value = libcolr::math::max_flt(0.01, value), tone_ansi = tone_ansi };
+};
+
+fun[exp] new(title: str, tiles: vec[TreeTile]): Treemap = {
+    return { title = title, tiles = [mov]tiles, width = 58, height = 8 };
+};
+
+pro render_tile_box(t[bor]: TreeTile, pct: int, tw: int, th_rows: int, th[bor]: theme::Theme): str = {
+    var w: int = .max(6, tw);
+    var h: int = .max(3, th_rows);
+    var inner_w: int = w - 2;
+    var bg_c: libcolr::Color = theme::tone_color(.max(1, t.tone_ansi), 196, libcolr::TONE_MODE_OKLAB);
+    var bdr_c: libcolr::Color = theme::tone_color(.max(1, t.tone_ansi), 90, libcolr::TONE_MODE_OKLCH);
+    var fg_c: libcolr::Color = theme::tone_color(.max(1, t.tone_ansi), 30, libcolr::TONE_MODE_OKLCH);
+    var st_bdr: libcolr::Style = libcolr::style_fg_bg(bdr_c, bg_c);
+    var st_lbl_b: libcolr::Style = libcolr::style_fg_bg(fg_c, bg_c);
+    var st_lbl: libcolr::Style = libcolr::style_with_attr([bor]st_lbl_b, libcolr::ATTR_BOLD, true);
+    var st_sub: libcolr::Style = libcolr::style_fg_bg(theme::tone_color(.max(1, t.tone_ansi), 58, libcolr::TONE_MODE_OKLCH), bg_c);
+
+    var[mut] out: str = theme::paint(th, [bor]st_bdr, "┌" + text::repeat("─", inner_w) + "┐");
+    var[mut] r: int = 1;
+    while (r < h - 1) {
+        var[mut] cell_s: str = text::repeat(" ", inner_w);
+        if (r == 1) {
+            cell_s = text::fit(" " + t.label, inner_w, text::ALIGN_LEFT);
+            out = out + "\n" + theme::paint(th, [bor]st_bdr, "│") + theme::paint(th, [bor]st_lbl, cell_s) + theme::paint(th, [bor]st_bdr, "│");
+        } else if (r == 2 and h >= 4) {
+            cell_s = text::fit(" " + t.size_str + " (" + std::fmt::int_to_str(pct) + "%)", inner_w, text::ALIGN_LEFT);
+            out = out + "\n" + theme::paint(th, [bor]st_bdr, "│") + theme::paint(th, [bor]st_sub, cell_s) + theme::paint(th, [bor]st_bdr, "│");
+        } else {
+            out = out + "\n" + theme::paint(th, [bor]st_bdr, "│" + cell_s + "│");
+        };
+        r = r + 1;
+    };
+    out = out + "\n" + theme::paint(th, [bor]st_bdr, "└" + text::repeat("─", inner_w) + "┘");
+    return out;
+};
+
+pro[exp] view(tm[bor]: Treemap, th[bor]: theme::Theme): str = {
+    var nt: int = .len(tm.tiles);
+    if (nt == 0) { return theme::paint_muted(th, "(empty treemap)"); };
+    var[mut] tot: flt = 0.0;
+    var[mut] i: int = 0;
+    while (i < nt) { tot = tot + tm.tiles[i].value; i = i + 1; };
+    if (tot <= 0.0) { tot = 1.0; };
+
+    var inner_w: int = .max(32, tm.width - 4);
+    var h: int = .max(6, tm.height);
+
+    // Slice-and-dice 2-level squarified partition: primary tile left, remaining stacked right.
+    var t0: TreeTile = [cln]tm.tiles[0];
+    var pct0: int = .flt_to_int(((t0.value / tot) * 100.0) + 0.5);
+    if (nt == 1) {
+        var single: str = render_tile_box([bor]t0, 100, inner_w, h, th);
+        var[mut] opts1: box::FrameOpts = box::frame_opts();
+        opts1.title = tm.title;
+        opts1.width = tm.width;
+        opts1.gradient_title = true;
+        return box::frame(single, [bor]opts1, th);
+    };
+
+    var left_w: int = libcolr::math::clamp_int(.flt_to_int(((t0.value / tot) * .int_to_flt(inner_w)) + 0.5), 14, inner_w - 14);
+    var right_w: int = inner_w - left_w;
+    var left_box: str = render_tile_box([bor]t0, pct0, left_w, h, th);
+
+    var t1: TreeTile = [cln]tm.tiles[1];
+    var pct1: int = .flt_to_int(((t1.value / tot) * 100.0) + 0.5);
+    var[mut] right_blk: str = "";
+    if (nt == 2) {
+        right_blk = render_tile_box([bor]t1, pct1, right_w, h, th);
+    } else {
+        var rem_tot: flt = libcolr::math::max_flt(0.01, tot - t0.value);
+        var top_h: int = libcolr::math::clamp_int(.flt_to_int(((t1.value / rem_tot) * .int_to_flt(h)) + 0.5), 3, h - 3);
+        var bot_h: int = h - top_h;
+        var top_r: str = render_tile_box([bor]t1, pct1, right_w, top_h, th);
+
+        // Split bottom-right across tiles 2..nt-1 horizontally
+        var[mut] bot_sum: flt = 0.0;
+        i = 2;
+        while (i < nt) { bot_sum = bot_sum + tm.tiles[i].value; i = i + 1; };
+        var[mut] bot_tiles: vec[str] = {};
+        var[mut] used_w: int = 0;
+        i = 2;
+        while (i < nt) {
+            var ti: TreeTile = [cln]tm.tiles[i];
+            var pci: int = .flt_to_int(((ti.value / tot) * 100.0) + 0.5);
+            var[mut] cw: int = right_w - used_w;
+            if (i < nt - 1) {
+                cw = libcolr::math::clamp_int(.flt_to_int(((ti.value / bot_sum) * .int_to_flt(right_w)) + 0.5), 7, right_w - used_w - ((nt - 1 - i) * 7));
+            };
+            bot_tiles.push(render_tile_box([bor]ti, pci, cw, bot_h, th));
+            used_w = used_w + cw;
+            i = i + 1;
+        };
+        right_blk = top_r + "\n" + box::join_horizontal(0, [bor]bot_tiles);
+    };
+
+    var pair: vec[str] = { left_box, right_blk };
+    var body: str = box::join_horizontal(0, [bor]pair);
+    var[mut] opts: box::FrameOpts = box::frame_opts();
+    opts.title = tm.title;
+    opts.width = tm.width;
+    opts.gradient_title = true;
+    opts.footer = std::fmt::int_to_str(nt) + " partitions • proportional area";
+    return box::frame(body, [bor]opts, th);
+};

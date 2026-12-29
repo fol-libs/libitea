@@ -1,0 +1,70 @@
+// Interactive star, dot, and diamond rating widget with keyboard control.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use event: loc = {"../event"};
+
+con[exp] STYLE_STARS: int = 0;
+con[exp] STYLE_DOTS: int = 1;
+con[exp] STYLE_DIAMONDS: int = 2;
+
+typ[exp] Rating: rec = {
+    label: str,
+    value: int,
+    max: int,
+    style: int,
+    focused: bol,
+};
+
+fun[exp] new(label: str, value: int, max_v: int): Rating = {
+    var m: int = .max(1, max_v);
+    return {
+        label = label,
+        value = libcolr::math::clamp_int(value, 0, m),
+        max = m,
+        style = STYLE_STARS,
+        focused = true,
+    };
+};
+
+fun[exp] update(r: Rating, ev: event::Event): Rating = {
+    if (not r.focused) { return r; };
+    var[mut] out: Rating = r;
+    if (event::is_left([bor]ev)) {
+        out.value = libcolr::math::clamp_int(out.value - 1, 0, out.max);
+    } else if (event::is_right([bor]ev)) {
+        out.value = libcolr::math::clamp_int(out.value + 1, 0, out.max);
+    } else if (event::is_home([bor]ev)) {
+        out.value = 0;
+    } else if (event::is_end([bor]ev)) {
+        out.value = out.max;
+    };
+    return out;
+};
+
+pro[exp] view(r[bor]: Rating, th[bor]: theme::Theme): str = {
+    var[mut] full_g: str = "★";
+    var[mut] empty_g: str = "☆";
+    if (r.style == STYLE_DOTS) { full_g = "●"; empty_g = "○"; }
+    else if (r.style == STYLE_DIAMONDS) { full_g = "◆"; empty_g = "◇"; };
+
+    var[mut] stars: str = "";
+    var[mut] i: int = 1;
+    while (i <= r.max) {
+        if (i > 1) { stars = stars + " "; };
+        if (i <= r.value) {
+            stars = stars + theme::paint_fg_bold(th, th.warn, full_g);
+        } else {
+            stars = stars + theme::paint_muted(th, empty_g);
+        };
+        i = i + 1;
+    };
+    var readout: str = theme::paint_muted(th, std::fmt::int_to_str(r.value) + "/" + std::fmt::int_to_str(r.max));
+    var[mut] pfx: str = "";
+    if (.len(r.label) > 0) {
+        if (r.focused) { pfx = theme::paint_accent(th, "▸ ") + theme::paint_text(th, r.label) + "  "; }
+        else { pfx = "  " + theme::paint_text(th, r.label) + "  "; };
+    };
+    return pfx + stars + "  " + readout;
+};

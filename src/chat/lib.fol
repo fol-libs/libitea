@@ -1,0 +1,115 @@
+// AI / conversation thread widget with left-rail user turns, assistant messages, thinking rails, and tool-call cards.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+
+con[exp] ROLE_USER: int = 0;
+con[exp] ROLE_ASSISTANT: int = 1;
+con[exp] ROLE_TOOL: int = 2;
+con[exp] ROLE_THINK: int = 3;
+
+typ[exp] Message: rec = {
+    role: int,
+    author: str,
+    meta: str,
+    body: str,
+    ok: bol,
+};
+
+typ[exp] ChatThread: rec = {
+    messages: vec[Message],
+    width: int,
+    streaming: bol,
+};
+
+fun[exp] user(author: str, time: str, body: str): Message = {
+    return { role = ROLE_USER, author = author, meta = time, body = body, ok = true };
+};
+
+fun[exp] assistant(model: str, time: str, body: str): Message = {
+    return { role = ROLE_ASSISTANT, author = model, meta = time, body = body, ok = true };
+};
+
+fun[exp] tool_call(tool_name: str, duration: str, summary: str, ok: bol): Message = {
+    return { role = ROLE_TOOL, author = tool_name, meta = duration, body = summary, ok = ok };
+};
+
+fun[exp] thinking(duration: str, thought: str): Message = {
+    return { role = ROLE_THINK, author = "Thought", meta = duration, body = thought, ok = true };
+};
+
+fun[exp] new(messages: vec[Message], width: int): ChatThread = {
+    return { messages = [mov]messages, width = .max(32, width), streaming = false };
+};
+
+pro[exp] view(ct[bor]: ChatThread, th[bor]: theme::Theme): str = {
+    var n: int = .len(ct.messages);
+    if (n == 0) { return theme::paint_muted(th, "(no messages)"); };
+    var w: int = .max(32, ct.width);
+    var body_w: int = .max(20, w - 4);
+    var[mut] out: str = "";
+    var[mut] i: int = 0;
+    while (i < n) {
+        var m: Message = [cln]ct.messages[i];
+        if (i > 0) { out = out + "\n"; };
+
+        if (m.role == ROLE_USER) {
+            var rail: str = theme::paint_accent(th, "┃");
+            var hdr: str = theme::paint_accent(th, "● " + m.author) + "  " + theme::paint_muted(th, m.meta);
+            out = out + rail + " " + hdr;
+            var wrapped: vec[str] = text::wrap(m.body, body_w);
+            var[mut] wi: int = 0;
+            while (wi < .len(wrapped)) {
+                out = out + "\n" + rail + " " + theme::paint_text(th, wrapped[wi]);
+                wi = wi + 1;
+            };
+        } else if (m.role == ROLE_THINK) {
+            var rail: str = theme::paint_border(th, "▎");
+            out = out + rail + " " + theme::paint_ghost(th, th.muted_fg, 65, "▸ " + m.author + " (" + m.meta + ")");
+            var wrapped: vec[str] = text::wrap(m.body, body_w);
+            var[mut] wi: int = 0;
+            while (wi < .len(wrapped)) {
+                out = out + "\n" + rail + " " + theme::paint_ghost(th, th.muted_fg, 58, wrapped[wi]);
+                wi = wi + 1;
+            };
+        } else if (m.role == ROLE_TOOL) {
+            var[mut] st_icon: str = "✓";
+            var[mut] st_col: libcolr::Color = th.ok;
+            if (not m.ok) { st_icon = "✗"; st_col = th.err; };
+            var left_t: str = "⚙ " + m.author;
+            var right_t: str = st_icon + " " + m.meta;
+            var inner_tw: int = .max(16, w - 4);
+            var gap: int = .max(1, inner_tw - text::width(left_t) - text::width(right_t) - 4);
+            var top_s: str = theme::paint_border(th, "╭─ ")
+            + theme::paint_secondary(th, left_t) + " "
+            + theme::paint_border(th, text::repeat("─", gap)) + " "
+            + theme::paint_fg_bold(th, st_col, right_t)
+            + theme::paint_border(th, " ─╮");
+            out = out + top_s;
+            if (.len(m.body) > 0) {
+                var fit_b: str = text::fit(m.body, inner_tw, text::ALIGN_LEFT);
+                out = out + "\n" + theme::paint_border(th, "│ ") + theme::paint_muted(th, fit_b) + theme::paint_border(th, " │");
+            };
+            out = out + "\n" + theme::paint_border(th, "╰" + text::repeat("─", inner_tw + 2) + "╯");
+        } else {
+            var hdr: str = theme::paint_fg_bold(th, th.secondary, "✦ ")
+            + theme::paint_bold(th, m.author) + "  " + theme::paint_muted(th, m.meta);
+            out = out + hdr;
+            var wrapped: vec[str] = text::wrap(m.body, body_w);
+            var[mut] wi: int = 0;
+            while (wi < .len(wrapped)) {
+                var[mut] ln: str = wrapped[wi];
+                if (ct.streaming and i == n - 1 and wi == .len(wrapped) - 1) {
+                    out = out + "\n  " + theme::paint_text(th, ln) + theme::paint_accent(th, "▌");
+                } else {
+                    out = out + "\n  " + theme::paint_text(th, ln);
+                };
+                wi = wi + 1;
+            };
+        };
+        i = i + 1;
+    };
+    return out;
+};

@@ -1,0 +1,160 @@
+// Interactive monthly calendar grid widget with today highlight, event dots, and navigation.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+use box: loc = {"../box"};
+use event: loc = {"../event"};
+
+typ[exp] Calendar: rec = {
+    year: int,
+    month: int,
+    selected_day: int,
+    today_day: int,
+    event_days: vec[int],
+    focused: bol,
+};
+
+fun is_leap(y: int): bol = {
+    return (y % 4 == 0 and y % 100 != 0) or (y % 400 == 0);
+};
+
+fun[exp] days_in_month(y: int, m: int): int = {
+    if (m == 2) {
+        if (is_leap(y)) { return 29; };
+        return 28;
+    };
+    if (m == 4 or m == 6 or m == 9 or m == 11) { return 30; };
+    return 31;
+};
+
+fun month_name(m: int): str = {
+    if (m == 1) { return "January"; };
+    if (m == 2) { return "February"; };
+    if (m == 3) { return "March"; };
+    if (m == 4) { return "April"; };
+    if (m == 5) { return "May"; };
+    if (m == 6) { return "June"; };
+    if (m == 7) { return "July"; };
+    if (m == 8) { return "August"; };
+    if (m == 9) { return "September"; };
+    if (m == 10) { return "October"; };
+    if (m == 11) { return "November"; };
+    return "December";
+};
+
+// Sakamoto weekday for day 1 of (y, m): 0=Mon .. 6=Sun.
+fun first_weekday_mon0(year: int, month: int): int = {
+    var[mut] y: int = year;
+    if (month < 3) { y = y - 1; };
+    var t_vals: vec[int] = { 0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4 };
+    var sun0: int = (y + (y / 4) - (y / 100) + (y / 400) + t_vals[libcolr::math::clamp_int(month - 1, 0, 11)] + 1) % 7;
+    return (sun0 + 6) % 7;
+};
+
+fun[exp] new(year: int, month: int, selected_day: int, today_day: int): Calendar = {
+    var m: int = libcolr::math::clamp_int(month, 1, 12);
+    var dim: int = days_in_month(year, m);
+    return {
+        year = year,
+        month = m,
+        selected_day = libcolr::math::clamp_int(selected_day, 1, dim),
+        today_day = today_day,
+        event_days = {},
+        focused = true,
+    };
+};
+
+fun[exp] with_events(cal: Calendar, days: vec[int]): Calendar = {
+    var[mut] out: Calendar = cal;
+    out.event_days = [mov]days;
+    return out;
+};
+
+fun has_event(cal[bor]: Calendar, day: int): bol = {
+    var[mut] i: int = 0;
+    while (i < .len(cal.event_days)) {
+        if (cal.event_days[i] == day) { return true; };
+        i = i + 1;
+    };
+    return false;
+};
+
+fun[exp] update(cal: Calendar, ev: event::Event): Calendar = {
+    if (not cal.focused) { return cal; };
+    var[mut] out: Calendar = cal;
+    var dim: int = days_in_month(out.year, out.month);
+    if (event::is_left([bor]ev)) {
+        out.selected_day = libcolr::math::clamp_int(out.selected_day - 1, 1, dim);
+    } else if (event::is_right([bor]ev)) {
+        out.selected_day = libcolr::math::clamp_int(out.selected_day + 1, 1, dim);
+    } else if (event::is_up([bor]ev)) {
+        out.selected_day = libcolr::math::clamp_int(out.selected_day - 7, 1, dim);
+    } else if (event::is_down([bor]ev)) {
+        out.selected_day = libcolr::math::clamp_int(out.selected_day + 7, 1, dim);
+    } else if (event::is_pgup([bor]ev)) {
+        out.month = out.month - 1;
+        if (out.month < 1) { out.month = 12; out.year = out.year - 1; };
+        out.selected_day = libcolr::math::clamp_int(out.selected_day, 1, days_in_month(out.year, out.month));
+    } else if (event::is_pgdn([bor]ev)) {
+        out.month = out.month + 1;
+        if (out.month > 12) { out.month = 1; out.year = out.year + 1; };
+        out.selected_day = libcolr::math::clamp_int(out.selected_day, 1, days_in_month(out.year, out.month));
+    };
+    return out;
+};
+
+pro[exp] view(cal[bor]: Calendar, th[bor]: theme::Theme): str = {
+    var dim: int = days_in_month(cal.year, cal.month);
+    var start_wd: int = first_weekday_mon0(cal.year, cal.month);
+    var hdr_txt: str = "◀  " + month_name(cal.month) + " " + std::fmt::int_to_str(cal.year) + "  ▶";
+    var grid_w: int = 27;
+
+    var[mut] out: str = theme::paint_title(th, text::center(hdr_txt, grid_w))
+    + "\n" + theme::paint_muted(th, "Mo  Tu  We  Th  Fr  Sa  Su ");
+
+    var[mut] row: str = text::repeat("    ", start_wd);
+    var[mut] wd: int = start_wd;
+    var[mut] d: int = 1;
+    while (d <= dim) {
+        var num: str = text::pad_left(std::fmt::int_to_str(d), 2);
+        var ev_mark: bol = has_event(cal, d);
+        var[mut] suffix: str = " ";
+        if (ev_mark) { suffix = "·"; };
+        var is_sel: bol = d == cal.selected_day;
+        var is_today: bol = d == cal.today_day;
+        var is_wknd: bol = wd >= 5;
+
+        var[mut] gap: str = " ";
+        if (wd == 6) { gap = ""; };
+        var[mut] cell_s: str = "";
+        if (is_sel) {
+            cell_s = theme::paint_accent_solid(th, num + suffix) + gap;
+        } else if (is_today) {
+            var tod_st: libcolr::Style = th.accent_style.underline();
+            cell_s = theme::paint(th, [bor]tod_st, num) + theme::paint_fg(th, th.ok, suffix) + gap;
+        } else if (is_wknd) {
+            cell_s = theme::paint_muted(th, num) + theme::paint_fg(th, th.secondary, suffix) + gap;
+        } else {
+            cell_s = theme::paint_text(th, num) + theme::paint_fg(th, th.secondary, suffix) + gap;
+        };
+        row = row + cell_s;
+        wd = wd + 1;
+        if (wd == 7) {
+            out = out + "\n" + row;
+            row = "";
+            wd = 0;
+        };
+        d = d + 1;
+    };
+    if (wd > 0) {
+        out = out + "\n" + row;
+    };
+
+    var[mut] opts: box::FrameOpts = box::frame_opts();
+    opts.width = grid_w + 4;
+    opts.focused = cal.focused;
+    opts.footer = "· event";
+    return box::frame(out, [bor]opts, th);
+};

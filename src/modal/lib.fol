@@ -1,0 +1,102 @@
+// Modal confirm dialog widget with title, wrapped message, and keyboard-focusable buttons.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+use box: loc = {"../box"};
+use button: loc = {"../button"};
+use event: loc = {"../event"};
+
+con[exp] STATE_PENDING: int = 0;
+con[exp] STATE_CONFIRMED: int = 1;
+con[exp] STATE_CANCELLED: int = 2;
+
+typ[exp] Modal: rec = {
+    title: str,
+    message: str,
+    confirm_label: str,
+    cancel_label: str,
+    danger: bol,
+    focus_confirm: bol,
+    state: int,
+    width: int,
+};
+
+fun[exp] confirm(title: str, message: str): Modal = {
+    return {
+        title = title,
+        message = message,
+        confirm_label = "Confirm",
+        cancel_label = "Cancel",
+        danger = false,
+        focus_confirm = true,
+        state = STATE_PENDING,
+        width = 46,
+    };
+};
+
+fun[exp] with_danger(m: Modal, d: bol): Modal = {
+    var[mut] out: Modal = m;
+    out.danger = d;
+    return out;
+};
+
+fun[exp] with_labels(m: Modal, ok_lbl: str, cancel_lbl: str): Modal = {
+    var[mut] out: Modal = m;
+    out.confirm_label = ok_lbl;
+    out.cancel_label = cancel_lbl;
+    return out;
+};
+
+fun[exp] update(m: Modal, ev: event::Event): Modal = {
+    if (m.state != STATE_PENDING) { return m; };
+    var[mut] out: Modal = m;
+    if (event::is_esc([bor]ev)) {
+        out.state = STATE_CANCELLED;
+        return out;
+    };
+    if (event::is_left([bor]ev) or event::is_right([bor]ev) or event::is_tab([bor]ev) or event::is_backtab([bor]ev)) {
+        out.focus_confirm = not out.focus_confirm;
+        return out;
+    };
+    if (event::is_enter([bor]ev) or event::is_space([bor]ev)) {
+        if (out.focus_confirm) { out.state = STATE_CONFIRMED; }
+        else { out.state = STATE_CANCELLED; };
+    };
+    return out;
+};
+
+pro[exp] view(m[bor]: Modal, th[bor]: theme::Theme): str = {
+    var body_w: int = .max(20, m.width - 4);
+    var wrapped: vec[str] = text::wrap(m.message, body_w);
+    var[mut] lines: vec[str] = {};
+    var[mut] i: int = 0;
+    while (i < .len(wrapped)) {
+        lines.push(theme::paint_text(th, wrapped[i]));
+        i = i + 1;
+    };
+    lines.push("");
+
+    var[mut] ok_btn: button::Button = button::new(m.confirm_label);
+    if (m.danger) { ok_btn = button::with_variant(ok_btn, button::VARIANT_DANGER); }
+    else { ok_btn = button::with_variant(ok_btn, button::VARIANT_PRIMARY); };
+    ok_btn = button::set_focused(ok_btn, m.focus_confirm);
+
+    var[mut] cancel_btn: button::Button = button::with_variant(button::new(m.cancel_label), button::VARIANT_OUTLINE);
+    cancel_btn = button::set_focused(cancel_btn, not m.focus_confirm);
+
+    var btn_row: str = button::view([bor]ok_btn, th) + "  " + button::view([bor]cancel_btn, th);
+    lines.push(text::center(btn_row, body_w));
+
+    var[mut] opts: box::FrameOpts = box::frame_opts();
+    opts.title = m.title;
+    opts.width = m.width;
+    opts.pad_x = 1;
+    opts.pad_y = 1;
+    opts.focused = true;
+    opts.gradient_title = not m.danger;
+    opts.shadow = true;
+    opts.footer = "Tab switch • Enter select • Esc cancel";
+    return box::frame(text::join_lines([bor]lines), [bor]opts, th);
+};

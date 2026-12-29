@@ -1,0 +1,80 @@
+// Floating which-key shortcut cheatsheet overlay with tactile keycap atoms and +group drill-downs.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+use box: loc = {"../box"};
+
+typ[exp] KeyChord: rec = {
+    key: str,
+    label: str,
+    is_group: bol,
+};
+
+typ[exp] WhichKey: rec = {
+    prefix_path: str,
+    chords: vec[KeyChord],
+    columns: int,
+    width: int,
+};
+
+fun[exp] chord(key: str, label: str): KeyChord = {
+    return { key = key, label = label, is_group = false };
+};
+
+fun[exp] group(key: str, label: str): KeyChord = {
+    return { key = key, label = "+" + label + " ›", is_group = true };
+};
+
+fun[exp] new(prefix_path: str, chords: vec[KeyChord]): WhichKey = {
+    return { prefix_path = prefix_path, chords = [mov]chords, columns = 3, width = 64 };
+};
+
+// Standalone tactile keycap atom for inline shortcut hints.
+pro[exp] kbd(key: str, th[bor]: theme::Theme): str = {
+    return theme::paint_toned_pill(th, 4, 34, 218, libcolr::TONE_MODE_OKLCH, key);
+};
+
+pro[exp] view(wk[bor]: WhichKey, th[bor]: theme::Theme): str = {
+    var n: int = .len(wk.chords);
+    if (n == 0) { return theme::paint_muted(th, "(no bindings)"); };
+    var cols: int = .max(1, wk.columns);
+    var inner_w: int = .max(30, wk.width - 4);
+    var col_w: int = .max(12, (inner_w - ((cols - 1) * 2)) / cols);
+    var rows: int = (n + cols - 1) / cols;
+
+    var[mut] out: str = "";
+    var[mut] r: int = 0;
+    while (r < rows) {
+        if (r > 0) { out = out + "\n"; };
+        var[mut] c: int = 0;
+        while (c < cols) {
+            var idx: int = (c * rows) + r;
+            if (c > 0) { out = out + "  "; };
+            if (idx < n) {
+                var kc: KeyChord = [cln]wk.chords[idx];
+                var cap: str = theme::paint_toned_pill(th, 6, 34, 218, libcolr::TONE_MODE_OKLCH, kc.key);
+                var lbl_max: int = .max(4, col_w - text::width(cap) - 1);
+                var fit_l: str = text::fit(kc.label, lbl_max, text::ALIGN_LEFT);
+                var lbl_s: str = theme::paint_text(th, fit_l);
+                var[mut] cell: str = cap + " " + lbl_s;
+                if (kc.is_group) {
+                    cell = theme::paint_toned_pill(th, 5, 34, 218, libcolr::TONE_MODE_OKLCH, kc.key) + " " + theme::paint_accent(th, fit_l);
+                };
+                out = out + cell;
+            } else {
+                out = out + text::repeat(" ", col_w);
+            };
+            c = c + 1;
+        };
+        r = r + 1;
+    };
+
+    var[mut] opts: box::FrameOpts = box::frame_opts();
+    opts.title = "Shortcuts · " + wk.prefix_path;
+    opts.width = wk.width;
+    opts.gradient_title = true;
+    opts.footer = "Esc back • BS parent prefix";
+    return box::frame(out, [bor]opts, th);
+};

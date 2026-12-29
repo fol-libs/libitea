@@ -1,0 +1,140 @@
+// 2D OKLCH contribution grid and density matrix heatmap widget.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+use box: loc = {"../box"};
+
+typ[exp] Heatmap: rec = {
+    title: str,
+    rows_labels: vec[str],
+    col_header: str,
+    grid: vec[vec[flt]],
+    use_heat: bol,
+    show_legend: bol,
+    width: int,
+};
+
+fun[exp] new(title: str, grid: vec[vec[flt]]): Heatmap = {
+    return {
+        title = title,
+        rows_labels = {},
+        col_header = "",
+        grid = [mov]grid,
+        use_heat = false,
+        show_legend = true,
+        width = 0,
+    };
+};
+
+fun[exp] with_row_labels(hm: Heatmap, labels: vec[str]): Heatmap = {
+    var[mut] out: Heatmap = hm;
+    out.rows_labels = [mov]labels;
+    return out;
+};
+
+fun[exp] with_col_header(hm: Heatmap, hdr: str): Heatmap = {
+    var[mut] out: Heatmap = hm;
+    out.col_header = hdr;
+    return out;
+};
+
+fun shade_for(norm: flt): str = {
+    if (norm <= 0.05) { return "·"; };
+    if (norm < 0.30) { return "░"; };
+    if (norm < 0.60) { return "▒"; };
+    if (norm < 0.85) { return "▓"; };
+    return "█";
+};
+
+fun cell_color(norm: flt, use_heat: bol, th[bor]: theme::Theme): libcolr::Color = {
+    if (norm <= 0.05) {
+        if (libcolr::color_is_default([bor]th.panel_bg)) { return th.muted_fg; };
+        return libcolr::color_mix_in(th.panel_bg, th.border_fg, 0.35, libcolr::MIX_OKLAB, libcolr::channel::HUE_SHORTER);
+    };
+    if (use_heat) {
+        return libcolr::gradient_sample([bor]th.grad_heat, norm);
+    };
+    if (libcolr::color_is_default([bor]th.panel_bg)) {
+        return libcolr::gradient_sample([bor]th.grad_cool, norm);
+    };
+    var base: libcolr::Color = libcolr::color_mix_in(th.panel_bg, th.ok, 0.25, libcolr::MIX_OKLAB, libcolr::channel::HUE_SHORTER);
+    return libcolr::color_mix_in(base, th.ok, norm, libcolr::MIX_OKLCH, libcolr::channel::HUE_SHORTER);
+};
+
+pro[exp] view(hm[bor]: Heatmap, th[bor]: theme::Theme): str = {
+    var nr: int = .len(hm.grid);
+    if (nr == 0) { return theme::paint_muted(th, "(empty heatmap)"); };
+
+    var[mut] max_v: flt = 0.000001;
+    var[mut] r: int = 0;
+    while (r < nr) {
+        var[mut] c: int = 0;
+        while (c < .len(hm.grid[r])) {
+            if (hm.grid[r][c] > max_v) { max_v = hm.grid[r][c]; };
+            c = c + 1;
+        };
+        r = r + 1;
+    };
+
+    var[mut] lbl_w: int = 0;
+    var[mut] li: int = 0;
+    while (li < .len(hm.rows_labels)) {
+        var w: int = text::width(hm.rows_labels[li]);
+        if (w > lbl_w) { lbl_w = w; };
+        li = li + 1;
+    };
+    if (lbl_w > 0) { lbl_w = lbl_w + 1; };
+
+    var use_rgb: bol = th.policy.enabled and th.policy.profile != libcolr::PROFILE_NONE and not libcolr::color_is_default([bor]th.panel_bg);
+    var[mut] lines: vec[str] = {};
+    if (.len(hm.col_header) > 0) {
+        lines.push(text::repeat(" ", lbl_w) + theme::paint_muted(th, hm.col_header));
+    };
+
+    r = 0;
+    while (r < nr) {
+        var[mut] row_s: str = "";
+        if (lbl_w > 0) {
+            var[mut] ltxt: str = "";
+            if (r < .len(hm.rows_labels)) { ltxt = hm.rows_labels[r]; };
+            row_s = theme::paint_muted(th, text::pad_right(ltxt, lbl_w));
+        };
+        var[mut] c: int = 0;
+        while (c < .len(hm.grid[r])) {
+            if (c > 0) { row_s = row_s + " "; };
+            var norm: flt = libcolr::math::clamp01(hm.grid[r][c] / max_v);
+            var col: libcolr::Color = cell_color(norm, hm.use_heat, th);
+            if (use_rgb) {
+                row_s = row_s + theme::paint_fg(th, col, "■");
+            } else {
+                row_s = row_s + theme::paint_fg(th, col, shade_for(norm));
+            };
+            c = c + 1;
+        };
+        lines.push(row_s);
+        r = r + 1;
+    };
+
+    if (hm.show_legend) {
+        var[mut] leg: str = theme::paint_muted(th, "Less ");
+        var levels: vec[flt] = { 0.0, 0.25, 0.5, 0.75, 1.0 };
+        var[mut] k: int = 0;
+        while (k < .len(levels)) {
+            if (k > 0) { leg = leg + " "; };
+            var col: libcolr::Color = cell_color(levels[k], hm.use_heat, th);
+            if (use_rgb) { leg = leg + theme::paint_fg(th, col, "■"); }
+            else { leg = leg + theme::paint_fg(th, col, shade_for(levels[k])); };
+            k = k + 1;
+        };
+        leg = leg + theme::paint_muted(th, " More");
+        lines.push(leg);
+    };
+
+    var[mut] opts: box::FrameOpts = box::frame_opts();
+    opts.title = hm.title;
+    opts.width = hm.width;
+    opts.gradient_title = true;
+    return box::frame(text::join_lines([bor]lines), [bor]opts, th);
+};

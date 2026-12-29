@@ -1,0 +1,219 @@
+// Real-time audio FFT spectrum analyzer (cava), dual-channel ballistic VU meter (vumz), and Braille oscilloscope (scope-tui).
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+use box: loc = {"../box"};
+
+typ[exp] Spectrum: rec = {
+    title: str,
+    bands: vec[flt],
+    peaks: vec[flt],
+    height: int,
+    bar_w: int,
+};
+
+typ[exp] VuMeter: rec = {
+    title: str,
+    left_db: flt,
+    right_db: flt,
+    peak_l: flt,
+    peak_r: flt,
+    width: int,
+};
+
+typ[exp] Oscilloscope: rec = {
+    title: str,
+    samples: vec[flt],
+    width: int,
+    height: int,
+};
+
+fun[exp] new_spectrum(title: str, bands: vec[flt], peaks: vec[flt]): Spectrum = {
+    return { title = title, bands = [mov]bands, peaks = [mov]peaks, height = 7, bar_w = 2 };
+};
+
+fun[exp] new_vu(title: str, left_db: flt, right_db: flt, peak_l: flt, peak_r: flt): VuMeter = {
+    return { title = title, left_db = left_db, right_db = right_db, peak_l = peak_l, peak_r = peak_r, width = 44 };
+};
+
+fun[exp] new_scope(title: str, samples: vec[flt]): Oscilloscope = {
+    return { title = title, samples = [mov]samples, width = 38, height = 6 };
+};
+
+fun v_block(eighths: int): str = {
+    if (eighths <= 0) { return " "; };
+    if (eighths == 1) { return "▁"; };
+    if (eighths == 2) { return "▂"; };
+    if (eighths == 3) { return "▃"; };
+    if (eighths == 4) { return "▄"; };
+    if (eighths == 5) { return "▅"; };
+    if (eighths == 6) { return "▆"; };
+    if (eighths == 7) { return "▇"; };
+    return "█";
+};
+
+pro[exp] view_spectrum(sp[bor]: Spectrum, th[bor]: theme::Theme): str = {
+    var nb: int = .len(sp.bands);
+    if (nb == 0) { return theme::paint_muted(th, "(no bands)"); };
+    var ch: int = .max(4, sp.height);
+    var bw: int = .max(1, sp.bar_w);
+
+    var[mut] out: str = "";
+    var[mut] r: int = ch - 1;
+    while (r >= 0) {
+        var row_t: flt = .int_to_flt(r) / .int_to_flt(.max(1, ch - 1));
+        var col: libcolr::Color = libcolr::gradient_sample([bor]th.grad_heat, row_t);
+        var[mut] line: str = "";
+        var[mut] i: int = 0;
+        while (i < nb) {
+            if (i > 0) { line = line + " "; };
+            var v: flt = libcolr::math::clamp01(sp.bands[i]);
+            var pk: flt = v;
+            var[mut] peak_v: flt = pk;
+            if (i < .len(sp.peaks)) { peak_v = libcolr::math::clamp01(sp.peaks[i]); };
+            var total_e: int = .flt_to_int((v * .int_to_flt(ch * 8)) + 0.5);
+            var cell_e: int = libcolr::math::clamp_int(total_e - (r * 8), 0, 8);
+            var pk_row: int = libcolr::math::clamp_int(.flt_to_int((peak_v * .int_to_flt(ch - 1)) + 0.5), 0, ch - 1);
+
+            if (cell_e > 0) {
+                line = line + theme::paint_fg(th, col, text::repeat(v_block(cell_e), bw));
+            } else if (r == pk_row and peak_v > 0.05) {
+                line = line + theme::paint_fg_bold(th, th.fg, text::repeat("▔", bw));
+            } else {
+                line = line + text::repeat(" ", bw);
+            };
+            i = i + 1;
+        };
+        if (r < ch - 1) { out = out + "\n"; };
+        out = out + line;
+        r = r - 1;
+    };
+
+    var[mut] opts: box::FrameOpts = box::frame_opts();
+    opts.title = sp.title;
+    opts.gradient_title = true;
+    opts.footer = "60Hz ─── 1kHz ─── 16kHz • ▔ peak";
+    return box::frame(out, [bor]opts, th);
+};
+
+pro vu_bar(lbl: str, val: flt, pk: flt, w: int, th[bor]: theme::Theme): str = {
+    var v: flt = libcolr::math::clamp01(val);
+    var p: flt = libcolr::math::clamp01(pk);
+    var fill: int = libcolr::math::clamp_int(.flt_to_int((v * .int_to_flt(w)) + 0.5), 0, w);
+    var p_idx: int = libcolr::math::clamp_int(.flt_to_int((p * .int_to_flt(w - 1)) + 0.5), 0, w - 1);
+    var[mut] bar: str = "";
+    var[mut] i: int = 0;
+    while (i < w) {
+        var t: flt = .int_to_flt(i) / .int_to_flt(.max(1, w - 1));
+        var c: libcolr::Color = libcolr::gradient_sample([bor]th.grad_heat, t);
+        if (i < fill) {
+            bar = bar + theme::paint_fg(th, c, "▰");
+        } else if (i == p_idx and p > 0.05) {
+            bar = bar + theme::paint_fg_bold(th, th.err, "▮");
+        } else {
+            bar = bar + theme::paint_border(th, "▱");
+        };
+        i = i + 1;
+    };
+    var clip_s: str = theme::paint_border(th, "○");
+    var[mut] cp: str = clip_s;
+    if (p >= 0.94) { cp = theme::paint_fg_bold(th, th.err, "●"); };
+    return theme::paint_bold(th, lbl) + " " + bar + " " + cp;
+};
+
+pro[exp] view_vu(vu[bor]: VuMeter, th[bor]: theme::Theme): str = {
+    var bw: int = .max(16, vu.width - 10);
+    var body: str = vu_bar("L", vu.left_db, vu.peak_l, bw, th)
+    + "\n" + vu_bar("R", vu.right_db, vu.peak_r, bw, th)
+    + "\n" + theme::paint_muted(th, "  -48dB" + text::repeat(" ", .max(1, (bw / 2) - 7)) + "-12dB" + text::repeat(" ", .max(1, bw - (bw / 2) - 8)) + "0dB +3");
+    var[mut] opts: box::FrameOpts = box::frame_opts();
+    opts.title = vu.title;
+    opts.width = vu.width;
+    opts.gradient_title = true;
+    return box::frame(body, [bor]opts, th);
+};
+
+fun o_braille_bit(sx: int, sy: int): int = {
+    if (sx == 0) {
+        if (sy == 0) { return 0x01; };
+        if (sy == 1) { return 0x02; };
+        if (sy == 2) { return 0x04; };
+        return 0x40;
+    };
+    if (sy == 0) { return 0x08; };
+    if (sy == 1) { return 0x10; };
+    if (sy == 2) { return 0x20; };
+    return 0x80;
+};
+
+fun o_braille_ch(mask: int): str = {
+    if (mask <= 0) { return " "; };
+    var cp: int = 0x2800 + .bit_and(mask, 0xFF);
+    var bs: vec[u8] = {
+        libcolr::math::to_u8(0xE0 + .shr(cp, 12)),
+        libcolr::math::to_u8(0x80 + .bit_and(.shr(cp, 6), 0x3F)),
+        libcolr::math::to_u8(0x80 + .bit_and(cp, 0x3F)),
+    };
+    return .str_from_bytes(bs);
+};
+
+pro[exp] view_scope(sc[bor]: Oscilloscope, th[bor]: theme::Theme): str = {
+    var ns: int = .len(sc.samples);
+    if (ns < 2) { return theme::paint_muted(th, "(no signal)"); };
+    var cw: int = .max(16, sc.width - 4);
+    var ch: int = .max(4, sc.height);
+    var pw: int = cw * 2;
+    var ph: int = ch * 4;
+
+    var[mut] masks: vec[int] = {};
+    var[mut] ci: int = 0;
+    while (ci < cw * ch) { masks.push(0); ci = ci + 1; };
+
+    var[mut] prev_y: int = ph / 2;
+    var[mut] px: int = 0;
+    while (px < pw) {
+        var si: int = libcolr::math::clamp_int((px * (ns - 1)) / .max(1, pw - 1), 0, ns - 1);
+        var v: flt = libcolr::math::clamp_flt(sc.samples[si], 0.0 - 1.0, 1.0);
+        var py: int = libcolr::math::clamp_int(.flt_to_int((((1.0 - v) * 0.5) * .int_to_flt(ph - 1)) + 0.5), 0, ph - 1);
+        var y_lo: int = .min(prev_y, py);
+        var y_hi: int = .max(prev_y, py);
+        if (px == 0) { y_lo = py; y_hi = py; };
+        var[mut] yy: int = y_lo;
+        while (yy <= y_hi) {
+            var idx: int = ((yy / 4) * cw) + (px / 2);
+            masks[idx] = .bit_or(masks[idx], o_braille_bit(px % 2, yy % 4));
+            yy = yy + 1;
+        };
+        prev_y = py;
+        px = px + 1;
+    };
+
+    var[mut] out: str = "";
+    var[mut] r: int = 0;
+    while (r < ch) {
+        if (r > 0) { out = out + "\n"; };
+        var[mut] c: int = 0;
+        while (c < cw) {
+            var m: int = masks[(r * cw) + c];
+            if (m == 0) {
+                if (r == ch / 2) { out = out + theme::paint_border(th, "┄"); }
+                else { out = out + " "; };
+            } else {
+                var t: flt = .int_to_flt(c) / .int_to_flt(.max(1, cw - 1));
+                var col: libcolr::Color = libcolr::gradient_sample([bor]th.grad_cool, t);
+                out = out + theme::paint_fg_bold(th, col, o_braille_ch(m));
+            };
+            c = c + 1;
+        };
+        r = r + 1;
+    };
+
+    var[mut] opts: box::FrameOpts = box::frame_opts();
+    opts.title = sc.title;
+    opts.width = sc.width;
+    opts.gradient_title = true;
+    opts.footer = "Braille 2×4 • zero-cross trigger";
+    return box::frame(out, [bor]opts, th);
+};

@@ -1,0 +1,147 @@
+// hexyl-style semantic hex dump & binary inspector viewer with synced cursor highlight.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+use box: loc = {"../box"};
+
+typ[exp] HexDump: rec = {
+    title: str,
+    bytes: vec[int],
+    base_offset: int,
+    cursor: int,
+    max_rows: int,
+};
+
+fun[exp] from_str(title: str, data: str): HexDump = {
+    var[mut] bs: vec[int] = {};
+    var[mut] i: int = 0;
+    while (i < .len(data)) {
+        bs.push(std::strn::byte_at(data, i));
+        i = i + 1;
+    };
+    return { title = title, bytes = [mov]bs, base_offset = 0, cursor = 0, max_rows = 8 };
+};
+
+fun[exp] new(title: str, bytes: vec[int]): HexDump = {
+    return { title = title, bytes = [mov]bytes, base_offset = 0, cursor = 0, max_rows = 8 };
+};
+
+fun hex_digit(n: int): str = {
+    var v: int = n % 16;
+    if (v == 0) { return "0"; };
+    if (v == 1) { return "1"; };
+    if (v == 2) { return "2"; };
+    if (v == 3) { return "3"; };
+    if (v == 4) { return "4"; };
+    if (v == 5) { return "5"; };
+    if (v == 6) { return "6"; };
+    if (v == 7) { return "7"; };
+    if (v == 8) { return "8"; };
+    if (v == 9) { return "9"; };
+    if (v == 10) { return "a"; };
+    if (v == 11) { return "b"; };
+    if (v == 12) { return "c"; };
+    if (v == 13) { return "d"; };
+    if (v == 14) { return "e"; };
+    return "f";
+};
+
+fun fmt_hex2(b: int): str = {
+    var v: int = ((b % 256) + 256) % 256;
+    return hex_digit(v / 16) + hex_digit(v % 16);
+};
+
+fun fmt_hex8(n: int): str = {
+    var[mut] v: int = .max(0, n);
+    var[mut] out: str = "";
+    var[mut] i: int = 0;
+    while (i < 8) {
+        out = hex_digit(v % 16) + out;
+        v = v / 16;
+        i = i + 1;
+    };
+    return out;
+};
+
+fun byte_color(b: int, th[bor]: theme::Theme): libcolr::Color = {
+    if (b == 0) { return th.muted_fg; };
+    if (b == 9 or b == 10 or b == 13 or b == 32) { return th.ok; };
+    if (b >= 33 and b <= 126) { return th.info; };
+    if (b >= 128) { return th.warn; };
+    return th.secondary;
+};
+
+fun ascii_glyph(b: int): str = {
+    if (b == 0) { return "·"; };
+    if (b == 10) { return "↵"; };
+    if (b == 9) { return "→"; };
+    if (b == 32) { return "_"; };
+    if (b >= 33 and b <= 126) {
+        var bs: vec[u8] = { libcolr::math::to_u8(b) };
+        return .str_from_bytes(bs);
+    };
+    if (b >= 128) { return "×"; };
+    return "•";
+};
+
+pro[exp] view(hd[bor]: HexDump, th[bor]: theme::Theme): str = {
+    var nb: int = .len(hd.bytes);
+    if (nb == 0) { return theme::paint_muted(th, "(empty buffer)"); };
+    var total_rows: int = (nb + 15) / 16;
+    var show_rows: int = .min(total_rows, .max(1, hd.max_rows));
+
+    var[mut] out: str = theme::paint_muted(th, "Offset   ")
+    + theme::paint_border(th, "│ ")
+    + theme::paint_muted(th, "00 01 02 03 04 05 06 07 ┊ 08 09 0a 0b 0c 0d 0e 0f ")
+    + theme::paint_border(th, "│ ")
+    + theme::paint_muted(th, "ASCII");
+    out = out + "\n" + theme::paint_border(th, "─────────┼───────────────────────────────────────────────────┼──────────────────");
+
+    var[mut] r: int = 0;
+    while (r < show_rows) {
+        var row_off: int = hd.base_offset + (r * 16);
+        var[mut] hex_p: str = "";
+        var[mut] asc_p: str = "";
+        var[mut] c: int = 0;
+        while (c < 16) {
+            if (c == 8) {
+                hex_p = hex_p + theme::paint_border(th, "┊ ");
+                asc_p = asc_p + theme::paint_border(th, "┊");
+            };
+            var idx: int = (r * 16) + c;
+            if (idx < nb) {
+                var bv: int = hd.bytes[idx];
+                var col: libcolr::Color = byte_color(bv, th);
+                var h2: str = fmt_hex2(bv);
+                var ag: str = ascii_glyph(bv);
+                if (idx == hd.cursor) {
+                    hex_p = hex_p + theme::paint_accent_solid(th, h2) + " ";
+                    asc_p = asc_p + theme::paint_accent_solid(th, ag);
+                } else {
+                    hex_p = hex_p + theme::paint_fg(th, col, h2) + " ";
+                    asc_p = asc_p + theme::paint_fg(th, col, ag);
+                };
+            } else {
+                hex_p = hex_p + "   ";
+                asc_p = asc_p + " ";
+            };
+            c = c + 1;
+        };
+        out = out + "\n"
+        + theme::paint_muted(th, fmt_hex8(row_off) + " ")
+        + theme::paint_border(th, "│ ")
+        + hex_p
+        + theme::paint_border(th, "│ ")
+        + asc_p;
+        r = r + 1;
+    };
+
+    var cur_i: int = libcolr::math::clamp_int(hd.cursor, 0, nb - 1);
+    var cur_b: int = hd.bytes[cur_i];
+    var[mut] opts: box::FrameOpts = box::frame_opts();
+    opts.title = hd.title;
+    opts.footer = "off 0x" + fmt_hex8(hd.base_offset + cur_i) + " • u8=" + std::fmt::int_to_str(cur_b) + " (0x" + fmt_hex2(cur_b) + ") • " + std::fmt::int_to_str(nb) + " B";
+    return box::frame(out, [bor]opts, th);
+};

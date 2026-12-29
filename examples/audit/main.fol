@@ -1,0 +1,1120 @@
+// Per-widget visual audit sheet renderer for headless screenshot inspection (LIBITEA_SHEET=1..7).
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use libitea: loc = {"../../src"};
+
+pro sheet_1(th[bor]: libitea::theme::Theme): non = {
+    var bt: libitea::bigtext::BigText = libitea::bigtext::new("LIBITEA");
+    std::io::echo_str(libitea::bigtext::view([bor]bt, th));
+    std::io::echo_str("");
+
+    var sb_l: vec[libitea::statusbar::BarItem] = {
+        libitea::statusbar::item("NORMAL", libitea::badge::TONE_ACCENT, true),
+        libitea::statusbar::item("main", libitea::badge::TONE_SECONDARY, false),
+    };
+    var sb_c: vec[libitea::statusbar::BarItem] = {
+        libitea::statusbar::item("libitea/src/lib.fol", libitea::badge::TONE_NEUTRAL, false),
+    };
+    var sb_r: vec[libitea::statusbar::BarItem] = {
+        libitea::statusbar::item("49 widgets", libitea::badge::TONE_OK, true),
+        libitea::statusbar::item("UTF-8", libitea::badge::TONE_INFO, false),
+    };
+    var sb: libitea::statusbar::StatusBar = libitea::statusbar::new([mov]sb_l, [mov]sb_c, [mov]sb_r, 84);
+    std::io::echo_str(libitea::statusbar::view([bor]sb, th));
+    std::io::echo_str("");
+
+    std::io::echo_str(libitea::box::divider("Badges, Spinners, Progress & Tabs", 84, th));
+    std::io::echo_str(
+        libitea::badge::solid("OKLCH", libitea::badge::TONE_ACCENT, th)
+        + " " + libitea::badge::soft("OSC 44xxx", libitea::badge::TONE_SECONDARY, th)
+        + " " + libitea::badge::outline("v0.7.0", libitea::badge::TONE_INFO, th)
+        + " " + libitea::badge::keycap("Ctrl+K", th)
+        + "  " + libitea::badge::status_dot("Healthy", libitea::badge::TONE_OK, th)
+        + "  " + libitea::badge::status_dot("Degraded", libitea::badge::TONE_WARN, th)
+        + "  " + libitea::badge::status_dot("Down", libitea::badge::TONE_ERR, th)
+    );
+    std::io::echo_str("");
+
+    var sp1: libitea::spinner::Spinner = libitea::spinner::tick(libitea::spinner::with_label(libitea::spinner::new(libitea::spinner::DOTS), "Dots"));
+    var sp2: libitea::spinner::Spinner = libitea::spinner::tick(libitea::spinner::with_label(libitea::spinner::new(libitea::spinner::ARC), "Arc"));
+    var sp3: libitea::spinner::Spinner = libitea::spinner::tick(libitea::spinner::with_label(libitea::spinner::new(libitea::spinner::MOON), "Moon"));
+    var sp4: libitea::spinner::Spinner = libitea::spinner::tick(libitea::spinner::with_label(libitea::spinner::new(libitea::spinner::BARS), "Bars"));
+    var sp5: libitea::spinner::Spinner = libitea::spinner::tick(libitea::spinner::with_label(libitea::spinner::new(libitea::spinner::METER), "Meter"));
+    std::io::echo_str(
+        libitea::spinner::view([bor]sp1, th) + "   "
+        + libitea::spinner::view([bor]sp2, th) + "   "
+        + libitea::spinner::view([bor]sp3, th) + "   "
+        + libitea::spinner::view([bor]sp4, th) + "   "
+        + libitea::spinner::view([bor]sp5, th)
+    );
+    std::io::echo_str("");
+
+    var p1: libitea::progress::Progress = libitea::progress::with_label(libitea::progress::set_percent(libitea::progress::new(36), 0.42), "Compile ");
+    var p2: libitea::progress::Progress = libitea::progress::with_heat(libitea::progress::with_label(libitea::progress::set_percent(libitea::progress::new(36), 0.87), "Thermal "), true);
+    var p3: libitea::progress::Progress = libitea::progress::tick(libitea::progress::tick(libitea::progress::with_indeterminate(libitea::progress::with_label(libitea::progress::new(36), "Syncing "), true)));
+    std::io::echo_str(libitea::progress::view([bor]p1, th));
+    std::io::echo_str(libitea::progress::view([bor]p2, th));
+    std::io::echo_str(libitea::progress::view([bor]p3, th));
+    std::io::echo_str("");
+
+    var ti1: vec[libitea::tabs::TabItem] = { libitea::tabs::tab("Overview"), libitea::tabs::tab_badged("Widgets", "49"), libitea::tabs::tab("Themes") };
+    var t_ul: libitea::tabs::Tabs = libitea::tabs::set_active(libitea::tabs::new([mov]ti1), 1);
+    var ti2: vec[libitea::tabs::TabItem] = { libitea::tabs::tab("Overview"), libitea::tabs::tab_badged("Widgets", "49"), libitea::tabs::tab("Themes") };
+    var[mut] t_pl: libitea::tabs::Tabs = libitea::tabs::set_active(libitea::tabs::new([mov]ti2), 1);
+    t_pl.style = libitea::tabs::STYLE_PILLS;
+    var ti3: vec[libitea::tabs::TabItem] = { libitea::tabs::tab("Overview"), libitea::tabs::tab_badged("Widgets", "49"), libitea::tabs::tab("Themes") };
+    var[mut] t_bx: libitea::tabs::Tabs = libitea::tabs::set_active(libitea::tabs::new([mov]ti3), 1);
+    t_bx.style = libitea::tabs::STYLE_BOXED;
+    std::io::echo_str(libitea::tabs::view([bor]t_ul, th));
+    std::io::echo_str("");
+    std::io::echo_str(libitea::tabs::view([bor]t_pl, th));
+    std::io::echo_str("");
+    std::io::echo_str(libitea::tabs::view([bor]t_bx, th));
+    return;
+};
+
+pro sheet_2(th[bor]: libitea::theme::Theme): non = {
+    std::io::echo_str(libitea::box::divider("Lists, Palette, Viewport, FilePicker & Paginator", 92, th));
+    var l_items: vec[libitea::list::ListItem] = {
+        libitea::list::item_badged("libcolr", "Color science & OSC 44xxx", "v0.1.0"),
+        libitea::list::item_badged("libftui", "Layout & terminal engine", "v0.1.0"),
+        libitea::list::item_badged("libitea", "Pure-FOL ANSI widgets", "v0.7.0"),
+        libitea::list::item_badged("libluna", "Lua 5.4 VM & evaluator", "v0.8.0"),
+    };
+    var[mut] lst: libitea::list::List = libitea::list::new("fol-libs Catalog", [mov]l_items);
+    lst.width = 44;
+    lst.per_page = 3;
+    lst.cursor = 1;
+
+    var cmds: vec[libitea::palette::CommandItem] = {
+        libitea::palette::command("t.dark", "Switch to Dark Theme", "Theme", "Ctrl+D"),
+        libitea::palette::command("t.seed", "Generate OKLCH Seed", "Theme", "Ctrl+S"),
+        libitea::palette::command("f.open", "Open Workspace File", "File", "Ctrl+O"),
+        libitea::palette::command("v.dash", "Open Dashboard View", "View", "Ctrl+3"),
+    };
+    var[mut] pal: libitea::palette::Palette = libitea::palette::new("Command Palette", [mov]cmds);
+    pal.width = 46;
+    pal = libitea::palette::update(pal, libitea::event::char_ev("th"));
+
+    var top_pair: vec[str] = { libitea::list::view([bor]lst, th), libitea::palette::view([bor]pal, th) };
+    std::io::echo_str(libitea::box::join_horizontal(2, [bor]top_pair));
+    std::io::echo_str("");
+
+    var[mut] vp: libitea::viewport::Viewport = libitea::viewport::set_content(
+        libitea::viewport::new(44, 5),
+        "libitea renders pure ANSI strings\nZero coupling to terminal engines\nFull WCAG & APCA contrast checks\nSmooth 1/8th sub-cell progress bars\nUnicode Braille 2x4 plotting engine\nOSC 44105 dynamic OKLCH tones\nOSC 8 clickable terminal hyperlinks"
+    );
+    vp.title = "Release Notes";
+    vp.show_line_numbers = true;
+    vp = libitea::viewport::scroll_to(vp, 1);
+
+    var entries: vec[str] = { ".git/", "src/", "examples/", "test/", "build.fol", "flake.nix", "README.md" };
+    var[mut] fp: libitea::filepicker::FilePicker = libitea::filepicker::from_entries("~/fol_libraries/libitea", [mov]entries);
+    fp.width = 46;
+    fp.height = 5;
+    fp.cursor = 2;
+
+    var bot_pair: vec[str] = { libitea::viewport::view([bor]vp, th), libitea::filepicker::view([bor]fp, th) };
+    std::io::echo_str(libitea::box::join_horizontal(2, [bor]bot_pair));
+    std::io::echo_str("");
+
+    var pg1: libitea::paginator::Paginator = libitea::paginator::set_page(libitea::paginator::new(60, 10), 2);
+    var[mut] pg2: libitea::paginator::Paginator = libitea::paginator::set_page(libitea::paginator::new(60, 10), 2);
+    pg2.style = libitea::paginator::STYLE_ARABIC;
+    var[mut] pg3: libitea::paginator::Paginator = libitea::paginator::set_page(libitea::paginator::new(140, 10), 6);
+    pg3.style = libitea::paginator::STYLE_PILLS;
+    std::io::echo_str(
+        "Dots: " + libitea::paginator::view([bor]pg1, th)
+        + "     Arabic: " + libitea::paginator::view([bor]pg2, th)
+        + "     Pills: " + libitea::paginator::view([bor]pg3, th)
+    );
+    return;
+};
+
+pro sheet_3(th[bor]: libitea::theme::Theme): non = {
+    std::io::echo_str(libitea::box::divider("Forms: Input, TextArea, Checkbox, Radio, Toggle, Rating, Dropdown, Slider, Buttons, Modal", 96, th));
+    var inp: libitea::input::TextInput = libitea::input::with_suggestion(libitea::input::set_value(libitea::input::new("package"), "libi"), "libitea");
+    var[mut] warn_inp: libitea::input::TextInput = libitea::input::set_validation(libitea::input::set_value(libitea::input::new("tag"), "v0.7-rc"), libitea::input::VAL_WARN, "Prerelease tag");
+    warn_inp.focused = false;
+    var[mut] err_inp: libitea::input::TextInput = libitea::input::set_validation(libitea::input::set_value(libitea::input::new("email"), "bad-email"), libitea::input::VAL_ERR, "Missing '@'");
+    err_inp.focused = false;
+    var[mut] pwd_inp: libitea::input::TextInput = libitea::input::with_password(libitea::input::set_value(libitea::input::new("token"), "secret42"), true);
+    pwd_inp.focused = false;
+
+    var[mut] ta: libitea::textarea::TextArea = libitea::textarea::set_value(
+        libitea::textarea::new(42, 4),
+        "pro[] main(): int = {\n    return 0;\n};"
+    );
+    ta.title = "Snippet Editor";
+
+    var col_l: str = libitea::input::view([bor]inp, th)
+    + "\n" + libitea::input::view([bor]warn_inp, th)
+    + "\n" + libitea::input::view([bor]err_inp, th)
+    + "\n" + libitea::input::view([bor]pwd_inp, th)
+    + "\n\n" + libitea::textarea::view([bor]ta, th);
+
+    var cbs: vec[str] = { "OKLCH Gradients", "OSC 44105 Tones", "OSC 8 Links" };
+    var[mut] cg: libitea::checkbox::CheckboxGroup = libitea::checkbox::group_new("Features", [mov]cbs);
+    cg = libitea::checkbox::group_update(cg, libitea::event::key(libitea::event::KEY_SPACE));
+    var r_opts: vec[libitea::radio::RadioOption] = {
+        libitea::radio::option("OKLCH", "Uniform perceptual hue"),
+        libitea::radio::option("OKLab", "Smooth lightness blend"),
+    };
+    var rg: libitea::radio::RadioGroup = libitea::radio::new("Color Space", [mov]r_opts);
+    var[mut] tg1: libitea::toggle::Toggle = libitea::toggle::new("Translucent glass (OSC 44101)", true);
+    tg1.focused = true;
+    var tg2: libitea::toggle::Toggle = libitea::toggle::new("Strict NO_COLOR mode", false);
+    var rt1: libitea::rating::Rating = libitea::rating::new("Quality", 4, 5);
+    var[mut] rt2: libitea::rating::Rating = libitea::rating::new("Speed  ", 5, 5);
+    rt2.style = libitea::rating::STYLE_DIAMONDS;
+    rt2.focused = false;
+    var[mut] sl: libitea::slider::Slider = libitea::slider::new("Opacity", 0.0, 100.0, 5.0, 75.0);
+    sl.unit = "%";
+
+    var col_r: str = libitea::checkbox::group_view([bor]cg, th)
+    + "\n\n" + libitea::radio::view([bor]rg, th)
+    + "\n\n" + libitea::toggle::view([bor]tg1, th)
+    + "\n" + libitea::toggle::view([bor]tg2, th)
+    + "\n\n" + libitea::rating::view([bor]rt1, th)
+    + "\n" + libitea::rating::view([bor]rt2, th)
+    + "\n\n" + libitea::slider::view([bor]sl, th);
+
+    var top_p: vec[str] = { col_l, col_r };
+    std::io::echo_str(libitea::box::join_horizontal(4, [bor]top_p));
+    std::io::echo_str("");
+
+    var sel_opts: vec[str] = { "fol-libs/libcolr", "fol-libs/libftui", "fol-libs/libitea" };
+    var[mut] dd: libitea::dropdown::Select = libitea::dropdown::new("Dependency", [mov]sel_opts);
+    dd = libitea::dropdown::update(dd, libitea::event::key(libitea::event::KEY_ENTER));
+    dd = libitea::dropdown::update(dd, libitea::event::key(libitea::event::KEY_DOWN));
+
+    var mod: libitea::modal::Modal = libitea::modal::with_labels(
+        libitea::modal::confirm("Publish v0.7.0?", "Tag and release all 49 widgets?"),
+        "Publish",
+        "Cancel"
+    );
+    var b1: libitea::button::Button = libitea::button::set_focused(libitea::button::with_icon(libitea::button::new("Save"), "✓"), true);
+    var b2: libitea::button::Button = libitea::button::with_variant(libitea::button::new("Outline"), libitea::button::VARIANT_OUTLINE);
+    var b3: libitea::button::Button = libitea::button::with_variant(libitea::button::new("Danger"), libitea::button::VARIANT_DANGER);
+    var b4: libitea::button::Button = libitea::button::with_variant(libitea::button::new("Ghost"), libitea::button::VARIANT_GHOST);
+
+    var bot_p: vec[str] = {
+        libitea::dropdown::view([bor]dd, th) + "\n\n" + libitea::button::view([bor]b1, th) + " " + libitea::button::view([bor]b2, th) + "\n\n" + libitea::button::view([bor]b3, th) + " " + libitea::button::view([bor]b4, th),
+        libitea::modal::view([bor]mod, th),
+    };
+    std::io::echo_str(libitea::box::join_horizontal(4, [bor]bot_p));
+    return;
+};
+
+pro sheet_4(th[bor]: libitea::theme::Theme): non = {
+    std::io::echo_str(libitea::box::divider("Data Visualization: KPI, Braille LinePlot, Donut, Stacked Meter, Heatmap, BarChart, Gauges", 98, th));
+    var sp1: vec[flt] = { 112.0, 118.0, 124.0, 119.0, 132.0, 141.0, 138.0, 148.0, 152.0, 161.0 };
+    var sp2: vec[flt] = { 24.0, 22.0, 25.0, 19.0, 18.0, 16.0, 17.0, 15.0, 14.0, 12.4 };
+    var sp3: vec[flt] = { 99.8, 99.9, 99.9, 99.95, 99.98, 99.97, 99.99, 99.99, 99.99, 99.99 };
+    var k1: libitea::kpi::Kpi = libitea::kpi::with_caption(libitea::kpi::with_spark(libitea::kpi::new("Requests / sec", "16.1k", "+14.2%", libitea::kpi::TREND_UP), [mov]sp1), "vs 14.1k yesterday");
+    var k2: libitea::kpi::Kpi = libitea::kpi::with_good_up(libitea::kpi::with_caption(libitea::kpi::with_spark(libitea::kpi::new("p95 Latency", "12.4 ms", "-18.4%", libitea::kpi::TREND_DOWN), [mov]sp2), "target < 20 ms"), false);
+    var k3: libitea::kpi::Kpi = libitea::kpi::with_caption(libitea::kpi::with_spark(libitea::kpi::new("Availability", "99.99%", "0.00%", libitea::kpi::TREND_FLAT), [mov]sp3), "30-day rolling SLA");
+    var kpi_row: vec[str] = { libitea::kpi::view([bor]k1, th), libitea::kpi::view([bor]k2, th), libitea::kpi::view([bor]k3, th) };
+    std::io::echo_str(libitea::box::join_horizontal(2, [bor]kpi_row));
+    std::io::echo_str("");
+
+    var s_cpu: vec[flt] = { 18.0, 24.0, 32.0, 28.0, 44.0, 58.0, 52.0, 67.0, 74.0, 62.0, 49.0, 55.0, 68.0, 72.0, 64.0 };
+    var s_mem: vec[flt] = { 42.0, 44.0, 46.0, 45.0, 49.0, 53.0, 55.0, 58.0, 60.0, 61.0, 59.0, 62.0, 65.0, 64.0, 66.0 };
+    var lp_s: vec[libitea::lineplot::Series] = {
+        libitea::lineplot::series("CPU %", [mov]s_cpu),
+        libitea::lineplot::series("Mem %", [mov]s_mem),
+    };
+    var[mut] lp: libitea::lineplot::LinePlot = libitea::lineplot::new("Braille Telemetry", [mov]lp_s);
+    lp.width = 50;
+    lp.height = 7;
+    lp.unit = "%";
+
+    var dw: vec[libitea::donut::Wedge] = {
+        libitea::donut::wedge("Widgets", 49.0),
+        libitea::donut::wedge("Tests", 24.0),
+        libitea::donut::wedge("Examples", 18.0),
+        libitea::donut::wedge("Core", 9.0),
+    };
+    var[mut] dn: libitea::donut::Donut = libitea::donut::new("Codebase Mix", [mov]dw);
+    dn.radius = 4;
+    dn.center_label = "49";
+
+    var mid_row: vec[str] = { libitea::lineplot::view([bor]lp, th), libitea::donut::view([bor]dn, th) };
+    std::io::echo_str(libitea::box::join_horizontal(2, [bor]mid_row));
+    std::io::echo_str("");
+
+    var ms: vec[libitea::meter::Slice] = {
+        libitea::meter::slice("Heap", 42.0),
+        libitea::meter::slice("Cache", 28.0),
+        libitea::meter::slice("Buffers", 18.0),
+        libitea::meter::slice("Free", 12.0),
+    };
+    var[mut] mt: libitea::meter::Meter = libitea::meter::new("Memory Allocation", [mov]ms, 48);
+    mt.unit = " GB";
+
+    var hm_grid: vec[vec[flt]] = {
+        { 0.0, 2.0, 4.0, 1.0, 3.0, 5.0, 2.0, 0.0, 4.0, 5.0, 3.0, 2.0 },
+        { 1.0, 3.0, 5.0, 4.0, 2.0, 1.0, 0.0, 3.0, 5.0, 4.0, 2.0, 4.0 },
+        { 2.0, 0.0, 1.0, 3.0, 5.0, 4.0, 3.0, 2.0, 1.0, 3.0, 5.0, 5.0 },
+        { 0.0, 1.0, 2.0, 2.0, 1.0, 3.0, 4.0, 5.0, 3.0, 2.0, 1.0, 3.0 },
+    };
+    var hm_lbls: vec[str] = { "Mon", "Wed", "Fri", "Sun" };
+    var hm: libitea::heatmap::Heatmap = libitea::heatmap::with_col_header(
+        libitea::heatmap::with_row_labels(libitea::heatmap::new("Commit Activity", [mov]hm_grid), [mov]hm_lbls),
+        "J   F   M   A   M   J"
+    );
+
+    var bc_bars: vec[libitea::barchart::Bar] = {
+        libitea::barchart::bar("colr", 94.0),
+        libitea::barchart::bar("ftui", 88.0),
+        libitea::barchart::bar("itea", 91.0),
+        libitea::barchart::bar("luna", 82.0),
+    };
+    var[mut] bc_v: libitea::barchart::BarChart = libitea::barchart::new("Vertical Bars", [mov]bc_bars);
+    bc_v.horizontal = false;
+    bc_v.height = 5;
+    bc_v.width = 28;
+
+    var bot_row: vec[str] = { libitea::meter::view([bor]mt, th) + "\n\n" + libitea::heatmap::view([bor]hm, th), libitea::barchart::view([bor]bc_v, th) };
+    std::io::echo_str(libitea::box::join_horizontal(3, [bor]bot_row));
+    return;
+};
+
+pro sheet_5(th[bor]: libitea::theme::Theme): non = {
+    std::io::echo_str(libitea::box::divider("Workflow: Breadcrumb, Stepper, Accordion, Timeline, Kanban & Calendar", 98, th));
+    var bc_items: vec[str] = { "fol-libs", "libitea", "src", "widgets", "kanban" };
+    var[mut] bc: libitea::breadcrumb::Breadcrumb = libitea::breadcrumb::new([mov]bc_items);
+    bc.pill_leaf = true;
+    std::io::echo_str(libitea::breadcrumb::view([bor]bc, th));
+    std::io::echo_str("");
+
+    var st_titles: vec[str] = { "Research", "Fix Bugs", "Add Widgets", "Screenshot Audit", "Release" };
+    var stp: libitea::stepper::Stepper = libitea::stepper::new([mov]st_titles, 3);
+    std::io::echo_str(libitea::stepper::view([bor]stp, th));
+    std::io::echo_str("");
+
+    var acc_secs: vec[libitea::accordion::Section] = {
+        libitea::accordion::section("Color Science (libcolr)", "OKLCH · APCA", "Perceptual gradients, WCAG AA contrast enforcement, and OSC 44xxx tones.", true),
+        libitea::accordion::section("Layout Independence", "0 ftui deps", "libitea/src never imports libftui — pure ANSI strings composable anywhere.", false),
+        libitea::accordion::section("Headless Verification", "term +screenshot", "Every widget is visually audited one by one at 2x HiDPI.", false),
+    };
+    var[mut] acc: libitea::accordion::Accordion = libitea::accordion::new([mov]acc_secs);
+    acc.width = 48;
+
+    var tl_evs: vec[libitea::timeline::TimelineEvent] = {
+        libitea::timeline::item("14:02", "Fixed 30 widgets", "ANSI resets, zebra, glyphs", "done", libitea::timeline::STATUS_DONE),
+        libitea::timeline::item("14:18", "Added 19 widgets", "Braille, diff, codeview", "done", libitea::timeline::STATUS_DONE),
+        libitea::timeline::item("14:25", "Visual audit", "HiDPI screenshot pass", "live", libitea::timeline::STATUS_ACTIVE),
+        libitea::timeline::item("14:30", "Tag v0.7.0", "Publish to fol-libs", "next", libitea::timeline::STATUS_PENDING),
+    };
+    var[mut] tl: libitea::timeline::Timeline = libitea::timeline::new("Release Pipeline", [mov]tl_evs);
+    tl.width = 48;
+
+    var mid_p: vec[str] = { libitea::accordion::view([bor]acc, th), libitea::timeline::view([bor]tl, th) };
+    std::io::echo_str(libitea::box::join_horizontal(4, [bor]mid_p));
+    std::io::echo_str("");
+
+    var kc1: vec[libitea::kanban::KanbanCard] = {
+        libitea::kanban::card("#12", "Braille plots", "viz", libitea::kanban::PRIO_HIGH),
+        libitea::kanban::card("#15", "OSC 8 links", "ux", libitea::kanban::PRIO_LOW),
+    };
+    var kc2: vec[libitea::kanban::KanbanCard] = {
+        libitea::kanban::card("#18", "HiDPI audit", "qa", libitea::kanban::PRIO_MED),
+    };
+    var kc3: vec[libitea::kanban::KanbanCard] = {
+        libitea::kanban::card("#09", "Track bg fix", "fix", libitea::kanban::PRIO_HIGH),
+    };
+    var kcols: vec[libitea::kanban::KanbanColumn] = {
+        libitea::kanban::column("Backlog", [mov]kc1),
+        libitea::kanban::column("In Review", [mov]kc2),
+        libitea::kanban::column("Shipped", [mov]kc3),
+    };
+    var[mut] kb: libitea::kanban::Kanban = libitea::kanban::new([mov]kcols);
+    kb.col_width = 21;
+
+    var cal_evs: vec[int] = { 4, 12, 19, 29 };
+    var cal: libitea::calendar::Calendar = libitea::calendar::with_events(libitea::calendar::new(2026, 12, 29, 29), [mov]cal_evs);
+
+    var bot_p: vec[str] = { libitea::kanban::view([bor]kb, th), libitea::calendar::view([bor]cal, th) };
+    std::io::echo_str(libitea::box::join_horizontal(3, [bor]bot_p));
+    return;
+};
+
+pro sheet_6(th[bor]: libitea::theme::Theme): non = {
+    std::io::echo_str(libitea::box::divider("DevTools: DiffView, CodeView, LogView, Skeleton, KV Inspector, Table, Tree, Alert & Toast", 98, th));
+    var d_lines: vec[libitea::diff::DiffLine] = {
+        libitea::diff::hunk("@@ -92,4 +92,5 @@ pro view(p, th)"),
+        libitea::diff::ctx(92, 92, "var use_track: bol = th.policy.enabled;"),
+        libitea::diff::del(93, "bar = bar + paint_fg(th, c, partial_block(rem));"),
+        libitea::diff::add(93, "var st: Style = style_fg_bg(c, track_bg);"),
+        libitea::diff::add(94, "bar = bar + paint(th, [bor]st, partial_block(rem));"),
+        libitea::diff::ctx(94, 95, "return out + bar;"),
+    };
+    var[mut] dv: libitea::diff::DiffView = libitea::diff::new("src/progress/lib.fol", [mov]d_lines);
+    dv.width = 50;
+
+    var code_src: str = "// Pure-FOL widget renderer\npro[exp] view(th[bor]: Theme): str = {\n    var pct: flt = 0.85;\n    return paint_accent(th, \"ok\");\n};";
+    var[mut] cv: libitea::codeview::CodeView = libitea::codeview::with_diagnostic(
+        libitea::codeview::new("src/demo.fol", "FOL", code_src),
+        3,
+        "unused variable 'pct'"
+    );
+    cv.active_line = 2;
+    cv.width = 46;
+
+    var top_p: vec[str] = { libitea::diff::view([bor]dv, th), libitea::codeview::view([bor]cv, th) };
+    std::io::echo_str(libitea::box::join_horizontal(2, [bor]top_p));
+    std::io::echo_str("");
+
+    var logs: vec[libitea::logview::LogEntry] = {
+        libitea::logview::entry("14:22:01", libitea::logview::LVL_DEBUG, "theme", "derived OKLCH harmonies", "contrast=7.4"),
+        libitea::logview::entry("14:22:02", libitea::logview::LVL_INFO, "renderer", "built 49 widgets", "ms=12"),
+        libitea::logview::entry("14:22:03", libitea::logview::LVL_WARN, "policy", "OSC 44105 fallback active", "mode=rgb"),
+        libitea::logview::entry("14:22:04", libitea::logview::LVL_ERR, "input", "validation failed", "field=email"),
+    };
+    var[mut] lv: libitea::logview::LogView = libitea::logview::new("Structured Logs", [mov]logs);
+    lv.width = 58;
+
+    var kv_rows: vec[libitea::kv::KvRow] = {
+        libitea::kv::row_toned("Package", "libitea v0.7.0", libitea::badge::TONE_ACCENT),
+        libitea::kv::row_toned("Widgets", "49 pure-FOL modules", libitea::badge::TONE_OK),
+        libitea::kv::row("Deps", "std + libcolr only"),
+        libitea::kv::row_link("Repo", "fol-libs/libitea", "https://github.com/fol-libs/libitea"),
+    };
+    var[mut] kv_c: libitea::kv::KvCard = libitea::kv::new("Package Inspector", [mov]kv_rows);
+    kv_c.width = 38;
+
+    var mid_p: vec[str] = { libitea::logview::view([bor]lv, th), libitea::kv::view([bor]kv_c, th) };
+    std::io::echo_str(libitea::box::join_horizontal(2, [bor]mid_p));
+    std::io::echo_str("");
+
+    var[mut] sk: libitea::skeleton::Skeleton = libitea::skeleton::with_avatar(libitea::skeleton::new(28, 3), true);
+    sk = libitea::skeleton::tick(libitea::skeleton::tick(libitea::skeleton::tick(sk)));
+    var sk_card: libitea::card::Card = libitea::card::with_width(libitea::card::new("Loading Skeleton", libitea::skeleton::view([bor]sk, th)), 32);
+
+    var[mut] al_b: libitea::alert::Alert = libitea::alert::new(libitea::alert::LEVEL_WARN, "Bordered Alert", "Clean single thick left bar with no duplicate walls.");
+    al_b.bordered = true;
+    al_b.width = 30;
+
+    var[mut] tst: libitea::toast::Toast = libitea::toast::tick(
+        libitea::toast::new(libitea::alert::LEVEL_OK, "Verified", "All 49 widgets ready.", 5000),
+        1500
+    );
+    tst.width = 32;
+
+    var bot_p: vec[str] = { libitea::card::view([bor]sk_card, th), libitea::alert::view([bor]al_b, th), libitea::toast::view([bor]tst, th) };
+    std::io::echo_str(libitea::box::join_horizontal(2, [bor]bot_p));
+    return;
+};
+
+pro sheet_7(th[bor]: libitea::theme::Theme): non = {
+    var[mut] smart_th: libitea::theme::Theme = [cln]th;
+    smart_th.policy = libitea::theme::policy_smart();
+    std::io::echo_str(libitea::box::divider("OSC 44105 Dynamic Tone Ramps, Color1..Color6 Gradients, Digits & OSC 44101 Glass", 98, [bor]smart_th));
+
+    var tr: libitea::toneramp::ToneRamp = libitea::toneramp::default_studio();
+    var clk: libitea::digits::Digits = libitea::digits::with_subtitle(
+        libitea::digits::with_tone_ansi(libitea::digits::new("01:42:08"), 6),
+        "OSC 44105 color6 tone clock"
+    );
+    var kpi_d: libitea::digits::Digits = libitea::digits::with_subtitle(
+        libitea::digits::with_tone_ansi(libitea::digits::new("99.4%"), 2),
+        "color2 emerald SLA"
+    );
+    var[mut] clk_opts: libitea::box::FrameOpts = libitea::box::frame_opts();
+    clk_opts.title = "Big Digits";
+    clk_opts.gradient_title = true;
+    clk_opts.gradient_border = true;
+    var right_col: str = libitea::box::frame(
+        libitea::digits::view([bor]clk, [bor]smart_th) + "\n\n" + libitea::digits::view([bor]kpi_d, [bor]smart_th),
+        [bor]clk_opts,
+        [bor]smart_th
+    );
+
+    var top_p: vec[str] = { libitea::toneramp::view([bor]tr, [bor]smart_th), right_col };
+    std::io::echo_str(libitea::box::join_horizontal(2, [bor]top_p));
+    std::io::echo_str("");
+
+    // Per-character OSC 44105 tone gradients & dual-ANSI tone gradients
+    var tg1: str = libitea::text::tone_gradient_text("color1 Crimson Flame -> Deep Wine (OSC 44105 OKLCH)", 1, 42, 188, libcolr::TONE_MODE_OKLCH, true, [bor]smart_th.policy);
+    var tg2: str = libitea::text::dual_tone_gradient("color4 Sapphire -> color6 Glacier Cyan (Dual-ANSI Tone Gradient)", 4, 6, 48, 86, libcolr::TONE_MODE_OKLCH, true, [bor]smart_th.policy);
+    var tg3: str = libitea::text::dual_tone_gradient("color5 Orchid -> color3 Solar Amber (Live Terminal-Adaptive)", 5, 3, 52, 92, libcolr::TONE_MODE_OKLCH, true, [bor]smart_th.policy);
+    std::io::echo_str(tg1);
+    std::io::echo_str(tg2);
+    std::io::echo_str(tg3);
+    std::io::echo_str("");
+
+    // OSC 44105 multi-color toned progress bars
+    var pb1: libitea::progress::Progress = libitea::progress::with_tone_ansi(libitea::progress::with_label(libitea::progress::set_percent(libitea::progress::new(34), 0.84), "color1 red  "), 1);
+    var pb2: libitea::progress::Progress = libitea::progress::with_tone_ansi(libitea::progress::with_label(libitea::progress::set_percent(libitea::progress::new(34), 0.72), "color2 green"), 2);
+    var pb3: libitea::progress::Progress = libitea::progress::with_tone_ansi(libitea::progress::with_label(libitea::progress::set_percent(libitea::progress::new(34), 0.61), "color4 blue "), 4);
+    var pb4: libitea::progress::Progress = libitea::progress::with_tone_ansi(libitea::progress::with_label(libitea::progress::set_percent(libitea::progress::new(34), 0.91), "color5 mag  "), 5);
+    var pb5: libitea::progress::Progress = libitea::progress::with_tone_ansi(libitea::progress::with_label(libitea::progress::set_percent(libitea::progress::new(34), 0.53), "color6 cyan "), 6);
+    var bars_blk: str = libitea::progress::view([bor]pb1, [bor]smart_th)
+    + "\n" + libitea::progress::view([bor]pb2, [bor]smart_th)
+    + "\n" + libitea::progress::view([bor]pb3, [bor]smart_th)
+    + "\n" + libitea::progress::view([bor]pb4, [bor]smart_th)
+    + "\n" + libitea::progress::view([bor]pb5, [bor]smart_th);
+
+    var c_acc: libcolr::Color = smart_th.accent;
+    var c_sec: libcolr::Color = smart_th.secondary;
+    var c_ok: libcolr::Color = smart_th.ok;
+    var c_inf: libcolr::Color = smart_th.info;
+    var glass_blk: str = libitea::theme::paint_glass_pill([bor]smart_th, c_acc, 25, "Glass 25%")
+    + " " + libitea::theme::paint_glass_pill([bor]smart_th, c_sec, 50, "Glass 50%")
+    + " " + libitea::theme::paint_glass_pill([bor]smart_th, c_ok, 85, "Glass 85%")
+    + "\n\n" + libitea::theme::paint_ghost([bor]smart_th, c_inf, 55, "Ghost 55% italic via OSC 44101")
+    + "\n" + libitea::theme::paint_toned_pill([bor]smart_th, 1, 40, 214, libcolr::TONE_MODE_OKLCH, "c1 Crimson")
+    + " " + libitea::theme::paint_toned_pill([bor]smart_th, 5, 42, 214, libcolr::TONE_MODE_OKLCH, "c5 Orchid")
+    + " " + libitea::theme::paint_toned_pill([bor]smart_th, 6, 40, 214, libcolr::TONE_MODE_OKLCH, "c6 Glacier");
+    var[mut] g_opts: libitea::box::FrameOpts = libitea::box::frame_opts();
+    g_opts.title = "OSC 44101 + 44105 Hero";
+    g_opts.width = 46;
+    g_opts.gradient_title = true;
+    g_opts.gradient_border = true;
+
+    var bot_p: vec[str] = { bars_blk, libitea::box::frame(glass_blk, [bor]g_opts, [bor]smart_th) };
+    std::io::echo_str(libitea::box::join_horizontal(3, [bor]bot_p));
+    return;
+};
+
+pro sheet_8(th[bor]: libitea::theme::Theme): non = {
+    std::io::echo_str(libitea::box::divider("Advanced Data Viz: FlameGraph, Gantt, Conversion Funnel, Braille Radar & Scatter", 104, th));
+    var fl0: vec[libitea::flamegraph::Span] = { libitea::flamegraph::span("main (100%)", 0.0, 1.0) };
+    var fl1: vec[libitea::flamegraph::Span] = {
+        libitea::flamegraph::span("parse_ast", 0.0, 0.56),
+        libitea::flamegraph::span_focused("emit_ir", 0.56, 0.34),
+        libitea::flamegraph::span("io", 0.90, 0.10),
+    };
+    var fl2: vec[libitea::flamegraph::Span] = {
+        libitea::flamegraph::span("lexer", 0.0, 0.24),
+        libitea::flamegraph::span("expr_parse", 0.24, 0.32),
+        libitea::flamegraph::span("lower", 0.56, 0.20),
+        libitea::flamegraph::span("opt_pass", 0.76, 0.14),
+    };
+    var fl_lvls: vec[vec[libitea::flamegraph::Span]] = { [mov]fl0, [mov]fl1, [mov]fl2 };
+    var[mut] fg: libitea::flamegraph::FlameGraph = libitea::flamegraph::new("CPU FlameGraph (Icicle)", [mov]fl_lvls);
+    fg.width = 52;
+
+    var g_tasks: vec[libitea::gantt::GanttTask] = {
+        libitea::gantt::task("Spec & API", 0, 5, 1.0, libitea::gantt::STATE_DONE),
+        libitea::gantt::task("Core Widgets", 4, 9, 0.75, libitea::gantt::STATE_ACTIVE),
+        libitea::gantt::milestone("v0.7 Freeze", 13, libitea::gantt::STATE_RISK),
+        libitea::gantt::task("Docs & Release", 13, 6, 0.15, libitea::gantt::STATE_QUEUED),
+    };
+    var[mut] gn: libitea::gantt::Gantt = libitea::gantt::new("Release Gantt", [mov]g_tasks, 20, 11);
+    gn.width = 50;
+
+    var top_p: vec[str] = { libitea::flamegraph::view([bor]fg, th), libitea::gantt::view([bor]gn, th) };
+    std::io::echo_str(libitea::box::join_horizontal(2, [bor]top_p));
+    std::io::echo_str("");
+
+    var fn_stgs: vec[libitea::funnel::Stage] = {
+        libitea::funnel::stage("Visitors", 10000.0),
+        libitea::funnel::stage("Sign-ups", 4600.0),
+        libitea::funnel::stage("Active", 2300.0),
+        libitea::funnel::stage("Pro Plan", 850.0),
+    };
+    var[mut] fn_w: libitea::funnel::Funnel = libitea::funnel::new("Conversion Funnel", [mov]fn_stgs);
+    fn_w.width = 52;
+
+    var sc_a: vec[libitea::scatter::Point] = {
+        libitea::scatter::pt(1.0, 14.0), libitea::scatter::pt(2.5, 22.0), libitea::scatter::pt(3.8, 35.0),
+        libitea::scatter::pt(5.2, 48.0), libitea::scatter::pt(6.9, 62.0), libitea::scatter::pt(8.4, 79.0),
+        libitea::scatter::pt(9.2, 85.0),
+    };
+    var sc_b: vec[libitea::scatter::Point] = {
+        libitea::scatter::pt(1.5, 58.0), libitea::scatter::pt(3.1, 49.0), libitea::scatter::pt(4.5, 42.0),
+        libitea::scatter::pt(6.0, 31.0), libitea::scatter::pt(7.7, 25.0), libitea::scatter::pt(9.0, 18.0),
+    };
+    var sc_s: vec[libitea::scatter::ScatterSeries] = {
+        libitea::scatter::series("Fast path", [mov]sc_a),
+        libitea::scatter::series("Fallback", [mov]sc_b),
+    };
+    var[mut] sc: libitea::scatter::Scatter = libitea::scatter::new("Braille Scatter Plot", [mov]sc_s);
+    sc.width = 50;
+    sc.height = 7;
+
+    var mid_p: vec[str] = { libitea::funnel::view([bor]fn_w, th), libitea::scatter::view([bor]sc, th) };
+    std::io::echo_str(libitea::box::join_horizontal(2, [bor]mid_p));
+    std::io::echo_str("");
+
+    var r_axes: vec[str] = { "Speed", "Safety", "Polish", "Colors", "Size", "DX" };
+    var rv1: vec[flt] = { 92.0, 96.0, 94.0, 98.0, 86.0, 91.0 };
+    var rv2: vec[flt] = { 65.0, 72.0, 58.0, 60.0, 78.0, 70.0 };
+    var rs: vec[libitea::radar::RadarSeries] = {
+        libitea::radar::series("libitea v0.7", [mov]rv1),
+        libitea::radar::series("Baseline", [mov]rv2),
+    };
+    var[mut] rd: libitea::radar::Radar = libitea::radar::new("Braille Polar Radar", [mov]r_axes, [mov]rs);
+    rd.radius = 4;
+    std::io::echo_str(libitea::radar::view([bor]rd, th));
+    return;
+};
+
+pro sheet_9(th[bor]: libitea::theme::Theme): non = {
+    std::io::echo_str(libitea::box::divider("AI Chat, HexDump, JSON Inspector, Git Commit Graph & DiffStat", 104, th));
+    var msgs: vec[libitea::chat::Message] = {
+        libitea::chat::user("You", "01:14", "Add OSC 44105 tone gradients and 16 new widgets."),
+        libitea::chat::thinking("1.8s", "Checking libcolr tone LUT and OSC 44101 glass opacity support..."),
+        libitea::chat::tool_call("oslo make verify", "42ms", "69 modules checked • 100 tests passing", true),
+        libitea::chat::assistant("Antigravity", "01:15", "Done! All 65 pure-FOL widgets built and verified."),
+    };
+    var[mut] ch: libitea::chat::ChatThread = libitea::chat::new([mov]msgs, 52);
+    ch.streaming = true;
+
+    var j_nodes: vec[libitea::jsonview::JsonNode] = {
+        libitea::jsonview::obj("libitea", "5 keys", 0, true),
+        libitea::jsonview::leaf("version", libitea::jsonview::TYPE_STR, "0.7.0", 1),
+        libitea::jsonview::leaf("widgets", libitea::jsonview::TYPE_NUM, "65", 1),
+        libitea::jsonview::leaf("osc44xxx", libitea::jsonview::TYPE_BOOL, "true", 1),
+        libitea::jsonview::arr("deps", "2 items", 1, false),
+        libitea::jsonview::leaf("legacy", libitea::jsonview::TYPE_NULL, "null", 1),
+    };
+    var[mut] jv: libitea::jsonview::JsonView = libitea::jsonview::new("JSON Inspector", [mov]j_nodes);
+    jv.width = 48;
+    jv.cursor = 2;
+
+    var top_p: vec[str] = { libitea::chat::view([bor]ch, th), libitea::jsonview::view([bor]jv, th) };
+    std::io::echo_str(libitea::box::join_horizontal(3, [bor]top_p));
+    std::io::echo_str("");
+
+    var hex_bs: vec[int] = {
+        0x7f, 0x45, 0x4c, 0x46, 0x02, 0x01, 0x01, 0x00, 0x4c, 0x49, 0x42, 0x49, 0x54, 0x45, 0x41, 0x0a,
+        0x4f, 0x53, 0x43, 0x20, 0x34, 0x34, 0x31, 0x30, 0x35, 0x00, 0xff, 0xfe, 0x09, 0x4f, 0x4b, 0x00,
+    };
+    var[mut] hd: libitea::hexdump::HexDump = libitea::hexdump::new("Binary / ELF Header HexDump", [mov]hex_bs);
+    hd.cursor = 10;
+    std::io::echo_str(libitea::hexdump::view([bor]hd, th));
+    std::io::echo_str("");
+
+    var g_commits: vec[libitea::gitgraph::CommitRow] = {
+        libitea::gitgraph::commit("◉  ", 0, "a91f4c2", "main", "feat: add 16 advanced widgets & OSC 44105", "2m"),
+        libitea::gitgraph::commit("├─╮", 1, "8e3c10b", "viz", "feat: Braille radar, scatter, flamegraph", "18m"),
+        libitea::gitgraph::commit("│ ●", 1, "5d02a8f", "", "feat: hexyl hexdump & jless jsonview", "42m"),
+        libitea::gitgraph::commit("├─╯", 0, "1c77e3d", "v0.7.0", "fix: visual polish across 30 core widgets", "1h"),
+    };
+    var[mut] gg: libitea::gitgraph::GitGraph = libitea::gitgraph::new_graph("Git Commit Graph", [mov]g_commits);
+    gg.width = 56;
+
+    var ds_files: vec[libitea::gitgraph::FileStat] = {
+        libitea::gitgraph::file_stat("src/toneramp/lib.fol", 118, 0),
+        libitea::gitgraph::file_stat("src/progress/lib.fol", 48, 22),
+        libitea::gitgraph::file_stat("src/box/lib.fol", 72, 19),
+        libitea::gitgraph::file_stat("src/theme/lib.fol", 96, 14),
+    };
+    var[mut] ds: libitea::gitgraph::DiffStat = libitea::gitgraph::new_diffstat("DiffStat Summary", [mov]ds_files);
+    ds.width = 46;
+
+    var bot_p: vec[str] = { libitea::gitgraph::view_graph([bor]gg, th), libitea::gitgraph::view_diffstat([bor]ds, th) };
+    std::io::echo_str(libitea::box::join_horizontal(2, [bor]bot_p));
+    return;
+};
+
+pro sheet_10(th[bor]: libitea::theme::Theme): non = {
+    std::io::echo_str(libitea::box::divider("Composites & Controls: Resource Monitor, Form Wizard, TagInput, SpinBox & ContextMenu", 104, th));
+    var h1: vec[flt] = { 22.0, 35.0, 48.0, 41.0, 62.0, 58.0, 74.0, 68.0 };
+    var h2: vec[flt] = { 12.0, 15.0, 14.0, 18.0, 22.0, 19.0, 24.0, 21.0 };
+    var h3: vec[flt] = { 4.0, 6.0, 5.0, 7.0, 6.0, 8.0, 5.0, 4.0 };
+    var procs: vec[libitea::monitor::ProcRow] = {
+        libitea::monitor::proc_row("fol-build", "RUN", 68.4, "412M", [mov]h1),
+        libitea::monitor::proc_row("term-gpu", "RUN", 21.2, "186M", [mov]h2),
+        libitea::monitor::proc_row("oslo-watch", "WAIT", 4.1, "28M", [mov]h3),
+    };
+    var[mut] mon: libitea::monitor::Monitor = libitea::monitor::new("System Resource Monitor", 44.0, 18.0, 9.0, [mov]procs);
+    mon.width = 62;
+
+    var m_items: vec[libitea::menu::MenuItem] = {
+        libitea::menu::action("✎", "Rename Widget", "F2"),
+        libitea::menu::action("⎘", "Duplicate", "Ctrl+D"),
+        libitea::menu::toggle_item("OSC 44105 Tones", true, "Alt+T"),
+        libitea::menu::submenu("◈", "Export Theme"),
+        libitea::menu::divider("Danger"),
+        libitea::menu::danger("✕", "Delete File", "Del"),
+    };
+    var[mut] cm: libitea::menu::ContextMenu = libitea::menu::new("Actions", [mov]m_items);
+    cm.cursor = 2;
+    cm.width = 34;
+
+    var top_p: vec[str] = { libitea::monitor::view([bor]mon, th), libitea::menu::view([bor]cm, th) };
+    std::io::echo_str(libitea::box::join_horizontal(3, [bor]top_p));
+    std::io::echo_str("");
+
+    var w_steps: vec[str] = { "Project", "Theme", "Publish" };
+    var w_fields: vec[libitea::wizard::WizardField] = {
+        libitea::wizard::field("Package Name", "fol-libs/libitea", "lowercase kebab or snake case", "", true),
+        libitea::wizard::field("Port", "99999", "", "Must be a valid port (1-65535)", false),
+    };
+    var[mut] wz: libitea::wizard::Wizard = libitea::wizard::new("Interactive Form Wizard", [mov]w_steps, 1, [mov]w_fields);
+    wz.width = 56;
+
+    var init_tags: vec[str] = { "fol", "oklch", "osc44105", "ansi", "widgets" };
+    var[mut] ti: libitea::taginput::TagInput = libitea::taginput::new("Tags", [mov]init_tags);
+    ti.width = 44;
+    ti.draft = "tui";
+
+    var sb1: libitea::spinbox::SpinBox = libitea::spinbox::with_unit(libitea::spinbox::new("Font Scale", 2, 1, 4, 1), "x");
+    var[mut] sb2: libitea::spinbox::SpinBox = libitea::spinbox::with_unit(libitea::spinbox::new("FPS", 60, 15, 120, 15), "Hz");
+    sb2.compact = true;
+
+    var right_col: str = libitea::taginput::view([bor]ti, th)
+    + "\n\n" + libitea::spinbox::view([bor]sb1, th)
+    + "\n\n" + libitea::spinbox::view([bor]sb2, th);
+
+    var bot_p: vec[str] = { libitea::wizard::view([bor]wz, th), right_col };
+    std::io::echo_str(libitea::box::join_horizontal(3, [bor]bot_p));
+    return;
+};
+
+pro sheet_11(th[bor]: libitea::theme::Theme): non = {
+    std::io::echo_str(libitea::banner::separator("48 SPINNERS CATALOG (echo + cli-spinners) & KINETIC LOADERS", "═", 106, th));
+
+    // 48 spinners in a clean 4-column x 12-row grid
+    var[mut] grid_s: str = "";
+    var[mut] row: int = 0;
+    while (row < 12) {
+        if (row > 0) { grid_s = grid_s + "\n"; };
+        var[mut] col: int = 0;
+        while (col < 4) {
+            var idx: int = (col * 12) + row;
+            var[mut] sp: libitea::spinner::Spinner = libitea::spinner::new(idx);
+            sp.frame = 3 + (row % 5);
+            if (col == 1) {
+                sp = libitea::spinner::with_tone_ansi(sp, (row % 6) + 1);
+            };
+            var g_s: str = libitea::spinner::view([bor]sp, th);
+            var g_w: int = libitea::text::width(g_s);
+            var nm: str = libitea::spinner::preset_name(idx);
+            var pad_g: int = .max(1, 11 - g_w);
+            var cell: str = g_s + libitea::text::repeat(" ", pad_g) + libitea::theme::paint_muted(th, libitea::text::fit(nm, 12, libitea::text::ALIGN_LEFT));
+            if (col > 0) { grid_s = grid_s + "  "; };
+            grid_s = grid_s + cell;
+            col = col + 1;
+        };
+        row = row + 1;
+    };
+    var[mut] g_opts: libitea::box::FrameOpts = libitea::box::frame_opts();
+    g_opts.title = "48 Spinner Presets (Core + bresilla/echo + Braille + Retro)";
+    g_opts.width = 106;
+    g_opts.gradient_title = true;
+    g_opts.footer = "OKLCH rainbow & OSC 44105 breathing tone modes • spinner::PRESET_COUNT = 48";
+    std::io::echo_str(libitea::box::frame(grid_s, [bor]g_opts, th));
+    std::io::echo_str("");
+
+    // Lifecycle states + 6 Multi-Cell Kinetic Loaders
+    var sp_done: libitea::spinner::Spinner = libitea::spinner::succeed(libitea::spinner::new(libitea::spinner::DOTS), "Compiled 74 modules (1.8s)");
+    var sp_warn: libitea::spinner::Spinner = libitea::spinner::warn_stop(libitea::spinner::new(libitea::spinner::AESTHETIC), "2 deprecated flags ignored");
+    var sp_fail: libitea::spinner::Spinner = libitea::spinner::fail(libitea::spinner::new(libitea::spinner::BINARY), "Remote registry timeout");
+    var[mut] l0: libitea::loader::Loader = libitea::loader::with_label(libitea::loader::new(libitea::loader::PULSE_WAVE, 14), "PulseWave (OKLCH)");
+    l0.frame = 4;
+    var[mut] l1: libitea::loader::Loader = libitea::loader::with_tone_ansi(libitea::loader::with_label(libitea::loader::new(libitea::loader::KNIGHT_RIDER, 14), "KnightRider (c1)"), 1);
+    l1.frame = 6;
+    var[mut] l2: libitea::loader::Loader = libitea::loader::with_tone_ansi(libitea::loader::with_label(libitea::loader::new(libitea::loader::BRAILLE_WAVE, 14), "BrailleWave (c6)"), 6);
+    l2.frame = 3;
+    var left_blk: str = libitea::spinner::view([bor]sp_done, th)
+    + "\n" + libitea::spinner::view([bor]sp_warn, th)
+    + "\n" + libitea::spinner::view([bor]sp_fail, th)
+    + "\n\n" + libitea::loader::view([bor]l0, th)
+    + "\n" + libitea::loader::view([bor]l1, th)
+    + "\n" + libitea::loader::view([bor]l2, th);
+    var[mut] lo1: libitea::box::FrameOpts = libitea::box::frame_opts();
+    lo1.title = "Spinner States & Wave Loaders";
+    lo1.width = 52;
+    lo1.gradient_title = true;
+
+    var[mut] l3: libitea::loader::Loader = libitea::loader::with_tone_ansi(libitea::loader::with_label(libitea::loader::new(libitea::loader::DNA_HELIX, 16), "DNA Helix (c6/c1)"), 6);
+    l3.frame = 2;
+    var[mut] l4: libitea::loader::Loader = libitea::loader::with_label(libitea::loader::new(libitea::loader::ORBIT_RINGS, 10), "OrbitRings");
+    l4.frame = 3;
+    var[mut] l5: libitea::loader::Loader = libitea::loader::with_label(libitea::loader::new(libitea::loader::MATRIX_RAIN, 16), "MatrixRain (c2)");
+    l5.frame = 5;
+    var right_blk: str = libitea::loader::view([bor]l3, th)
+    + "\n\n" + libitea::loader::view([bor]l4, th)
+    + "\n\n" + libitea::loader::view([bor]l5, th);
+    var[mut] lo2: libitea::box::FrameOpts = libitea::box::frame_opts();
+    lo2.title = "Multi-Row Kinetic Loaders";
+    lo2.width = 51;
+    lo2.gradient_title = true;
+    lo2.gradient_border = true;
+
+    var bot_pair: vec[str] = { libitea::box::frame(left_blk, [bor]lo1, th), libitea::box::frame(right_blk, [bor]lo2, th) };
+    std::io::echo_str(libitea::box::join_horizontal(3, [bor]bot_pair));
+    return;
+};
+
+pro sheet_12(th[bor]: libitea::theme::Theme): non = {
+    std::io::echo_str(libitea::banner::header("ECHO PROGRESS STYLES, MULTI-PROGRESS, TASKLIST & STEPFLOW", 106, th));
+    std::io::echo_str("");
+
+    // Left: All 6 echo BarStyles + 5 echo BarThemes
+    var ps1: libitea::progress::Progress = libitea::progress::with_bar_theme(libitea::progress::with_label(libitea::progress::set_percent(libitea::progress::new(22), 0.84), "Fire   "), libitea::progress::BAR_THEME_FIRE);
+    var ps2: libitea::progress::Progress = libitea::progress::with_bar_theme(libitea::progress::with_label(libitea::progress::set_percent(libitea::progress::new(22), 0.72), "Ocean  "), libitea::progress::BAR_THEME_OCEAN);
+    var ps3: libitea::progress::Progress = libitea::progress::with_bar_theme(libitea::progress::with_label(libitea::progress::set_percent(libitea::progress::new(22), 0.65), "Forest "), libitea::progress::BAR_THEME_FOREST);
+    var ps4: libitea::progress::Progress = libitea::progress::with_bar_theme(libitea::progress::with_label(libitea::progress::set_percent(libitea::progress::new(22), 0.91), "Sunset "), libitea::progress::BAR_THEME_SUNSET);
+    var ps5: libitea::progress::Progress = libitea::progress::with_bar_theme(libitea::progress::with_label(libitea::progress::set_percent(libitea::progress::new(22), 0.58), "Neon   "), libitea::progress::BAR_THEME_NEON);
+    var ps6: libitea::progress::Progress = libitea::progress::with_style(libitea::progress::with_label(libitea::progress::set_percent(libitea::progress::new(22), 0.76), "Arrows "), libitea::progress::STYLE_ARROWS);
+    var ps7: libitea::progress::Progress = libitea::progress::with_style(libitea::progress::with_label(libitea::progress::set_percent(libitea::progress::new(22), 0.50), "Classic"), libitea::progress::STYLE_CLASSIC);
+    var[mut] ps8: libitea::progress::Progress = libitea::progress::with_bounce(libitea::progress::with_label(libitea::progress::new(22), "Bounce "), true);
+    ps8.phase = 7;
+    var styles_s: str = libitea::progress::view([bor]ps1, th)
+    + "\n" + libitea::progress::view([bor]ps2, th)
+    + "\n" + libitea::progress::view([bor]ps3, th)
+    + "\n" + libitea::progress::view([bor]ps4, th)
+    + "\n" + libitea::progress::view([bor]ps5, th)
+    + "\n" + libitea::progress::view([bor]ps6, th)
+    + "\n" + libitea::progress::view([bor]ps7, th)
+    + "\n" + libitea::progress::view([bor]ps8, th);
+    var[mut] so: libitea::box::FrameOpts = libitea::box::frame_opts();
+    so.title = "Echo Bar Themes & Styles";
+    so.width = 40;
+    so.gradient_title = true;
+
+    // Right: MultiProgress concurrent transfer board
+    var mp_jobs: vec[libitea::multiprogress::JobBar] = {
+        libitea::multiprogress::job("fol-std.tar", 18874368, 25165824, 6000, 3145728.0, 6),
+        libitea::multiprogress::job("libcolr.pkg", 12582912, 12582912, 3000, 4194304.0, 2),
+        libitea::multiprogress::job_themed("weights.bin", 36700160, 62914560, 12000, 3058346.0, libitea::progress::BAR_THEME_SUNSET),
+        libitea::multiprogress::job("themes.json", 4194304, 10485760, 4000, 1048576.0, 5),
+    };
+    var[mut] mp: libitea::multiprogress::MultiProgress = libitea::multiprogress::new("Concurrent MultiProgress", [mov]mp_jobs);
+    mp.frame = 4;
+    mp.width = 64;
+
+    var top_row: vec[str] = { libitea::box::frame(styles_s, [bor]so, th), libitea::multiprogress::view([bor]mp, th) };
+    std::io::echo_str(libitea::box::join_horizontal(2, [bor]top_row));
+    std::io::echo_str("");
+
+    // Bottom Left: TaskList
+    var t_items: vec[libitea::tasklist::TaskItem] = {
+        libitea::tasklist::task("Resolve flake inputs", "cached", libitea::tasklist::TASK_DONE, "0.4s"),
+        libitea::tasklist::running_bar("Compile 74 modules", 0.78, libitea::spinner::DOTS2, 6, "2.1s"),
+        libitea::tasklist::subtask("libcolr OKLCH LUT", "256 entries", libitea::tasklist::TASK_DONE, "0.3s"),
+        libitea::tasklist::subtask("spinner 48 presets", "building", libitea::tasklist::TASK_RUNNING, "0.6s"),
+        libitea::tasklist::task("Publish release tag", "queued", libitea::tasklist::TASK_PENDING, ""),
+    };
+    var[mut] tl: libitea::tasklist::TaskList = libitea::tasklist::new("Live TaskList Runner", [mov]t_items);
+    tl.frame = 3;
+    tl.width = 56;
+
+    // Bottom Right: StepFlow (echo::steps) + Decorative Banner
+    var sf_steps: vec[libitea::stepflow::FlowStep] = {
+        libitea::stepflow::step("Initialize", "Environment ready", libitea::stepflow::STEP_DONE, "0.2s"),
+        libitea::stepflow::step("Verify", "Running 115 tests...", libitea::stepflow::STEP_ACTIVE, "1.4s"),
+        libitea::stepflow::step("Upload", "Connection refused", libitea::stepflow::STEP_FAILED, "0.5s"),
+        libitea::stepflow::step("Finalize", "", libitea::stepflow::STEP_PENDING, ""),
+    };
+    var[mut] sf: libitea::stepflow::StepFlow = libitea::stepflow::new("Echo StepFlow", [mov]sf_steps);
+    sf.frame = 2;
+    sf.width = 48;
+
+    var bot_row: vec[str] = { libitea::tasklist::view([bor]tl, th), libitea::stepflow::view([bor]sf, th) };
+    std::io::echo_str(libitea::box::join_horizontal(2, [bor]bot_row));
+    std::io::echo_str("");
+    std::io::echo_str(libitea::banner::banner("LIBITEA v0.7.0 • 70 PURE-FOL WIDGETS", "echo banners • 48 spinners • OSC 44105 tones • OKLCH", libitea::banner::STYLE_HEAVY, 106, th));
+    return;
+};
+
+pro sheet_13(th[bor]: libitea::theme::Theme): non = {
+    std::io::echo_str(libitea::banner::separator("AI AGENT UX & INTERACTIVE CONTROLS (Round 4)", "═", 106, th));
+    var tbs: vec[libitea::tokenbar::TokenBucket] = {
+        libitea::tokenbar::bucket("Sys", 12400, 4),
+        libitea::tokenbar::bucket("MCP", 18600, 5),
+        libitea::tokenbar::bucket("Files", 54200, 6),
+        libitea::tokenbar::bucket("Chat", 48800, 2),
+    };
+    var[mut] tb: libitea::tokenbar::TokenBar = libitea::tokenbar::new("claude-sonnet-4-6", [mov]tbs, 200000);
+    tb.cache_hit_pct = 76;
+    tb.cost_str = "$0.42";
+    tb.width = 62;
+
+    var otp: libitea::otpinput::OtpInput = libitea::otpinput::set_value(libitea::otpinput::new("2FA Verification Code", 6), "482");
+    var[mut] rs: libitea::rangeslider::RangeSlider = libitea::rangeslider::new("Temperature Window", 0.0, 100.0, 5.0, 25.0, 75.0);
+    rs.unit = "°";
+    var ctrl_col: str = libitea::otpinput::view([bor]otp, th) + "\n\n" + libitea::rangeslider::view([bor]rs, th);
+    var r1: vec[str] = { libitea::tokenbar::view([bor]tb, th), ctrl_col };
+    std::io::echo_str(libitea::box::join_horizontal(3, [bor]r1));
+    std::io::echo_str("");
+
+    var ap_toks: vec[str] = { "cmd:rm", "flag:-rf", "path:./build" };
+    var ap_chs: vec[str] = { "Allow once", "Allow for session", "Deny & redirect agent" };
+    var[mut] ap: libitea::approval::ApprovalCard = libitea::approval::new("Bash", libitea::approval::RISK_HIGH, [mov]ap_toks, "rm -rf ./build && oslo make verify", [mov]ap_chs);
+    ap.width = 52;
+
+    var wcs: vec[libitea::whichkey::KeyChord] = {
+        libitea::whichkey::chord("s", "Status"),
+        libitea::whichkey::chord("d", "Diff"),
+        libitea::whichkey::group("b", "Branch"),
+        libitea::whichkey::chord("c", "Commit"),
+        libitea::whichkey::chord("l", "Log"),
+        libitea::whichkey::group("r", "Rebase"),
+    };
+    var[mut] wk: libitea::whichkey::WhichKey = libitea::whichkey::new("Space › g", [mov]wcs);
+    wk.columns = 2;
+    wk.width = 51;
+    var r2: vec[str] = { libitea::approval::view([bor]ap, th), libitea::whichkey::view([bor]wk, th) };
+    std::io::echo_str(libitea::box::join_horizontal(3, [bor]r2));
+    std::io::echo_str("");
+
+    var ags: vec[libitea::agenttree::AgentNode] = {
+        libitea::agenttree::node("coordinator", "opus-4.6", 0, 52, "orchestrating 10-agent scout", "18.4s", libitea::agenttree::AGENT_RUNNING),
+        libitea::agenttree::node("rust-scout", "flash", 1, 24, "returned 18 ratatui widgets", "4.2s", libitea::agenttree::AGENT_DONE),
+        libitea::agenttree::node("viz-scout", "flash", 1, 31, "returned 18 dataviz widgets", "5.1s", libitea::agenttree::AGENT_DONE),
+        libitea::agenttree::node("builder", "sonnet", 1, 78, "awaiting Bash approval!", "2.0s", libitea::agenttree::AGENT_BLOCKED),
+    };
+    var[mut] ag_tr: libitea::agenttree::AgentTree = libitea::agenttree::new("Agent Graph", [mov]ags, "$0.29");
+    ag_tr.frame = 3;
+    ag_tr.width = 106;
+    std::io::echo_str(libitea::agenttree::view([bor]ag_tr, th));
+    return;
+};
+
+pro sheet_14(th[bor]: libitea::theme::Theme): non = {
+    std::io::echo_str(libitea::banner::separator("FINANCIAL, SCIENTIFIC & PROPORTIONAL VIZ (Round 4)", "═", 106, th));
+    var cnds: vec[libitea::candlestick::Candle] = {
+        libitea::candlestick::candle(96.0, 102.0, 94.0, 100.5, 42.0),
+        libitea::candlestick::candle(100.5, 105.0, 99.0, 104.2, 68.0),
+        libitea::candlestick::candle(104.2, 106.0, 100.0, 101.0, 54.0),
+        libitea::candlestick::candle(101.0, 103.5, 97.5, 98.2, 79.0),
+        libitea::candlestick::candle(98.2, 104.8, 97.0, 104.0, 88.0),
+        libitea::candlestick::candle(104.0, 109.5, 103.0, 108.4, 95.0),
+        libitea::candlestick::candle(108.4, 112.0, 106.5, 110.8, 72.0),
+        libitea::candlestick::candle(110.8, 111.5, 105.0, 106.2, 61.0),
+        libitea::candlestick::candle(106.2, 113.0, 105.5, 112.4, 92.0),
+        libitea::candlestick::candle(112.4, 116.0, 110.0, 115.2, 84.0),
+        libitea::candlestick::candle(115.2, 117.5, 112.5, 114.0, 58.0),
+        libitea::candlestick::candle(114.0, 119.0, 113.0, 118.6, 99.0),
+    };
+    var csc: libitea::candlestick::Candlestick = libitea::candlestick::new("OHLC", "FOL/USD", [mov]cnds);
+
+    var hbs: vec[libitea::histogram::HistBucket] = {
+        libitea::histogram::bucket("0-15ms", 2140, ""),
+        libitea::histogram::bucket("15-30ms", 4820, "p50"),
+        libitea::histogram::bucket("30-45ms", 1910, ""),
+        libitea::histogram::bucket("45-60ms", 630, ""),
+        libitea::histogram::bucket("60-90ms", 340, "p95"),
+        libitea::histogram::bucket("90-140ms", 160, "p99"),
+    };
+    var[mut] hist: libitea::histogram::Histogram = libitea::histogram::new("Latency Histogram", [mov]hbs, "p50 18ms • p99 114ms");
+    hist.width = 64;
+
+    var r1: vec[str] = { libitea::candlestick::view([bor]csc, th), libitea::histogram::view([bor]hist, th) };
+    std::io::echo_str(libitea::box::join_horizontal(3, [bor]r1));
+    std::io::echo_str("");
+
+    var b1: libitea::boxplot::BoxSeries = libitea::boxplot::with_outliers(libitea::boxplot::series("folc", 14.0, 17.0, 19.2, 22.0, 26.0, "1.0x"), { 34.0 });
+    var b2: libitea::boxplot::BoxSeries = libitea::boxplot::series("rustc", 42.0, 52.0, 58.4, 66.0, 76.0, "3.0x");
+    var b3: libitea::boxplot::BoxSeries = libitea::boxplot::with_outliers(libitea::boxplot::series("clang++", 80.0, 96.0, 112.0, 128.0, 146.0, "5.8x"), { 164.0 });
+    var bps: vec[libitea::boxplot::BoxSeries] = { [mov]b1, [mov]b2, [mov]b3 };
+    var[mut] bp: libitea::boxplot::BoxPlot = libitea::boxplot::new("Benchmark BoxPlot", [mov]bps, "ms");
+    bp.width = 56;
+
+    var tms: vec[libitea::treemap::TreeTile] = {
+        libitea::treemap::tile("target/", "14.2G", 51.0, 4),
+        libitea::treemap::tile("pkg/", "7.8G", 28.0, 6),
+        libitea::treemap::tile(".git/", "3.6G", 13.0, 5),
+        libitea::treemap::tile("logs/", "2.2G", 8.0, 3),
+    };
+    var[mut] tm: libitea::treemap::Treemap = libitea::treemap::new("Disk Treemap", [mov]tms);
+    tm.width = 48;
+    tm.height = 7;
+
+    var r2: vec[str] = { libitea::boxplot::view([bor]bp, th), libitea::treemap::view([bor]tm, th) };
+    std::io::echo_str(libitea::box::join_horizontal(2, [bor]r2));
+    std::io::echo_str("");
+
+    var bis: vec[libitea::bullet::BulletItem] = {
+        libitea::bullet::item("Throughput", 88.0, 82.0, 100.0, 50.0, 75.0, "k"),
+        libitea::bullet::item("Cache Hit", 74.0, 80.0, 100.0, 55.0, 78.0, "%"),
+        libitea::bullet::item("Uptime", 99.0, 98.0, 100.0, 90.0, 96.0, "%"),
+    };
+    var[mut] bg: libitea::bullet::BulletGraph = libitea::bullet::new("Stephen Few Bullet KPIs", [mov]bis);
+    bg.width = 58;
+
+    var wfs: vec[libitea::bullet::WaffleSlice] = {
+        libitea::bullet::waffle_slice("Widgets", 56, 6),
+        libitea::bullet::waffle_slice("Tests", 24, 2),
+        libitea::bullet::waffle_slice("Examples", 14, 5),
+        libitea::bullet::waffle_slice("Core", 6, 3),
+    };
+    var wf: libitea::bullet::Waffle = libitea::bullet::new_waffle("Codebase Waffle", [mov]wfs);
+
+    var r3: vec[str] = { libitea::bullet::view([bor]bg, th), libitea::bullet::view_waffle([bor]wf, th) };
+    std::io::echo_str(libitea::box::join_horizontal(3, [bor]r3));
+    return;
+};
+
+pro sheet_15(th[bor]: libitea::theme::Theme): non = {
+    std::io::echo_str(libitea::banner::separator("DEVTOOLS, TRACING, NETWORK & DIAGRAMS (Round 4)", "═", 106, th));
+    var[mut] rb: libitea::reqbar::ReqBar = libitea::reqbar::new_req("POST", "https://{{host}}/v1/orders/:id?expand=items", 201, "Created", 142, "4.8 KB");
+    rb.width = 106;
+    std::io::echo_str(libitea::reqbar::view_req([bor]rb, th));
+    std::io::echo_str("");
+
+    var tsp: vec[libitea::waterfall::TraceSpan] = {
+        libitea::waterfall::span("POST /orders", 0, 0.0, 184.0, 4, false),
+        libitea::waterfall::span("tls.handshake", 1, 4.0, 26.0, 6, false),
+        libitea::waterfall::span("auth.verify", 1, 30.0, 24.0, 2, false),
+        libitea::waterfall::span("db.insert", 1, 54.0, 82.0, 5, false),
+        libitea::waterfall::span("stripe.charge", 1, 136.0, 48.0, 1, true),
+    };
+    var[mut] wfl: libitea::waterfall::Waterfall = libitea::waterfall::new("OpenTelemetry Span Waterfall", [mov]tsp, 184.0);
+    wfl.width = 56;
+
+    var dsps: vec[libitea::diagnostic::SourceSpan] = {
+        libitea::diagnostic::span(41, "var port: int = cfg.port;", 10, 3, "expected int", false),
+        libitea::diagnostic::span(42, "connect(host, \"8080\");", 14, 6, "found str", true),
+    };
+    var diag: libitea::diagnostic::Diagnostic = libitea::diagnostic::new(libitea::diagnostic::SEV_ERR, "T1004", "type mismatch", "src/net.fol:42:15", [mov]dsps, "pass int 8080");
+
+    var r1: vec[str] = { libitea::waterfall::view([bor]wfl, th), libitea::diagnostic::view([bor]diag, th) };
+    std::io::echo_str(libitea::box::join_horizontal(2, [bor]r1));
+    std::io::echo_str("");
+
+    var fns: vec[libitea::flowchart::FlowNode] = {
+        libitea::flowchart::node("Lex", "tok", 4, false),
+        libitea::flowchart::node("Parse", "AST", 6, false),
+        libitea::flowchart::node("Prove", "ok", 5, true),
+        libitea::flowchart::node("Emit", "", 2, false),
+    };
+    var fc: libitea::flowchart::Flowchart = libitea::flowchart::new_flow("Compiler DAG Flowchart", [mov]fns);
+    var acts: vec[str] = { "Client", "API", "DB" };
+    var sms: vec[libitea::flowchart::SeqMsg] = {
+        libitea::flowchart::msg(0, 1, "POST /login", false, false),
+        libitea::flowchart::msg(1, 2, "SELECT user", false, false),
+        libitea::flowchart::msg(2, 1, "200 row", true, false),
+        libitea::flowchart::msg(1, 0, "JWT token", true, false),
+    };
+    var sq: libitea::flowchart::Sequence = libitea::flowchart::new_seq("Auth Sequence Diagram", [mov]acts, [mov]sms);
+
+    var r2: vec[str] = { libitea::flowchart::view_flow([bor]fc, th), libitea::flowchart::view_seq([bor]sq, th) };
+    std::io::echo_str(libitea::box::join_horizontal(2, [bor]r2));
+    std::io::echo_str("");
+
+    var clms: vec[str] = { "sub: \"u_42\"   iss: \"auth.fol.dev\"", "role: \"admin\"  scope: \"write:pkg\"" };
+    var[mut] jwt: libitea::reqbar::JwtView = libitea::reqbar::new_jwt("RS256", true, "41m 12s", "eyJhbGciOiJSUzI1NiJ9", "eyJzdWIiOiJ1XzQyIn0", "SflKxwRJ", [mov]clms);
+    jwt.width = 51;
+    var flrs: vec[libitea::reqbar::FlowRow] = {
+        libitea::reqbar::flow_row("nginx :443", 14.2, 4.1, "14.2M", "4.1M"),
+        libitea::reqbar::flow_row("postgres", 1.8, 18.6, "1.8M", "18.6M"),
+        libitea::reqbar::flow_row("waypipe", 6.4, 9.2, "6.4M", "9.2M"),
+    };
+    var[mut] flm: libitea::reqbar::FlowMirror = libitea::reqbar::new_flow("Bidirectional Net Flow", "TX", "RX", [mov]flrs);
+    flm.width = 53;
+
+    var r3: vec[str] = { libitea::reqbar::view_jwt([bor]jwt, th), libitea::reqbar::view_flow_mirror([bor]flm, th) };
+    std::io::echo_str(libitea::box::join_horizontal(2, [bor]r3));
+    return;
+};
+
+pro sheet_16(th[bor]: libitea::theme::Theme): non = {
+    std::io::echo_str(libitea::banner::separator("OKLCH COLOR PICKER, CRON DISSECTOR & AUDIO DSP (Round 4)", "═", 106, th));
+    var cw: libitea::colorwheel::ColorWheel = libitea::colorwheel::new("OKLCH Color Picker", 0.72, 0.18, 250.0);
+    var cfs: vec[libitea::cronview::CronField] = {
+        libitea::cronview::field("*/15", "MIN", "0,15,30,45"),
+        libitea::cronview::field("9-17", "HR", "09:00-17:59"),
+        libitea::cronview::field("*", "DOM", "every day"),
+        libitea::cronview::field("*", "MON", "every month"),
+        libitea::cronview::field("1-5", "DOW", "Mon-Fri"),
+    };
+    var chrs: vec[int] = { 9, 10, 11, 12, 13, 14, 15, 16, 17 };
+    var[mut] cr: libitea::cronview::CronView = libitea::cronview::new("Cron Schedule Dissector", [mov]cfs, "Every 15m, 09:00-17:45, Mon-Fri", "in 11m 04s", [mov]chrs);
+    cr.width = 64;
+    var r1: vec[str] = { libitea::colorwheel::view([bor]cw, th), libitea::cronview::view([bor]cr, th) };
+    std::io::echo_str(libitea::box::join_horizontal(3, [bor]r1));
+    std::io::echo_str("");
+
+    var bnds: vec[flt] = { 0.35, 0.62, 0.88, 0.74, 0.55, 0.92, 0.80, 0.48, 0.66, 0.40, 0.28, 0.18 };
+    var pks: vec[flt] = { 0.48, 0.75, 0.96, 0.84, 0.68, 0.99, 0.88, 0.62, 0.74, 0.52, 0.38, 0.25 };
+    var spec: libitea::spectrum::Spectrum = libitea::spectrum::new_spectrum("FFT Spectrum", [mov]bnds, [mov]pks);
+    var vu: libitea::spectrum::VuMeter = libitea::spectrum::new_vu("Ballistic VU", 0.76, 0.68, 0.96, 0.82);
+    var scs: vec[flt] = { 0.0, 0.42, 0.78, 0.98, 0.88, 0.54, 0.10, 0.0 - 0.38, 0.0 - 0.76, 0.0 - 0.96, 0.0 - 0.84, 0.0 - 0.44, 0.04, 0.52, 0.86, 0.95, 0.62, 0.12, 0.0 - 0.42, 0.0 - 0.82 };
+    var[mut] osc: libitea::spectrum::Oscilloscope = libitea::spectrum::new_scope("Braille Scope", [mov]scs);
+    osc.width = 44;
+    osc.height = 4;
+    var audio_r: str = libitea::spectrum::view_vu([bor]vu, th) + "\n" + libitea::spectrum::view_scope([bor]osc, th);
+    var r2: vec[str] = { libitea::spectrum::view_spectrum([bor]spec, th), audio_r };
+    std::io::echo_str(libitea::box::join_horizontal(3, [bor]r2));
+    return;
+};
+
+pro sheet_17(th[bor]: libitea::theme::Theme): non = {
+    std::io::echo_str(libitea::banner::separator("OPTICS (QR + BARCODE), SYSFETCH, WORLD CLOCKS, ANALOG & WEATHER (Round 4)", "═", 108, th));
+    var qr: libitea::qrcode::QrCode = libitea::qrcode::new_qr("QR", "https://github.com/fol-libs");
+    var bc: libitea::qrcode::Barcode = libitea::qrcode::new_barcode("Code 128", "07429018");
+    var emb: vec[str] = {
+        "   ▄▄██▄▄   ",
+        " ▄████████▄ ",
+        " ██▀    ▀██ ",
+        " ██  ██  ██ ",
+        " ██▄    ▄██ ",
+        " ▀████████▀ ",
+        "   ▀▀██▀▀   ",
+    };
+    var sps: vec[libitea::qrcode::SpecRow] = {
+        libitea::qrcode::spec("Package", "libitea v0.7.0"),
+        libitea::qrcode::spec("Modules", "94 pure-FOL (90 widgets)"),
+        libitea::qrcode::spec("Colors", "libcolr OKLCH + OSC 44xxx"),
+        libitea::qrcode::spec("Shell", "oslo + hexe"),
+    };
+    var[mut] sft: libitea::qrcode::SysFetch = libitea::qrcode::new_fetch("bresilla@fol-libs", [mov]emb, [mov]sps);
+    sft.width = 58;
+    var r3: vec[str] = { libitea::qrcode::view_qr([bor]qr, th), libitea::qrcode::view_barcode([bor]bc, th), libitea::qrcode::view_fetch([bor]sft, th) };
+    std::io::echo_str(libitea::box::join_horizontal(2, [bor]r3));
+    std::io::echo_str("");
+
+    var wzs: vec[libitea::worldclock::TimeZoneRow] = {
+        libitea::worldclock::zone("SFO", 0 - 8, "UTC-8"),
+        libitea::worldclock::zone("NYC", 0 - 5, "UTC-5"),
+        libitea::worldclock::zone("Berlin", 1, "UTC+1"),
+        libitea::worldclock::zone("Tokyo", 9, "UTC+9"),
+    };
+    var[mut] wcl: libitea::worldclock::WorldClock = libitea::worldclock::new_world("World Solar Clocks", 14, 30, [mov]wzs);
+    wcl.width = 50;
+    var[mut] acl: libitea::worldclock::AnalogClock = libitea::worldclock::new_analog("Analog", 10, 10, 35);
+    acl.radius = 4;
+    var fds: vec[libitea::worldclock::ForecastDay] = {
+        libitea::worldclock::forecast("Tue", "☀", 21, 12),
+        libitea::worldclock::forecast("Wed", "⛅", 18, 10),
+        libitea::worldclock::forecast("Thu", "☂", 15, 9),
+    };
+    var[mut] wth: libitea::worldclock::WeatherCard = libitea::worldclock::new_weather("Zurich", "Partly Sunny", 19, 18, "9 km/h ↗", 48, [mov]fds);
+    wth.width = 46;
+    var r4: vec[str] = { libitea::worldclock::view_world([bor]wcl, th), libitea::worldclock::view_analog([bor]acl, th), libitea::worldclock::view_weather([bor]wth, th) };
+    std::io::echo_str(libitea::box::join_horizontal(2, [bor]r4));
+    return;
+};
+
+pro[] main(): int = {
+    var sheet: str = std::os::env("LIBITEA_SHEET");
+    var th_name: str = std::os::env("LIBITEA_THEME");
+    var[mut] th: libitea::theme::Theme = libitea::theme::theme_dark();
+    if (th_name == "light") { th = libitea::theme::theme_light(); }
+    else if (th_name == "catppuccin") { th = libitea::theme::theme_catppuccin(); }
+    else if (th_name == "nord") { th = libitea::theme::theme_nord(); }
+    else if (th_name == "tokyo") { th = libitea::theme::theme_tokyo_night(); }
+    else if (th_name == "toned") { th = libitea::theme::theme_ansi_toned(4); }
+    else if (th_name == "plain") { th = libitea::theme::theme_with_policy(libitea::theme::theme_dark(), libcolr::policy_plain()); };
+    if (th_name != "plain") {
+        th.policy = libitea::theme::policy_smart();
+    };
+
+    if (sheet == "2") { sheet_2([bor]th); }
+    else if (sheet == "3") { sheet_3([bor]th); }
+    else if (sheet == "4") { sheet_4([bor]th); }
+    else if (sheet == "5") { sheet_5([bor]th); }
+    else if (sheet == "6") { sheet_6([bor]th); }
+    else if (sheet == "7") { sheet_7([bor]th); }
+    else if (sheet == "8") { sheet_8([bor]th); }
+    else if (sheet == "9") { sheet_9([bor]th); }
+    else if (sheet == "10") { sheet_10([bor]th); }
+    else if (sheet == "11") { sheet_11([bor]th); }
+    else if (sheet == "12") { sheet_12([bor]th); }
+    else if (sheet == "13") { sheet_13([bor]th); }
+    else if (sheet == "14") { sheet_14([bor]th); }
+    else if (sheet == "15") { sheet_15([bor]th); }
+    else if (sheet == "16") { sheet_16([bor]th); }
+    else if (sheet == "17") { sheet_17([bor]th); }
+    else { sheet_1([bor]th); };
+    return 0;
+};

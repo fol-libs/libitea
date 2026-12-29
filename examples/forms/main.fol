@@ -1,0 +1,81 @@
+// Form controls showcase: input, textarea, checkbox, radio, toggle, select, slider, button, modal.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use libitea: loc = {"../../src"};
+
+pro[] main(): int = {
+    var th: libitea::theme::Theme = libitea::theme::theme_dark();
+    std::io::echo_str(libitea::text::gradient_text_bold("libitea — Form Controls", [bor]th.grad_accent, [bor]th.policy));
+    std::io::echo_str("");
+
+    var[mut] inp: libitea::input::TextInput = libitea::input::with_suggestion(
+        libitea::input::set_value(libitea::input::new("package name"), "libi"),
+        "libitea"
+    );
+    var[mut] bad_inp: libitea::input::TextInput = libitea::input::set_validation(
+        libitea::input::set_value(libitea::input::new("email"), "not-an-email"),
+        libitea::input::VAL_ERR,
+        "Must contain '@'"
+    );
+    bad_inp.focused = false;
+    std::io::echo_str(libitea::input::view([bor]inp, [bor]th));
+    std::io::echo_str(libitea::input::view([bor]bad_inp, [bor]th));
+    std::io::echo_str("");
+
+    var cbs: vec[str] = { "OKLCH Gradients", "OSC 44105 Tones", "OSC 8 Links" };
+    var[mut] cg: libitea::checkbox::CheckboxGroup = libitea::checkbox::group_new("Features", [mov]cbs);
+    cg = libitea::checkbox::group_update(cg, libitea::event::key(libitea::event::KEY_SPACE));
+    cg = libitea::checkbox::group_update(cg, libitea::event::key(libitea::event::KEY_DOWN));
+    cg = libitea::checkbox::group_update(cg, libitea::event::key(libitea::event::KEY_SPACE));
+
+    var r_opts: vec[libitea::radio::RadioOption] = {
+        libitea::radio::option("Dark", "Slate + Indigo OKLCH"),
+        libitea::radio::option("Light", "Paper + Cobalt"),
+        libitea::radio::option("ANSI Toned", "Live OSC 44105 terminal palette"),
+    };
+    var rg: libitea::radio::RadioGroup = libitea::radio::new("Color Mode", [mov]r_opts);
+    var form_pair: vec[str] = { libitea::checkbox::group_view([bor]cg, [bor]th), libitea::radio::view([bor]rg, [bor]th) };
+    std::io::echo_str(libitea::box::join_horizontal(4, [bor]form_pair));
+    std::io::echo_str("");
+
+    var[mut] tg1: libitea::toggle::Toggle = libitea::toggle::new("Enable translucent glass (OSC 44101)", true);
+    tg1.focused = true;
+    var tg2: libitea::toggle::Toggle = libitea::toggle::new("Strict WCAG AAA contrast", false);
+    std::io::echo_str(libitea::toggle::view([bor]tg1, [bor]th));
+    std::io::echo_str(libitea::toggle::view([bor]tg2, [bor]th));
+    std::io::echo_str("");
+
+    var[mut] sl: libitea::slider::Slider = libitea::slider::new("Opacity", 0.0, 100.0, 5.0, 75.0);
+    sl.unit = "%";
+    std::io::echo_str(libitea::slider::view([bor]sl, [bor]th));
+    std::io::echo_str("");
+
+    var sel_opts: vec[str] = { "fol-libs/libcolr", "fol-libs/libftui", "fol-libs/libitea" };
+    var[mut] sel: libitea::dropdown::Select = libitea::dropdown::new("Target Package", [mov]sel_opts);
+    sel = libitea::dropdown::update(sel, libitea::event::key(libitea::event::KEY_ENTER));
+    sel = libitea::dropdown::update(sel, libitea::event::key(libitea::event::KEY_DOWN));
+    std::io::echo_str(libitea::dropdown::view([bor]sel, [bor]th));
+    std::io::echo_str("");
+
+    var b1: libitea::button::Button = libitea::button::set_focused(libitea::button::with_icon(libitea::button::new("Save Changes"), "✓"), true);
+    var b2: libitea::button::Button = libitea::button::with_variant(libitea::button::new("Reset"), libitea::button::VARIANT_OUTLINE);
+    var b3: libitea::button::Button = libitea::button::with_variant(libitea::button::new("Delete"), libitea::button::VARIANT_DANGER);
+    std::io::echo_str(
+        libitea::button::view([bor]b1, [bor]th)
+        + "  " + libitea::button::view([bor]b2, [bor]th)
+        + "  " + libitea::button::view([bor]b3, [bor]th)
+    );
+
+    std::io::echo_str("");
+    var mod: libitea::modal::Modal = libitea::modal::with_danger(
+        libitea::modal::with_labels(
+            libitea::modal::confirm("Deploy v0.7.0?", "Publish the revamped libitea widget library to fol-libs?"),
+            "Publish",
+            "Cancel"
+        ),
+        false
+    );
+    std::io::echo_str(libitea::modal::view([bor]mod, [bor]th));
+    return 0;
+};

@@ -1,0 +1,91 @@
+// Dual-thumb range slider widget with active OKLCH interval fill, collision clamping, and thumb switching.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+use event: loc = {"../event"};
+
+typ[exp] RangeSlider: rec = {
+    label: str,
+    min_bound: flt,
+    max_bound: flt,
+    step: flt,
+    low: flt,
+    high: flt,
+    active_thumb: int,
+    width: int,
+    unit: str,
+    focused: bol,
+};
+
+fun[exp] new(label: str, min_b: flt, max_b: flt, step: flt, low: flt, high: flt): RangeSlider = {
+    var lo: flt = libcolr::math::clamp_flt(low, min_b, max_b);
+    var hi: flt = libcolr::math::clamp_flt(high, lo, max_b);
+    return {
+        label = label,
+        min_bound = min_b,
+        max_bound = max_b,
+        step = libcolr::math::max_flt(0.01, step),
+        low = lo,
+        high = hi,
+        active_thumb = 0,
+        width = 28,
+        unit = "",
+        focused = true,
+    };
+};
+
+fun[exp] update(rs: RangeSlider, ev: event::Event): RangeSlider = {
+    if (not rs.focused) { return rs; };
+    var[mut] out: RangeSlider = rs;
+    if (event::is_key([bor]ev, event::KEY_TAB)) {
+        out.active_thumb = (out.active_thumb + 1) % 2;
+        return out;
+    };
+    var[mut] delta: flt = 0.0;
+    if (event::is_key([bor]ev, event::KEY_RIGHT) or event::is_char_eq([bor]ev, "l")) { delta = out.step; }
+    else if (event::is_key([bor]ev, event::KEY_LEFT) or event::is_char_eq([bor]ev, "h")) { delta = 0.0 - out.step; };
+    if (delta != 0.0) {
+        if (out.active_thumb == 0) {
+            out.low = libcolr::math::clamp_flt(out.low + delta, out.min_bound, out.high);
+        } else {
+            out.high = libcolr::math::clamp_flt(out.high + delta, out.low, out.max_bound);
+        };
+    };
+    return out;
+};
+
+pro[exp] view(rs[bor]: RangeSlider, th[bor]: theme::Theme): str = {
+    var span: flt = libcolr::math::max_flt(0.0001, rs.max_bound - rs.min_bound);
+    var w: int = .max(10, rs.width);
+    var lo_i: int = libcolr::math::clamp_int(.flt_to_int((((rs.low - rs.min_bound) / span) * .int_to_flt(w - 1)) + 0.5), 0, w - 1);
+    var hi_i: int = libcolr::math::clamp_int(.flt_to_int((((rs.high - rs.min_bound) / span) * .int_to_flt(w - 1)) + 0.5), lo_i, w - 1);
+
+    var[mut] track: str = "";
+    var[mut] i: int = 0;
+    while (i < w) {
+        if (i == lo_i) {
+            if (rs.focused and rs.active_thumb == 0) { track = track + theme::paint_accent(th, "◆"); }
+            else { track = track + theme::paint_fg_bold(th, th.info, "◇"); };
+        } else if (i == hi_i) {
+            if (rs.focused and rs.active_thumb == 1) { track = track + theme::paint_accent(th, "◆"); }
+            else { track = track + theme::paint_fg_bold(th, th.info, "◇"); };
+        } else if (i > lo_i and i < hi_i) {
+            var t: flt = .int_to_flt(i - lo_i) / .int_to_flt(.max(1, hi_i - lo_i));
+            var c: libcolr::Color = libcolr::gradient_sample([bor]th.grad_accent, t);
+            track = track + theme::paint_fg_bold(th, c, "━");
+        } else {
+            track = track + theme::paint_border(th, "─");
+        };
+        i = i + 1;
+    };
+
+    var lo_s: str = std::fmt::float_to_str(rs.low, 1) + rs.unit;
+    var hi_s: str = std::fmt::float_to_str(rs.high, 1) + rs.unit;
+    var b_lo: str = std::fmt::float_to_str(rs.min_bound, 0);
+    var b_hi: str = std::fmt::float_to_str(rs.max_bound, 0);
+    var hdr: str = theme::paint_bold(th, rs.label) + "  " + theme::paint_accent(th, "[" + lo_s + " ── " + hi_s + "]");
+    var row: str = theme::paint_muted(th, b_lo) + " " + track + " " + theme::paint_muted(th, b_hi);
+    return hdr + "\n" + row;
+};

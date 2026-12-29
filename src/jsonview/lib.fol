@@ -1,0 +1,156 @@
+// jless/fx-style collapsible typed JSON / structured object tree inspector.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+use box: loc = {"../box"};
+use event: loc = {"../event"};
+
+con[exp] TYPE_OBJ: int = 0;
+con[exp] TYPE_ARR: int = 1;
+con[exp] TYPE_STR: int = 2;
+con[exp] TYPE_NUM: int = 3;
+con[exp] TYPE_BOOL: int = 4;
+con[exp] TYPE_NULL: int = 5;
+
+typ[exp] JsonNode: rec = {
+    key: str,
+    kind: int,
+    value: str,
+    summary: str,
+    depth: int,
+    expanded: bol,
+};
+
+typ[exp] JsonView: rec = {
+    title: str,
+    nodes: vec[JsonNode],
+    cursor: int,
+    width: int,
+    focused: bol,
+};
+
+fun[exp] obj(key: str, summary: str, depth: int, expanded: bol): JsonNode = {
+    return { key = key, kind = TYPE_OBJ, value = "", summary = summary, depth = .max(0, depth), expanded = expanded };
+};
+
+fun[exp] arr(key: str, summary: str, depth: int, expanded: bol): JsonNode = {
+    return { key = key, kind = TYPE_ARR, value = "", summary = summary, depth = .max(0, depth), expanded = expanded };
+};
+
+fun[exp] leaf(key: str, kind: int, value: str, depth: int): JsonNode = {
+    return { key = key, kind = kind, value = value, summary = "", depth = .max(0, depth), expanded = false };
+};
+
+fun[exp] new(title: str, nodes: vec[JsonNode]): JsonView = {
+    return { title = title, nodes = [mov]nodes, cursor = 0, width = 52, focused = true };
+};
+
+fun is_container(k: int): bol = { return k == TYPE_OBJ or k == TYPE_ARR; };
+
+fun visible_idxs(jv[bor]: JsonView): vec[int] = {
+    var[mut] out: vec[int] = {};
+    var[mut] hide_d: int = 0 - 1;
+    var[mut] i: int = 0;
+    while (i < .len(jv.nodes)) {
+        var nd: JsonNode = [cln]jv.nodes[i];
+        var[mut] skip: bol = false;
+        if (hide_d >= 0) {
+            if (nd.depth > hide_d) { skip = true; }
+            else { hide_d = 0 - 1; };
+        };
+        if (not skip) {
+            out.push(i);
+            if (is_container(nd.kind) and not nd.expanded) { hide_d = nd.depth; };
+        };
+        i = i + 1;
+    };
+    return out;
+};
+
+fun[exp] update(jv: JsonView, ev: event::Event): JsonView = {
+    if (not jv.focused) { return jv; };
+    var[mut] out: JsonView = jv;
+    var vis: vec[int] = visible_idxs([bor]out);
+    var n: int = .len(vis);
+    if (n == 0) { return out; };
+    out.cursor = libcolr::math::clamp_int(out.cursor, 0, n - 1);
+    if (event::is_up([bor]ev)) { out.cursor = libcolr::math::clamp_int(out.cursor - 1, 0, n - 1); }
+    else if (event::is_down([bor]ev)) { out.cursor = libcolr::math::clamp_int(out.cursor + 1, 0, n - 1); }
+    else if (event::is_enter([bor]ev) or event::is_space([bor]ev)) {
+        var ri: int = vis[out.cursor];
+        if (is_container(out.nodes[ri].kind)) { out.nodes[ri].expanded = not out.nodes[ri].expanded; };
+    };
+    return out;
+};
+
+fun val_color(kind: int, th[bor]: theme::Theme): libcolr::Color = {
+    if (kind == TYPE_STR) { return th.ok; };
+    if (kind == TYPE_NUM) { return th.warn; };
+    if (kind == TYPE_BOOL) { return th.secondary; };
+    if (kind == TYPE_NULL) { return th.err; };
+    return th.muted_fg;
+};
+
+pro[exp] view(jv[bor]: JsonView, th[bor]: theme::Theme): str = {
+    var vis: vec[int] = visible_idxs(jv);
+    var n: int = .len(vis);
+    if (n == 0) { return theme::paint_muted(th, "{}"); };
+    var cur: int = libcolr::math::clamp_int(jv.cursor, 0, n - 1);
+    var inner_w: int = .max(20, jv.width - 4);
+
+    var[mut] out: str = "";
+    var[mut] i: int = 0;
+    while (i < n) {
+        var nd: JsonNode = [cln]jv.nodes[vis[i]];
+        var is_sel: bol = jv.focused and i == cur;
+        var guides: str = text::repeat("│ ", nd.depth);
+        var[mut] fold: str = "  ";
+        if (is_container(nd.kind)) {
+            if (nd.expanded) { fold = "▾ "; } else { fold = "▸ "; };
+        };
+        var[mut] key_p: str = "";
+        if (.len(nd.key) > 0) { key_p = nd.key + ": "; };
+        var[mut] val_p: str = nd.value;
+        if (nd.kind == TYPE_STR) { val_p = "\"" + nd.value + "\""; }
+        else if (nd.kind == TYPE_OBJ) {
+            if (nd.expanded) { val_p = "{"; } else { val_p = "{… " + nd.summary + "}"; };
+        } else if (nd.kind == TYPE_ARR) {
+            if (nd.expanded) { val_p = "["; } else { val_p = "[… " + nd.summary + "]"; };
+        };
+
+        var plain_len: int = 2 + text::width(guides) + 2 + text::width(key_p) + text::width(val_p);
+        var pad_n: int = .max(0, inner_w - plain_len);
+        var vc: libcolr::Color = val_color(nd.kind, th);
+
+        var[mut] row: str = "";
+        if (is_sel) {
+            row = theme::paint_accent(th, "▎")
+            + theme::paint_on_selection(th, th.border_fg, false, " " + guides)
+            + theme::paint_on_selection(th, th.accent, true, fold)
+            + theme::paint_on_selection(th, th.info, true, key_p)
+            + theme::paint_on_selection(th, vc, false, val_p + text::repeat(" ", pad_n));
+        } else {
+            row = "  "
+            + theme::paint_border(th, guides)
+            + theme::paint_accent(th, fold)
+            + theme::paint_info(th, key_p)
+            + theme::paint_fg(th, vc, val_p);
+        };
+        if (i > 0) { out = out + "\n"; };
+        out = out + row;
+        i = i + 1;
+    };
+
+    var cur_k: str = jv.nodes[vis[cur]].key;
+    var[mut] path_s: str = "$";
+    if (.len(cur_k) > 0) { path_s = "$ › " + cur_k; };
+
+    var[mut] opts: box::FrameOpts = box::frame_opts();
+    opts.title = jv.title;
+    opts.width = jv.width;
+    opts.focused = jv.focused;
+    opts.footer = path_s;
+    return box::frame(out, [bor]opts, th);
+};

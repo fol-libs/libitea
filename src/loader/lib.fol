@@ -1,0 +1,243 @@
+// Multi-cell kinetic terminal loaders: PulseWave, KnightRider, BrailleWave, DnaHelix, OrbitRings, MatrixRain.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+use event: loc = {"../event"};
+
+con[exp] PULSE_WAVE: int = 0;
+con[exp] KNIGHT_RIDER: int = 1;
+con[exp] BRAILLE_WAVE: int = 2;
+con[exp] DNA_HELIX: int = 3;
+con[exp] ORBIT_RINGS: int = 4;
+con[exp] MATRIX_RAIN: int = 5;
+
+typ[exp] Loader: rec = {
+    kind: int,
+    width: int,
+    frame: int,
+    label: str,
+    tone_ansi: int,
+};
+
+fun[exp] new(kind: int, width: int): Loader = {
+    return { kind = kind, width = .max(8, width), frame = 0, label = "", tone_ansi = 0 - 1 };
+};
+
+fun[exp] with_label(ld: Loader, label: str): Loader = {
+    var[mut] out: Loader = ld;
+    out.label = label;
+    return out;
+};
+
+fun[exp] with_tone_ansi(ld: Loader, ansi_idx: int): Loader = {
+    var[mut] out: Loader = ld;
+    out.tone_ansi = libcolr::math::clamp_int(ansi_idx, 0, 255);
+    return out;
+};
+
+fun[exp] tick(ld: Loader): Loader = {
+    var[mut] out: Loader = ld;
+    out.frame = out.frame + 1;
+    return out;
+};
+
+fun[exp] update(ld: Loader, ev: event::Event): Loader = {
+    if (event::is_tick([bor]ev)) { return tick(ld); };
+    return ld;
+};
+
+fun wave_bar(h: int): str = {
+    if (h <= 0) { return "▁"; };
+    if (h == 1) { return "▂"; };
+    if (h == 2) { return "▃"; };
+    if (h == 3) { return "▄"; };
+    if (h == 4) { return "▅"; };
+    if (h == 5) { return "▆"; };
+    if (h == 6) { return "▇"; };
+    return "█";
+};
+
+fun braille_wave_glyph(h: int): str = {
+    if (h <= 0) { return "⣀"; };
+    if (h == 1) { return "⣤"; };
+    if (h == 2) { return "⣶"; };
+    if (h == 3) { return "⣿"; };
+    if (h == 4) { return "⠿"; };
+    if (h == 5) { return "⠛"; };
+    return "⠉";
+};
+
+fun tri_wave(phase: int, period: int, peak: int): int = {
+    var p: int = .max(2, period);
+    var m: int = ((phase % p) + p) % p;
+    var half: int = p / 2;
+    var[mut] dist: int = m;
+    if (m > half) { dist = p - m; };
+    return (dist * peak) / .max(1, half);
+};
+
+pro paint_cell(ld[bor]: Loader, t: flt, intensity: flt, ch: str, bold: bol, th[bor]: theme::Theme): str = {
+    if (ld.tone_ansi >= 0 and th.policy.enabled and th.policy.profile != libcolr::PROFILE_NONE) {
+        var tv: int = libcolr::math::clamp_int(210 - .flt_to_int(intensity * 165.0), 32, 224);
+        return theme::paint_toned(th, ld.tone_ansi, tv, libcolr::TONE_MODE_OKLCH, bold, ch);
+    };
+    var base: libcolr::Color = libcolr::gradient_sample([bor]th.grad_accent, libcolr::math::clamp01(t));
+    if (bold) { return theme::paint_fg_bold(th, base, ch); };
+    return theme::paint_fg(th, base, ch);
+};
+
+pro view_pulse_wave(ld[bor]: Loader, th[bor]: theme::Theme): str = {
+    var w: int = ld.width;
+    var[mut] s: str = "";
+    var[mut] i: int = 0;
+    while (i < w) {
+        var h: int = tri_wave(ld.frame + (i * 2), 14, 7);
+        var t: flt = .int_to_flt(i) / .int_to_flt(.max(1, w - 1));
+        var inten: flt = .int_to_flt(h) / 7.0;
+        s = s + paint_cell(ld, t, inten, wave_bar(h), h >= 5, th);
+        i = i + 1;
+    };
+    if (.len(ld.label) > 0) { return s + " " + theme::paint_text(th, ld.label); };
+    return s;
+};
+
+pro view_knight_rider(ld[bor]: Loader, th[bor]: theme::Theme): str = {
+    var inner_w: int = .max(4, ld.width - 2);
+    var travel: int = .max(1, inner_w - 1);
+    var cyc: int = travel * 2;
+    var m: int = ((ld.frame % cyc) + cyc) % cyc;
+    var[mut] head: int = m;
+    if (m > travel) { head = cyc - m; };
+    var[mut] s: str = theme::paint_border(th, "▕");
+    var[mut] i: int = 0;
+    while (i < inner_w) {
+        var d: int = .abs(i - head);
+        var t: flt = .int_to_flt(i) / .int_to_flt(.max(1, inner_w - 1));
+        if (d == 0) { s = s + paint_cell(ld, t, 1.0, "█", true, th); }
+        else if (d == 1) { s = s + paint_cell(ld, t, 0.78, "▓", true, th); }
+        else if (d == 2) { s = s + paint_cell(ld, t, 0.52, "▒", false, th); }
+        else if (d == 3) { s = s + paint_cell(ld, t, 0.28, "░", false, th); }
+        else { s = s + theme::paint_border(th, "·"); };
+        i = i + 1;
+    };
+    s = s + theme::paint_border(th, "▏");
+    if (.len(ld.label) > 0) { return s + " " + theme::paint_text(th, ld.label); };
+    return s;
+};
+
+pro view_braille_wave(ld[bor]: Loader, th[bor]: theme::Theme): str = {
+    var w: int = ld.width;
+    var[mut] s: str = "";
+    var[mut] i: int = 0;
+    while (i < w) {
+        var h: int = tri_wave(ld.frame + i, 12, 6);
+        var t: flt = .int_to_flt(i) / .int_to_flt(.max(1, w - 1));
+        var inten: flt = .int_to_flt(h) / 6.0;
+        s = s + paint_cell(ld, t, inten, braille_wave_glyph(h), h >= 3, th);
+        i = i + 1;
+    };
+    if (.len(ld.label) > 0) { return s + " " + theme::paint_text(th, ld.label); };
+    return s;
+};
+
+pro view_dna_helix(ld[bor]: Loader, th[bor]: theme::Theme): str = {
+    var w: int = ld.width;
+    var[mut] top: str = "";
+    var[mut] bot: str = "";
+    var[mut] i: int = 0;
+    while (i < w) {
+        var ph: int = ((ld.frame + i) % 8 + 8) % 8;
+        var[mut] a1: int = 6;
+        if (ld.tone_ansi >= 0) { a1 = ld.tone_ansi; };
+        var a2: int = ((a1 % 6) + 1);
+        if (ph == 0 or ph == 4) {
+            top = top + theme::paint_toned(th, a1, 52, libcolr::TONE_MODE_OKLCH, true, "●");
+            bot = bot + theme::paint_toned(th, a2, 52, libcolr::TONE_MODE_OKLCH, true, "●");
+        } else if (ph == 1 or ph == 3) {
+            top = top + theme::paint_toned(th, a1, 80, libcolr::TONE_MODE_OKLCH, false, "╲");
+            bot = bot + theme::paint_toned(th, a2, 80, libcolr::TONE_MODE_OKLCH, false, "╱");
+        } else if (ph == 2) {
+            top = top + theme::paint_border(th, "╳");
+            bot = bot + theme::paint_border(th, "╳");
+        } else if (ph == 5 or ph == 7) {
+            top = top + theme::paint_toned(th, a2, 80, libcolr::TONE_MODE_OKLCH, false, "╱");
+            bot = bot + theme::paint_toned(th, a1, 80, libcolr::TONE_MODE_OKLCH, false, "╲");
+        } else {
+            top = top + theme::paint_border(th, "┆");
+            bot = bot + theme::paint_border(th, "┆");
+        };
+        i = i + 1;
+    };
+    if (.len(ld.label) > 0) {
+        return top + "  " + theme::paint_bold(th, ld.label) + "\n" + bot;
+    };
+    return top + "\n" + bot;
+};
+
+pro view_orbit_rings(ld[bor]: Loader, th[bor]: theme::Theme): str = {
+    var ph: int = ((ld.frame % 8) + 8) % 8;
+    var[mut] r0: str = "  ╭───╮  ";
+    var[mut] r1: str = "  │ ◉ │  ";
+    var[mut] r2: str = "  ╰───╯  ";
+    if (ph == 0) { r0 = "  ●───╮  "; }
+    else if (ph == 1) { r0 = "  ╭─●─╮  "; }
+    else if (ph == 2) { r0 = "  ╭───●  "; }
+    else if (ph == 3) { r1 = "  │ ◉ ●  "; }
+    else if (ph == 4) { r2 = "  ╰───●  "; }
+    else if (ph == 5) { r2 = "  ╰─●─╯  "; }
+    else if (ph == 6) { r2 = "  ●───╯  "; }
+    else { r1 = "  ● ◉ │  "; };
+    var c0: str = paint_cell(ld, 0.15, 0.9, r0, true, th);
+    var c1: str = paint_cell(ld, 0.5, 1.0, r1, true, th);
+    var c2: str = paint_cell(ld, 0.85, 0.75, r2, false, th);
+    if (.len(ld.label) > 0) {
+        return c0 + "\n" + c1 + " " + theme::paint_text(th, ld.label) + "\n" + c2;
+    };
+    return c0 + "\n" + c1 + "\n" + c2;
+};
+
+pro view_matrix_rain(ld[bor]: Loader, th[bor]: theme::Theme): str = {
+    var glyphs: vec[str] = { "0", "1", "A", "F", "7", "9", "C", "E", "3", "B", "5", "D" };
+    var w: int = ld.width;
+    var[mut] out: str = "";
+    var[mut] row: int = 0;
+    while (row < 3) {
+        var[mut] ln: str = "";
+        var[mut] x: int = 0;
+        while (x < w) {
+            var head_r: int = ((ld.frame + (x * 7) + (x / 3)) % 5 + 5) % 5;
+            var gi: int = ((ld.frame + (x * 5) + (row * 7)) % 12 + 12) % 12;
+            var g: str = glyphs[gi];
+            var d: int = head_r - row;
+            if (d == 0) {
+                ln = ln + theme::paint_toned(th, 2, 36, libcolr::TONE_MODE_OKLCH, true, g);
+            } else if (d == 1) {
+                ln = ln + theme::paint_toned(th, 2, 110, libcolr::TONE_MODE_OKLCH, false, g);
+            } else if (d == 2) {
+                ln = ln + theme::paint_toned(th, 2, 175, libcolr::TONE_MODE_OKLAB, false, g);
+            } else {
+                ln = ln + " ";
+            };
+            x = x + 1;
+        };
+        if (row > 0) { out = out + "\n"; };
+        if (row == 1 and .len(ld.label) > 0) {
+            out = out + ln + "  " + theme::paint_text(th, ld.label);
+        } else {
+            out = out + ln;
+        };
+        row = row + 1;
+    };
+    return out;
+};
+
+pro[exp] view(ld[bor]: Loader, th[bor]: theme::Theme): str = {
+    if (ld.kind == KNIGHT_RIDER) { return view_knight_rider(ld, th); };
+    if (ld.kind == BRAILLE_WAVE) { return view_braille_wave(ld, th); };
+    if (ld.kind == DNA_HELIX) { return view_dna_helix(ld, th); };
+    if (ld.kind == ORBIT_RINGS) { return view_orbit_rings(ld, th); };
+    if (ld.kind == MATRIX_RAIN) { return view_matrix_rain(ld, th); };
+    return view_pulse_wave(ld, th);
+};

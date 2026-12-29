@@ -1,145 +1,217 @@
-// Multi-line text editor: printable bytes insert at the cursor, enter splits
-// the line, backspace deletes (joining lines at column zero), and the arrow
-// keys move by row and column.
+// Multi-line text area editor with line numbers, cursor navigation, scrolling, and status footer.
 
 use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
 use text: loc = {"../text"};
-use key: loc = {"../key"};
+use box: loc = {"../box"};
+use event: loc = {"../event"};
 
-typ[exp] TextArea: rec = { content: str, row: int, col: int };
-
-fun[exp] new(): TextArea = {
-    return { content = "", row = 0, col = 0 };
+typ[exp] TextArea: rec = {
+    lines: vec[str],
+    row: int,
+    col: int,
+    scroll: int,
+    width: int,
+    height: int,
+    title: str,
+    placeholder: str,
+    show_line_numbers: bol,
+    focused: bol,
 };
 
-// Byte offset of the start of `wanted` line inside `content`.
-fun[] line_start(content: str, wanted: int): int = {
-    var total: int = .len(content);
-    var[mut] index: int = 0;
-    var[mut] line: int = 0;
-    loop (index < total) {
-        if (line == wanted) {
-            return index;
-        }
-        if (std::strn::byte_at(content, index) == 10) {
-            line = line + 1;
-        }
-        index = index + 1;
-    }
-    return total;
+fun[exp] new(width: int, height: int): TextArea = {
+    var init_lines: vec[str] = { "" };
+    return {
+        lines = [mov]init_lines,
+        row = 0,
+        col = 0,
+        scroll = 0,
+        width = .max(16, width),
+        height = .max(3, height),
+        title = "",
+        placeholder = "Type here...",
+        show_line_numbers = true,
+        focused = true,
+    };
 };
 
-fun[exp] update(area: TextArea, pressed: int): TextArea = {
-    var content: str = [cln]area.content;
-    var row: int = [cpy]area.row;
-    var col: int = [cpy]area.col;
-    var lines: int = text::count_lines(content);
-    var line: str = text::line_at(content, row);
-    var line_len: int = .len(line);
-    if (pressed == key::UP) {
-        if (row > 0) {
-            row = row - 1;
-            var up_len: int = .len(text::line_at(content, row));
-            if (col > up_len) {
-                col = up_len;
-            }
-        }
-        return { content = content, row = row, col = col };
-    }
-    if (pressed == key::DOWN) {
-        if (row < lines - 1) {
-            row = row + 1;
-            var down_len: int = .len(text::line_at(content, row));
-            if (col > down_len) {
-                col = down_len;
-            }
-        }
-        return { content = content, row = row, col = col };
-    }
-    if (pressed == key::LEFT) {
-        if (col > 0) {
-            col = col - 1;
-        } else {
-            if (row > 0) {
-                row = row - 1;
-                col = .len(text::line_at(content, row));
-            }
-        }
-        return { content = content, row = row, col = col };
-    }
-    if (pressed == key::RIGHT) {
-        if (col < line_len) {
-            col = col + 1;
-        } else {
-            if (row < lines - 1) {
-                row = row + 1;
-                col = 0;
-            }
-        }
-        return { content = content, row = row, col = col };
-    }
-    var offset: int = line_start(content, row) + col;
-    var total: int = .len(content);
-    if (pressed == key::ENTER) {
-        var grown: str = std::strn::sub(content, 0, offset) + "\n"
-        + std::strn::sub(content, offset, total - offset);
-        return { content = grown, row = row + 1, col = 0 };
-    }
-    if (pressed == key::BACKSPACE) {
-        if (offset > 0) {
-            var removed: int = std::strn::byte_at(content, offset - 1);
-            var kept: str = std::strn::sub(content, 0, offset - 1)
-            + std::strn::sub(content, offset, total - offset);
-            if (removed == 10) {
-                var up_len: int = .len(text::line_at(content, row - 1));
-                return { content = kept, row = row - 1, col = up_len };
-            }
-            return { content = kept, row = row, col = col - 1 };
-        }
-        return { content = content, row = row, col = col };
-    }
-    if (pressed >= 32) {
-        if (pressed <= 126) {
-            var grown: str = std::strn::sub(content, 0, offset)
-            + std::strn::from_byte(pressed)
-            + std::strn::sub(content, offset, total - offset);
-            return { content = grown, row = row, col = col + 1 };
-        }
-    }
-    return { content = content, row = row, col = col };
+fun[exp] set_value(ta: TextArea, content: str): TextArea = {
+    var[mut] out: TextArea = ta;
+    out.lines = text::split_lines(content);
+    if (.len(out.lines) == 0) { out.lines.push(""); };
+    out.row = .len(out.lines) - 1;
+    out.col = .len(out.lines[out.row]);
+    if (out.row >= out.height) { out.scroll = out.row - out.height + 1; }
+    else { out.scroll = 0; };
+    return out;
 };
 
-// Render with an inverted cursor cell.
-fun[exp] view(area[bor]: TextArea): str = {
-    var content: str = [cln]area.content;
-    var row: int = area.row;
-    var col: int = area.col;
-    var lines: int = text::count_lines(content);
-    var[mut] built: str = "";
-    var[mut] index: int = 0;
-    loop (index < lines) {
-        var line: str = text::line_at(content, index);
-        if (index == row) {
-            var line_len: int = .len(line);
-            var before: str = std::strn::sub(line, 0, col);
-            if (col >= line_len) {
-                built = built + before + "\e[7m \e[0m";
+fun[exp] value(ta[bor]: TextArea): str = {
+    return text::join_lines([bor]ta.lines);
+};
+
+fun clamp_cursor(ta: TextArea): TextArea = {
+    var[mut] out: TextArea = ta;
+    if (.len(out.lines) == 0) { out.lines.push(""); };
+    out.row = libcolr::math::clamp_int(out.row, 0, .len(out.lines) - 1);
+    out.col = libcolr::math::clamp_int(out.col, 0, .len(out.lines[out.row]));
+    if (out.row < out.scroll) { out.scroll = out.row; };
+    if (out.row >= out.scroll + out.height) { out.scroll = out.row - out.height + 1; };
+    if (out.scroll < 0) { out.scroll = 0; };
+    return out;
+};
+
+fun[exp] update(ta: TextArea, ev: event::Event): TextArea = {
+    if (not ta.focused) { return ta; };
+    var[mut] out: TextArea = clamp_cursor(ta);
+
+    if (event::is_key([bor]ev, event::KEY_UP)) {
+        out.row = out.row - 1;
+        return clamp_cursor(out);
+    };
+    if (event::is_key([bor]ev, event::KEY_DOWN)) {
+        out.row = out.row + 1;
+        return clamp_cursor(out);
+    };
+    if (event::is_key([bor]ev, event::KEY_LEFT)) {
+        if (out.col > 0) { out.col = out.col - 1; }
+        else if (out.row > 0) {
+            out.row = out.row - 1;
+            out.col = .len(out.lines[out.row]);
+        };
+        return clamp_cursor(out);
+    };
+    if (event::is_key([bor]ev, event::KEY_RIGHT)) {
+        if (out.col < .len(out.lines[out.row])) { out.col = out.col + 1; }
+        else if (out.row + 1 < .len(out.lines)) {
+            out.row = out.row + 1;
+            out.col = 0;
+        };
+        return clamp_cursor(out);
+    };
+    if (event::is_home([bor]ev)) { out.col = 0; return out; };
+    if (event::is_end([bor]ev)) { out.col = .len(out.lines[out.row]); return out; };
+    if (event::is_enter([bor]ev)) {
+        var line: str = out.lines[out.row];
+        var left: str = std::strn::sub(line, 0, out.col);
+        var right: str = std::strn::sub(line, out.col, .len(line) - out.col);
+        var[mut] next_lines: vec[str] = {};
+        var[mut] i: int = 0;
+        while (i < .len(out.lines)) {
+            if (i == out.row) {
+                next_lines.push(left);
+                next_lines.push(right);
             } else {
-                var glyph: str = std::strn::sub(line, col, 1);
-                var after: str = std::strn::sub(line, col + 1, line_len - col - 1);
-                built = built + before + "\e[7m" + glyph + "\e[0m" + after;
-            }
-        } else {
-            built = built + line;
-        }
-        if (index < lines - 1) {
-            built = built + "\r\n";
-        }
-        index = index + 1;
-    }
-    return built;
+                next_lines.push(out.lines[i]);
+            };
+            i = i + 1;
+        };
+        out.lines = [mov]next_lines;
+        out.row = out.row + 1;
+        out.col = 0;
+        return clamp_cursor(out);
+    };
+    if (event::is_backspace([bor]ev)) {
+        var line: str = out.lines[out.row];
+        if (out.col > 0) {
+            var left: str = std::strn::sub(line, 0, out.col - 1);
+            var right: str = std::strn::sub(line, out.col, .len(line) - out.col);
+            out.lines[out.row] = left + right;
+            out.col = out.col - 1;
+        } else if (out.row > 0) {
+            var prev_len: int = .len(out.lines[out.row - 1]);
+            var merged: str = out.lines[out.row - 1] + line;
+            var[mut] next_lines: vec[str] = {};
+            var[mut] i: int = 0;
+            while (i < .len(out.lines)) {
+                if (i == out.row - 1) { next_lines.push(merged); }
+                else if (i != out.row) { next_lines.push(out.lines[i]); };
+                i = i + 1;
+            };
+            out.lines = [mov]next_lines;
+            out.row = out.row - 1;
+            out.col = prev_len;
+        };
+        return clamp_cursor(out);
+    };
+    if (event::is_char([bor]ev)) {
+        var line: str = out.lines[out.row];
+        var left: str = std::strn::sub(line, 0, out.col);
+        var right: str = std::strn::sub(line, out.col, .len(line) - out.col);
+        out.lines[out.row] = left + ev.ch + right;
+        out.col = out.col + .len(ev.ch);
+        return out;
+    };
+    return out;
 };
 
-fun[exp] value(area[bor]: TextArea): str = {
-    return [cln]area.content;
+pro[exp] view(ta[bor]: TextArea, th[bor]: theme::Theme): str = {
+    var total: int = .len(ta.lines);
+    var is_empty: bol = total == 1 and .len(ta.lines[0]) == 0;
+    var[mut] gutter_w: int = 0;
+    if (ta.show_line_numbers) { gutter_w = 6; };
+    var text_w: int = .max(6, ta.width - 4 - gutter_w);
+    var[mut] rows: vec[str] = {};
+    var[mut] r: int = 0;
+    while (r < ta.height) {
+        var li: int = ta.scroll + r;
+        var[mut] prefix: str = "";
+        if (ta.show_line_numbers) {
+            if (li < total) {
+                var num_s: str = text::pad_left(std::fmt::int_to_str(li + 1), 3);
+                if (li == ta.row and ta.focused) {
+                    prefix = theme::paint_accent(th, num_s) + " " + theme::paint_border(th, "│") + " ";
+                } else {
+                    prefix = theme::paint_muted(th, num_s) + " " + theme::paint_border(th, "│") + " ";
+                };
+            } else {
+                prefix = theme::paint_muted(th, "  ~") + " " + theme::paint_border(th, "│") + " ";
+            };
+        };
+        if (li < total) {
+            var line: str = ta.lines[li];
+            if (is_empty and li == 0) {
+                if (ta.focused) {
+                    rows.push(prefix + theme::paint_accent_solid(th, " ") + theme::paint_muted(th, text::truncate(ta.placeholder, text_w - 1, "…")));
+                } else {
+                    rows.push(prefix + theme::paint_muted(th, text::truncate(ta.placeholder, text_w, "…")));
+                };
+            } else if (ta.focused and li == ta.row) {
+                var n: int = .len(line);
+                var c: int = libcolr::math::clamp_int(ta.col, 0, n);
+                var[mut] h_off: int = 0;
+                if (c >= text_w) { h_off = c - text_w + 1; };
+                var wlen: int = .min(text_w, n - h_off);
+                var wline: str = std::strn::sub(line, h_off, wlen);
+                var rc: int = libcolr::math::clamp_int(c - h_off, 0, .len(wline));
+                var left: str = std::strn::sub(wline, 0, rc);
+                var[mut] at_c: str = " ";
+                var[mut] right: str = "";
+                if (rc < .len(wline)) {
+                    at_c = std::strn::sub(wline, rc, 1);
+                    right = std::strn::sub(wline, rc + 1, .len(wline) - rc - 1);
+                };
+                rows.push(
+                    prefix
+                    + theme::paint_text(th, left)
+                    + theme::paint_accent_solid(th, at_c)
+                    + theme::paint_text(th, right)
+                );
+            } else {
+                rows.push(prefix + theme::paint_text(th, text::truncate(line, text_w, "…")));
+            };
+        } else {
+            rows.push(prefix);
+        };
+        r = r + 1;
+    };
+
+    var[mut] opts: box::FrameOpts = box::frame_opts();
+    opts.title = ta.title;
+    opts.width = ta.width;
+    opts.focused = ta.focused;
+    opts.footer = "Ln " + std::fmt::int_to_str(ta.row + 1) + ", Col " + std::fmt::int_to_str(ta.col + 1)
+    + " • " + std::fmt::int_to_str(total) + " lines";
+    return box::frame(text::join_lines([bor]rows), [bor]opts, th);
 };

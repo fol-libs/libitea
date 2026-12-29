@@ -1,0 +1,321 @@
+// Animated spinner widget with 48 presets (echo + cli-spinners), OKLCH/OSC 44105 coloring, and lifecycle states.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use event: loc = {"../event"};
+
+con[exp] PRESET_COUNT: int = 48;
+
+// Core presets (0..11)
+con[exp] DOTS: int = 0;
+con[exp] LINE: int = 1;
+con[exp] ARC: int = 2;
+con[exp] PULSE: int = 3;
+con[exp] BOUNCE: int = 4;
+con[exp] MOON: int = 5;
+con[exp] BARS: int = 6;
+con[exp] POINTS: int = 7;
+con[exp] METER: int = 8;
+con[exp] HAMBURGER: int = 9;
+con[exp] ELLIPSIS: int = 10;
+con[exp] MINI_DOT: int = 11;
+
+// bresilla/echo presets (12..25)
+con[exp] PIPE: int = 12;
+con[exp] SIMPLE_DOTS: int = 13;
+con[exp] DOTS_SCROLLING: int = 14;
+con[exp] FLIP: int = 15;
+con[exp] TOGGLE: int = 16;
+con[exp] LAYER: int = 17;
+con[exp] DQPB: int = 18;
+con[exp] BOUNCING_BAR: int = 19;
+con[exp] BOUNCING_BALL: int = 20;
+con[exp] AESTHETIC: int = 21;
+con[exp] BINARY: int = 22;
+con[exp] GROW_VERTICAL: int = 23;
+con[exp] GROW_HORIZONTAL: int = 24;
+con[exp] POINT_ECHO: int = 25;
+
+// Extended cli-spinners / Braille / geometric / retro presets (26..47)
+con[exp] DOTS2: int = 26;
+con[exp] DOTS3: int = 27;
+con[exp] DOTS8: int = 28;
+con[exp] DOTS_CIRCLE: int = 29;
+con[exp] SAND: int = 30;
+con[exp] BOX_BOUNCE: int = 31;
+con[exp] BOX_BOUNCE2: int = 32;
+con[exp] TRIANGLE: int = 33;
+con[exp] SQUARE_CORNERS: int = 34;
+con[exp] CIRCLE_QUARTERS: int = 35;
+con[exp] CIRCLE_HALVES: int = 36;
+con[exp] ARROW: int = 37;
+con[exp] STAR: int = 38;
+con[exp] STAR2: int = 39;
+con[exp] NOISE: int = 40;
+con[exp] BALLOON: int = 41;
+con[exp] PONG: int = 42;
+con[exp] SHARK: int = 43;
+con[exp] DNA: int = 44;
+con[exp] WAVE: int = 45;
+con[exp] ORBIT: int = 46;
+con[exp] HEX_SCAN: int = 47;
+
+// Lifecycle states (inspired by echo::spinner::stop / ora)
+con[exp] STATE_RUNNING: int = 0;
+con[exp] STATE_OK: int = 1;
+con[exp] STATE_ERR: int = 2;
+con[exp] STATE_WARN: int = 3;
+
+typ[exp] Spinner: rec = {
+    preset: int,
+    frame: int,
+    prefix: str,
+    label: str,
+    suffix: str,
+    rainbow: bol,
+    tone_ansi: int,
+    state: int,
+};
+
+fun[exp] new(preset: int): Spinner = {
+    return {
+        preset = preset,
+        frame = 0,
+        prefix = "",
+        label = "",
+        suffix = "",
+        rainbow = true,
+        tone_ansi = 0 - 1,
+        state = STATE_RUNNING,
+    };
+};
+
+fun[exp] with_label(sp: Spinner, label: str): Spinner = {
+    var[mut] out: Spinner = sp;
+    out.label = label;
+    return out;
+};
+
+fun[exp] with_prefix(sp: Spinner, prefix: str): Spinner = {
+    var[mut] out: Spinner = sp;
+    out.prefix = prefix;
+    return out;
+};
+
+fun[exp] with_suffix(sp: Spinner, suffix: str): Spinner = {
+    var[mut] out: Spinner = sp;
+    out.suffix = suffix;
+    return out;
+};
+
+fun[exp] with_rainbow(sp: Spinner, enabled: bol): Spinner = {
+    var[mut] out: Spinner = sp;
+    out.rainbow = enabled;
+    return out;
+};
+
+fun[exp] with_tone_ansi(sp: Spinner, ansi_idx: int): Spinner = {
+    var[mut] out: Spinner = sp;
+    out.tone_ansi = libcolr::math::clamp_int(ansi_idx, 0, 255);
+    out.rainbow = false;
+    return out;
+};
+
+fun[exp] succeed(sp: Spinner, msg: str): Spinner = {
+    var[mut] out: Spinner = sp;
+    out.state = STATE_OK;
+    if (.len(msg) > 0) { out.label = msg; };
+    return out;
+};
+
+fun[exp] fail(sp: Spinner, msg: str): Spinner = {
+    var[mut] out: Spinner = sp;
+    out.state = STATE_ERR;
+    if (.len(msg) > 0) { out.label = msg; };
+    return out;
+};
+
+fun[exp] warn_stop(sp: Spinner, msg: str): Spinner = {
+    var[mut] out: Spinner = sp;
+    out.state = STATE_WARN;
+    if (.len(msg) > 0) { out.label = msg; };
+    return out;
+};
+
+fun[exp] tick(sp: Spinner): Spinner = {
+    if (sp.state != STATE_RUNNING) { return sp; };
+    var[mut] out: Spinner = sp;
+    out.frame = out.frame + 1;
+    return out;
+};
+
+fun[exp] update(sp: Spinner, ev: event::Event): Spinner = {
+    if (event::is_tick([bor]ev)) { return tick(sp); };
+    return sp;
+};
+
+fun[exp] preset_name(preset: int): str = {
+    if (preset == DOTS) { return "dots"; };
+    if (preset == LINE) { return "line"; };
+    if (preset == ARC) { return "arc"; };
+    if (preset == PULSE) { return "pulse"; };
+    if (preset == BOUNCE) { return "bounce"; };
+    if (preset == MOON) { return "moon"; };
+    if (preset == BARS) { return "bars"; };
+    if (preset == POINTS) { return "points"; };
+    if (preset == METER) { return "meter"; };
+    if (preset == HAMBURGER) { return "hamburger"; };
+    if (preset == ELLIPSIS) { return "ellipsis"; };
+    if (preset == MINI_DOT) { return "mini_dot"; };
+    if (preset == PIPE) { return "pipe"; };
+    if (preset == SIMPLE_DOTS) { return "simple_dots"; };
+    if (preset == DOTS_SCROLLING) { return "dots_scroll"; };
+    if (preset == FLIP) { return "flip"; };
+    if (preset == TOGGLE) { return "toggle"; };
+    if (preset == LAYER) { return "layer"; };
+    if (preset == DQPB) { return "dqpb"; };
+    if (preset == BOUNCING_BAR) { return "bounce_bar"; };
+    if (preset == BOUNCING_BALL) { return "bounce_ball"; };
+    if (preset == AESTHETIC) { return "aesthetic"; };
+    if (preset == BINARY) { return "binary"; };
+    if (preset == GROW_VERTICAL) { return "grow_vert"; };
+    if (preset == GROW_HORIZONTAL) { return "grow_horiz"; };
+    if (preset == POINT_ECHO) { return "point_echo"; };
+    if (preset == DOTS2) { return "dots2"; };
+    if (preset == DOTS3) { return "dots3"; };
+    if (preset == DOTS8) { return "dots8"; };
+    if (preset == DOTS_CIRCLE) { return "dots_circle"; };
+    if (preset == SAND) { return "sand"; };
+    if (preset == BOX_BOUNCE) { return "box_bounce"; };
+    if (preset == BOX_BOUNCE2) { return "box_bounce2"; };
+    if (preset == TRIANGLE) { return "triangle"; };
+    if (preset == SQUARE_CORNERS) { return "sq_corners"; };
+    if (preset == CIRCLE_QUARTERS) { return "quarters"; };
+    if (preset == CIRCLE_HALVES) { return "halves"; };
+    if (preset == ARROW) { return "arrow"; };
+    if (preset == STAR) { return "star"; };
+    if (preset == STAR2) { return "star2"; };
+    if (preset == NOISE) { return "noise"; };
+    if (preset == BALLOON) { return "balloon"; };
+    if (preset == PONG) { return "pong"; };
+    if (preset == SHARK) { return "shark"; };
+    if (preset == DNA) { return "dna"; };
+    if (preset == WAVE) { return "wave"; };
+    if (preset == ORBIT) { return "orbit"; };
+    if (preset == HEX_SCAN) { return "hex_scan"; };
+    return "dots";
+};
+
+fun[exp] interval_ms(preset: int): int = {
+    if (preset == SIMPLE_DOTS or preset == ELLIPSIS) { return 300; };
+    if (preset == DOTS_SCROLLING or preset == LAYER or preset == BALLOON) { return 160; };
+    if (preset == LINE or preset == GROW_VERTICAL or preset == GROW_HORIZONTAL) { return 120; };
+    if (preset == FLIP) { return 70; };
+    return 80;
+};
+
+fun frames_ext(preset: int): vec[str] = {
+    if (preset == DOTS2) { return { "⣾", "⣽", "⣻", "⢿", "⡿", "⣟", "⣯", "⣷" }; };
+    if (preset == DOTS3) { return { "⠋", "⠙", "⠚", "⠞", "⠖", "⠦", "⠴", "⠲", "⠳", "⠓" }; };
+    if (preset == DOTS8) { return { "⠁", "⠉", "⠙", "⠚", "⠒", "⠂", "⠒", "⠲", "⠴", "⠤", "⠄", "⠤", "⠠", "⠤", "⠦", "⠖", "⠒", "⠐", "⠒", "⠓", "⠋", "⠉", "⠈" }; };
+    if (preset == DOTS_CIRCLE) { return { "◡", "⊙", "◠", "⊙" }; };
+    if (preset == SAND) { return { "⠁", "⠂", "⠄", "⡀", "⡈", "⡐", "⡠", "⣀", "⣁", "⣂", "⣄", "⣤", "⣦", "⣶", "⣷", "⣿", "⡿", "⠿", "⢟", "⠟", "⡛", "⠛", "⠫", "⢋", "⠋", "⠍", "⡉", "⠉" }; };
+    if (preset == BOX_BOUNCE) { return { "▖", "▘", "▝", "▗" }; };
+    if (preset == BOX_BOUNCE2) { return { "▌", "▀", "▐", "▄" }; };
+    if (preset == TRIANGLE) { return { "◢", "◣", "◤", "◥" }; };
+    if (preset == SQUARE_CORNERS) { return { "◰", "◳", "◲", "◱" }; };
+    if (preset == CIRCLE_QUARTERS) { return { "◴", "◷", "◶", "◵" }; };
+    if (preset == CIRCLE_HALVES) { return { "◐", "◓", "◑", "◒" }; };
+    if (preset == ARROW) { return { "←", "↖", "↑", "↗", "→", "↘", "↓", "↙" }; };
+    if (preset == STAR) { return { "✶", "✸", "✹", "✺", "✹", "✷" }; };
+    if (preset == STAR2) { return { "+", "x", "*" }; };
+    if (preset == NOISE) { return { "▓", "▒", "░", "▒" }; };
+    if (preset == BALLOON) { return { " ", ".", "o", "O", "@", "*", "O", "o", "." }; };
+    if (preset == PONG) { return { "▐⠂     ▌", "▐⠈     ▌", "▐ ⠂    ▌", "▐  ⠠   ▌", "▐   ⡀  ▌", "▐    ⠠ ▌", "▐     ⠂▌", "▐     ⠈▌", "▐    ⠂ ▌", "▐   ⠠  ▌", "▐  ⡀   ▌", "▐ ⠠    ▌" }; };
+    if (preset == SHARK) { return { "▐|\\______▌", "▐_|\\_____▌", "▐__|\\____▌", "▐___|\\___▌", "▐____|\\__▌", "▐_____|\\_▌", "▐______|\\▌", "▐_____/| ▌", "▐____/|__▌", "▐___/|___▌", "▐__/|____▌", "▐_/|_____▌", "▐/|______▌" }; };
+    if (preset == DNA) { return { "⠁⢀", "⠂⠠", "⠄⠐", "⡀⠈", "⠄⠐", "⠂⠠" }; };
+    if (preset == WAVE) { return { "▁▂▃▄▅", "▂▃▄▅▆", "▃▄▅▆▇", "▄▅▆▇█", "▅▆▇█▇", "▆▇█▇▆", "▇█▇▆▅", "█▇▆▅▄", "▇▆▅▄▃", "▆▅▄▃▂", "▅▄▃▂▁", "▄▃▂▁▂", "▃▂▁▂▃", "▂▁▂▃▄" }; };
+    if (preset == ORBIT) { return { "(◐   )", "( ◓  )", "(  ◑ )", "(   ◒)", "(  ◐ )", "( ◓  )" }; };
+    if (preset == HEX_SCAN) { return { "0x0F", "0x2A", "0x4C", "0x7E", "0x91", "0xB8", "0xD4", "0xF0" }; };
+    return { "⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏" };
+};
+
+fun[exp] frames_for(preset: int): vec[str] = {
+    if (preset >= 26) { return frames_ext(preset); };
+    if (preset == LINE) { return { "|", "/", "-", "\\" }; };
+    if (preset == ARC) { return { "◜", "◠", "◝", "◞", "◡", "◟" }; };
+    if (preset == PULSE) { return { "█", "▓", "▒", "░", "▒", "▓" }; };
+    if (preset == BOUNCE) { return { "⠁", "⠂", "⠄", "⡀", "⢀", "⠠", "⠐", "⠈" }; };
+    if (preset == MOON) { return { "○", "◔", "◑", "◕", "●", "◕", "◑", "◔" }; };
+    if (preset == BARS) { return { "▁", "▂", "▃", "▄", "▅", "▆", "▇", "█", "▇", "▆", "▅", "▄", "▃", "▂" }; };
+    if (preset == POINTS) { return { "∙∙∙", "●∙∙", "∙●∙", "∙∙●" }; };
+    if (preset == METER) { return { "▱▱▱", "▰▱▱", "▰▰▱", "▰▰▰", "▰▰▱", "▰▱▱" }; };
+    if (preset == HAMBURGER) { return { "☱", "☲", "☴", "☲" }; };
+    if (preset == ELLIPSIS) { return { "   ", ".  ", ".. ", "..." }; };
+    if (preset == MINI_DOT) { return { "⠋", "⠙", "⠚", "⠞", "⠖", "⠦", "⠴", "⠲", "⠳", "⠓" }; };
+    if (preset == PIPE) { return { "┤", "┘", "┴", "└", "├", "┌", "┬", "┐" }; };
+    if (preset == SIMPLE_DOTS) { return { ".  ", ".. ", "...", "   " }; };
+    if (preset == DOTS_SCROLLING) { return { ".  ", ".. ", "...", " ..", "  .", "   " }; };
+    if (preset == FLIP) { return { "_", "_", "-", "`", "'", "´", "-", "_" }; };
+    if (preset == TOGGLE) { return { "=", "*", "-" }; };
+    if (preset == LAYER) { return { "-", "=", "≡", "=" }; };
+    if (preset == DQPB) { return { "d", "q", "p", "b" }; };
+    if (preset == BOUNCING_BAR) { return { "[    ]", "[=   ]", "[==  ]", "[=== ]", "[====]", "[ ===]", "[  ==]", "[   =]", "[    ]", "[   =]", "[  ==]", "[ ===]", "[====]", "[=== ]", "[==  ]", "[=   ]" }; };
+    if (preset == BOUNCING_BALL) { return { "( ●   )", "(  ●  )", "(   ● )", "(    ●)", "(   ● )", "(  ●  )", "( ●   )", "(●    )" }; };
+    if (preset == AESTHETIC) { return { "▰▱▱▱▱▱▱", "▰▰▱▱▱▱▱", "▰▰▰▱▱▱▱", "▰▰▰▰▱▱▱", "▰▰▰▰▰▱▱", "▰▰▰▰▰▰▱", "▰▰▰▰▰▰▰", "▱▰▰▰▰▰▰", "▱▱▰▰▰▰▰", "▱▱▱▰▰▰▰", "▱▱▱▱▰▰▰", "▱▱▱▱▱▰▰", "▱▱▱▱▱▱▰" }; };
+    if (preset == BINARY) { return { "010010", "001100", "100101", "111010", "111101", "010111", "101011", "111000", "110011", "110101" }; };
+    if (preset == GROW_VERTICAL) { return { "▁", "▃", "▄", "▅", "▆", "▇", "▆", "▅", "▄", "▃" }; };
+    if (preset == GROW_HORIZONTAL) { return { "▏", "▎", "▍", "▌", "▋", "▊", "▉", "▊", "▋", "▌", "▍", "▎" }; };
+    if (preset == POINT_ECHO) { return { "∙∙∙", "●∙∙", "∙●∙", "∙∙●", "∙∙∙" }; };
+    return { "⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏" };
+};
+
+fun[exp] glyph(sp[bor]: Spinner): str = {
+    if (sp.state == STATE_OK) { return "✓"; };
+    if (sp.state == STATE_ERR) { return "✗"; };
+    if (sp.state == STATE_WARN) { return "▲"; };
+    var fs: vec[str] = frames_for(sp.preset);
+    var n: int = .len(fs);
+    var idx: int = ((sp.frame % n) + n) % n;
+    return fs[idx];
+};
+
+pro[exp] view(sp[bor]: Spinner, th[bor]: theme::Theme): str = {
+    var g: str = glyph(sp);
+    var[mut] styled_g: str = "";
+    if (sp.state == STATE_OK) {
+        styled_g = theme::paint_fg_bold(th, th.ok, g);
+    } else if (sp.state == STATE_ERR) {
+        styled_g = theme::paint_fg_bold(th, th.err, g);
+    } else if (sp.state == STATE_WARN) {
+        styled_g = theme::paint_fg_bold(th, th.warn, g);
+    } else if (sp.tone_ansi >= 0) {
+        // Breathing OSC 44105 OKLCH tone wave across frames.
+        var step: int = ((sp.frame % 12) + 12) % 12;
+        var[mut] dist: int = step;
+        if (step > 6) { dist = 12 - step; };
+        var tone_v: int = 44 + (dist * 20);
+        styled_g = theme::paint_toned(th, sp.tone_ansi, tone_v, libcolr::TONE_MODE_OKLCH, true, g);
+    } else {
+        var[mut] c: libcolr::Color = th.accent;
+        if (sp.rainbow) {
+            var deg: flt = .int_to_flt((sp.frame * 24) % 360);
+            c = th.accent.rotate_hue_oklch(deg);
+        };
+        styled_g = theme::paint_fg_bold(th, c, g);
+    };
+
+    var[mut] out: str = "";
+    if (.len(sp.prefix) > 0) {
+        out = theme::paint_muted(th, sp.prefix) + " ";
+    };
+    out = out + styled_g;
+    if (.len(sp.label) > 0) {
+        out = out + " " + theme::paint_text(th, sp.label);
+    };
+    if (.len(sp.suffix) > 0) {
+        out = out + " " + theme::paint_muted(th, sp.suffix);
+    };
+    return out;
+};

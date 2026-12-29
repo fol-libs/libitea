@@ -1,0 +1,114 @@
+// OSC 44105 live palette tone ramp & OSC 44101 per-cell glass opacity explorer widget.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+use box: loc = {"../box"};
+
+typ[exp] ToneRamp: rec = {
+    title: str,
+    indices: vec[int],
+    steps: int,
+    use_oklch: bol,
+    show_pills: bol,
+    show_glass: bol,
+    width: int,
+};
+
+fun[exp] new(title: str, indices: vec[int]): ToneRamp = {
+    return {
+        title = title,
+        indices = [mov]indices,
+        steps = 12,
+        use_oklch = true,
+        show_pills = true,
+        show_glass = true,
+        width = 62,
+    };
+};
+
+fun[exp] default_studio(): ToneRamp = {
+    var idxs: vec[int] = { 1, 2, 3, 4, 5, 6 };
+    return new("OSC 44105 Tone Ramps & OSC 44101 Glass", [mov]idxs);
+};
+
+fun ansi_label(idx: int): str = {
+    if (idx == 1) { return "color1 red  "; };
+    if (idx == 2) { return "color2 grn  "; };
+    if (idx == 3) { return "color3 ylw  "; };
+    if (idx == 4) { return "color4 blu  "; };
+    if (idx == 5) { return "color5 mag  "; };
+    if (idx == 6) { return "color6 cyn  "; };
+    return text::pad_right("color" + std::fmt::int_to_str(idx), 12);
+};
+
+pro[exp] view(tr[bor]: ToneRamp, th[bor]: theme::Theme): str = {
+    var[mut] pol: libcolr::ColorPolicy = [cln]th.policy;
+    if (pol.enabled and pol.profile != libcolr::PROFILE_NONE and not libcolr::caps_has_tones([bor]pol.caps)) {
+        pol.tone_fallback = libcolr::TONE_FALLBACK_BAKE_RGB;
+    };
+    var mode: u8 = libcolr::TONE_MODE_OKLAB;
+    var[mut] mode_lbl: str = "OKLab";
+    if (tr.use_oklch) {
+        mode = libcolr::TONE_MODE_OKLCH;
+        mode_lbl = "OKLCH";
+    };
+    var stp: int = libcolr::math::clamp_int(tr.steps, 4, 24);
+    var[mut] out: str = "";
+    var[mut] i: int = 0;
+    while (i < .len(tr.indices)) {
+        var idx: int = libcolr::math::clamp_int(tr.indices[i], 0, 255);
+        var[mut] strip: str = "";
+        var[mut] k: int = 0;
+        while (k < stp) {
+            var tv: int = 24 + (((232 - 24) * k) / .max(1, stp - 1));
+            var c: libcolr::Color = theme::tone_color(idx, tv, mode);
+            var st: libcolr::Style = libcolr::style_fg(c);
+            strip = strip + libcolr::style_paint_with([bor]st, "███", [bor]pol);
+            k = k + 1;
+        };
+        if (i > 0) { out = out + "\n"; };
+        out = out + theme::paint_muted(th, ansi_label(idx)) + strip;
+        i = i + 1;
+    };
+
+    if (tr.show_pills) {
+        var[mut] pill_row: str = "";
+        var[mut] pi: int = 0;
+        var limit: int = .min(5, .len(tr.indices));
+        while (pi < limit) {
+            if (pi > 0) { pill_row = pill_row + " "; };
+            var idx: int = tr.indices[pi];
+            var fg_c: libcolr::Color = theme::tone_color(idx, 42, mode);
+            var bg_c: libcolr::Color = theme::tone_color(idx, 214, libcolr::TONE_MODE_OKLAB);
+            var base_st: libcolr::Style = libcolr::style_fg_bg(fg_c, bg_c);
+            var st: libcolr::Style = libcolr::style_with_attr([bor]base_st, libcolr::ATTR_BOLD, true);
+            pill_row = pill_row + libcolr::style_paint_with([bor]st, " c" + std::fmt::int_to_str(idx) + "/42 ", [bor]pol);
+            pi = pi + 1;
+        };
+        out = out + "\n\n" + theme::paint_muted(th, "Toned pills ") + pill_row;
+    };
+
+    if (tr.show_glass) {
+        var ops: vec[int] = { 20, 40, 60, 80, 100 };
+        var[mut] g_row: str = "";
+        var[mut] oi: int = 0;
+        while (oi < .len(ops)) {
+            if (oi > 0) { g_row = g_row + " "; };
+            var op: int = ops[oi];
+            g_row = g_row + theme::paint_glass_pill(th, th.accent, op, std::fmt::int_to_str(op) + "%");
+            oi = oi + 1;
+        };
+        out = out + "\n" + theme::paint_muted(th, "OSC 44101   ") + g_row;
+    };
+
+    var[mut] opts: box::FrameOpts = box::frame_opts();
+    opts.title = tr.title;
+    opts.subtitle = mode_lbl;
+    opts.width = tr.width;
+    opts.gradient_title = true;
+    opts.gradient_border = true;
+    opts.footer = "44105 tone 24..232 • 44101 bg alpha";
+    return box::frame(out, [bor]opts, th);
+};

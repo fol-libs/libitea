@@ -1,0 +1,82 @@
+// Miette / Ariadne-style compiler diagnostic renderer with multi-span source carets, secondary notes, and help hints.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+
+con[exp] SEV_ERR: int = 0;
+con[exp] SEV_WARN: int = 1;
+con[exp] SEV_NOTE: int = 2;
+
+typ[exp] SourceSpan: rec = {
+    line_no: int,
+    source: str,
+    col_start: int,
+    col_len: int,
+    label: str,
+    primary: bol,
+};
+
+typ[exp] Diagnostic: rec = {
+    severity: int,
+    code: str,
+    message: str,
+    file_loc: str,
+    spans: vec[SourceSpan],
+    help_msg: str,
+};
+
+fun[exp] span(line_no: int, source: str, col_start: int, col_len: int, label: str, primary: bol): SourceSpan = {
+    return {
+        line_no = line_no,
+        source = source,
+        col_start = .max(0, col_start),
+        col_len = .max(1, col_len),
+        label = label,
+        primary = primary,
+    };
+};
+
+fun[exp] new(severity: int, code: str, message: str, file_loc: str, spans: vec[SourceSpan], help_msg: str): Diagnostic = {
+    return {
+        severity = severity,
+        code = code,
+        message = message,
+        file_loc = file_loc,
+        spans = [mov]spans,
+        help_msg = help_msg,
+    };
+};
+
+pro[exp] view(d[bor]: Diagnostic, th[bor]: theme::Theme): str = {
+    var[mut] sev_icon: str = "×";
+    var[mut] sev_lbl: str = "error";
+    var[mut] sev_col: libcolr::Color = th.err;
+    if (d.severity == SEV_WARN) { sev_icon = "▲"; sev_lbl = "warning"; sev_col = th.warn; }
+    else if (d.severity == SEV_NOTE) { sev_icon = "ℹ"; sev_lbl = "note"; sev_col = th.info; };
+
+    var[mut] out: str = theme::paint_fg_bold(th, sev_col, sev_icon + " " + sev_lbl + "[" + d.code + "]")
+    + theme::paint_bold(th, ": " + d.message)
+    + "\n" + theme::paint_border(th, "   ╭─[") + theme::paint_info(th, d.file_loc) + theme::paint_border(th, "]");
+
+    var[mut] i: int = 0;
+    while (i < .len(d.spans)) {
+        var sp: SourceSpan = [cln]d.spans[i];
+        var ln_s: str = text::pad_left(std::fmt::int_to_str(sp.line_no), 3);
+        out = out + "\n" + theme::paint_muted(th, ln_s) + theme::paint_border(th, " │ ") + theme::paint_text(th, sp.source);
+        var caret_ch: str = "─";
+        var[mut] ch_c: str = caret_ch;
+        var[mut] sp_col: libcolr::Color = th.info;
+        if (sp.primary) { ch_c = "^"; sp_col = sev_col; };
+        var carets: str = text::repeat(" ", sp.col_start) + text::repeat(ch_c, sp.col_len);
+        out = out + "\n" + theme::paint_border(th, "    │ ") + theme::paint_fg_bold(th, sp_col, carets + " " + sp.label);
+        i = i + 1;
+    };
+
+    out = out + "\n" + theme::paint_border(th, "   ╰────");
+    if (.len(d.help_msg) > 0) {
+        out = out + "\n  " + theme::paint_ok(th, "help: ") + theme::paint_text(th, d.help_msg);
+    };
+    return out;
+};

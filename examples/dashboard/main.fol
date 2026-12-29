@@ -1,0 +1,75 @@
+// Telemetry and data visualization dashboard showcase: gauges, sparklines, bar charts, table, tree, timers.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use libitea: loc = {"../../src"};
+
+pro[] main(): int = {
+    var th: libitea::theme::Theme = libitea::theme::theme_dark();
+    std::io::echo_str(libitea::text::gradient_text_bold("libitea — Data & Telemetry Dashboard", [bor]th.grad_cool, [bor]th.policy));
+    std::io::echo_str("");
+
+    var[mut] g_cpu: libitea::gauge::Gauge = libitea::gauge::new("CPU Load", 64.5, 0.0, 100.0);
+    g_cpu.show_bounds = true;
+    var[mut] g_mem: libitea::gauge::Gauge = libitea::gauge::with_segmented(libitea::gauge::new("Memory  ", 82.0, 0.0, 100.0), true);
+    var g_pair: vec[str] = { libitea::gauge::view([bor]g_cpu, [bor]th), libitea::gauge::view([bor]g_mem, [bor]th) };
+    std::io::echo_str(libitea::box::join_horizontal(6, [bor]g_pair));
+    std::io::echo_str("");
+
+    var lat_vals: vec[flt] = { 4.2, 5.1, 4.8, 6.9, 12.4, 9.2, 7.0, 5.4, 4.9, 6.1, 8.8, 5.2 };
+    var[mut] spk: libitea::sparkline::Sparkline = libitea::sparkline::new("Latency (ms)", [mov]lat_vals);
+    spk.use_heat = true;
+    std::io::echo_str(libitea::sparkline::view([bor]spk, [bor]th));
+    std::io::echo_str("");
+
+    var bars: vec[libitea::barchart::Bar] = {
+        libitea::barchart::bar("libcolr", 92.0),
+        libitea::barchart::bar("libftui", 86.0),
+        libitea::barchart::bar("libitea", 78.0),
+        libitea::barchart::bar("libluna", 81.0),
+        libitea::barchart::bar("libregx", 74.0),
+    };
+    var[mut] bc: libitea::barchart::BarChart = libitea::barchart::new("Test Coverage", [mov]bars);
+    bc.unit = "%";
+    std::io::echo_str(libitea::barchart::view([bor]bc, [bor]th));
+    std::io::echo_str("");
+
+    var cols: vec[libitea::table::Column] = {
+        libitea::table::col("Library", 12, libitea::text::ALIGN_LEFT),
+        libitea::table::col("Version", 8, libitea::text::ALIGN_CENTER),
+        libitea::table::col("Role", 22, libitea::text::ALIGN_LEFT),
+    };
+    var rows: vec[vec[str]] = {
+        { "libcolr", "0.1.0", "Color & OSC 44xxx" },
+        { "libftui", "0.1.0", "Layout & Terminal Engine" },
+        { "libitea", "0.7.0", "Pure ANSI Widgets" },
+    };
+    var[mut] tbl: libitea::table::Table = libitea::table::new([mov]cols, [mov]rows);
+    tbl.title = "fol-libs Stack";
+    tbl.height = 4;
+    tbl.cursor = 2;
+    std::io::echo_str(libitea::table::view([bor]tbl, [bor]th));
+    std::io::echo_str("");
+
+    var nodes: vec[libitea::tree::TreeNode] = {
+        libitea::tree::branch("fol-libs", 0, true),
+        libitea::tree::leaf("libcolr", 1, "v0.1.0"),
+        libitea::tree::leaf("libftui", 1, "v0.1.0"),
+        libitea::tree::branch("libitea", 1, true),
+        libitea::tree::leaf("theme", 2, "OKLCH"),
+        libitea::tree::leaf("widgets", 2, "49 mods"),
+    };
+    var tr: libitea::tree::Tree = libitea::tree::new("Workspace Tree", [mov]nodes);
+    var tst: libitea::toast::Toast = libitea::toast::tick(
+        libitea::toast::new(libitea::alert::LEVEL_OK, "Build Ready", "All 49 widgets compiled cleanly.", 4000),
+        1200
+    );
+    var bot_pair: vec[str] = { libitea::tree::view([bor]tr, [bor]th), libitea::toast::view([bor]tst, [bor]th) };
+    std::io::echo_str(libitea::box::join_horizontal(2, [bor]bot_pair));
+    std::io::echo_str("");
+
+    var tm: libitea::timer::Timer = libitea::timer::tick(libitea::timer::with_label(libitea::timer::new(30000), "SLA"), 18500);
+    var sw: libitea::stopwatch::Stopwatch = libitea::stopwatch::lap(libitea::stopwatch::tick(libitea::stopwatch::with_label(libitea::stopwatch::new(), "Build"), 4320));
+    std::io::echo_str(libitea::timer::view([bor]tm, [bor]th) + "    " + libitea::stopwatch::view([bor]sw, [bor]th));
+    return 0;
+};

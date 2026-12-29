@@ -1,93 +1,121 @@
-// Scroll window over a newline-separated block.
+// Scrollable viewport widget with line numbers, scrollbar gutter, and percentage indicator.
 
 use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
 use text: loc = {"../text"};
-use key: loc = {"../key"};
+use box: loc = {"../box"};
+use event: loc = {"../event"};
 
-typ[exp] Viewport: rec = { content: str, offset: int, height: int };
-
-fun[exp] new(content: str, height: int): Viewport = {
-    return { content = content, offset = 0, height = height };
+typ[exp] Viewport: rec = {
+    title: str,
+    lines: vec[str],
+    y_offset: int,
+    width: int,
+    height: int,
+    show_scrollbar: bol,
+    show_line_numbers: bol,
+    focused: bol,
 };
 
-fun[exp] update(port: Viewport, pressed: int): Viewport = {
-    var content: str = [cln]port.content;
-    var offset: int = [cpy]port.offset;
-    var height: int = [cpy]port.height;
-    var count: int = text::count_lines(content);
-    var[mut] floor: int = count - height;
-    if (floor < 0) {
-        floor = 0;
-    }
-    if (pressed == key::UP) {
-        if (offset > 0) {
-            offset = offset - 1;
-        }
-    }
-    if (pressed == 107) {
-        if (offset > 0) {
-            offset = offset - 1;
-        }
-    }
-    if (pressed == key::DOWN) {
-        if (offset < floor) {
-            offset = offset + 1;
-        }
-    }
-    if (pressed == 106) {
-        if (offset < floor) {
-            offset = offset + 1;
-        }
-    }
-    if (pressed == key::PGUP) {
-        offset = offset - height;
-        if (offset < 0) {
-            offset = 0;
-        }
-    }
-    if (pressed == key::PGDN) {
-        offset = offset + height;
-        if (offset > floor) {
-            offset = floor;
-        }
-    }
-    if (pressed == key::HOME) {
-        offset = 0;
-    }
-    if (pressed == key::END) {
-        offset = floor;
-    }
-    return { content = content, offset = offset, height = height };
+fun[exp] new(width: int, height: int): Viewport = {
+    return {
+        title = "",
+        lines = {},
+        y_offset = 0,
+        width = .max(16, width),
+        height = .max(3, height),
+        show_scrollbar = true,
+        show_line_numbers = false,
+        focused = true,
+    };
 };
 
-fun[exp] view(port[bor]: Viewport): str = {
-    var content: str = [cln]port.content;
-    var offset: int = port.offset;
-    var height: int = port.height;
-    var count: int = text::count_lines(content);
-    var[mut] built: str = "";
-    var[mut] shown: int = 0;
-    loop (shown < height) {
-        var index: int = offset + shown;
-        if (index < count) {
-            built = built + text::line_at(content, index);
-        }
-        if (shown < height - 1) {
-            built = built + "\r\n";
-        }
-        shown = shown + 1;
-    }
-    return built;
+fun[exp] set_content(vp: Viewport, content: str): Viewport = {
+    var[mut] out: Viewport = vp;
+    out.lines = text::split_lines(content);
+    out.y_offset = 0;
+    return out;
 };
 
-// One-line scroll position indicator, e.g. "3-12/40".
-fun[exp] status(port[bor]: Viewport): str = {
-    var count: int = text::count_lines([cln]port.content);
-    var from: int = port.offset + 1;
-    var[mut] until: int = port.offset + port.height;
-    if (until > count) {
-        until = count;
-    }
-    return std::fmt::int_to_str(from) + "-" + std::fmt::int_to_str(until)
-    + "/" + std::fmt::int_to_str(count);
+fun[exp] max_offset(vp[bor]: Viewport): int = {
+    return .max(0, .len(vp.lines) - vp.height);
+};
+
+fun[exp] scroll_percent(vp[bor]: Viewport): int = {
+    var max_y: int = max_offset(vp);
+    if (max_y <= 0) { return 100; };
+    return libcolr::math::clamp_int((vp.y_offset * 100) / max_y, 0, 100);
+};
+
+fun[exp] scroll_to(vp: Viewport, offset: int): Viewport = {
+    var[mut] out: Viewport = vp;
+    out.y_offset = libcolr::math::clamp_int(offset, 0, max_offset([bor]out));
+    return out;
+};
+
+fun[exp] update(vp: Viewport, ev: event::Event): Viewport = {
+    if (event::is_up([bor]ev)) { return scroll_to(vp, vp.y_offset - 1); };
+    if (event::is_down([bor]ev)) { return scroll_to(vp, vp.y_offset + 1); };
+    if (event::is_pgup([bor]ev)) { return scroll_to(vp, vp.y_offset - vp.height); };
+    if (event::is_pgdn([bor]ev)) { return scroll_to(vp, vp.y_offset + vp.height); };
+    if (event::is_home([bor]ev)) { return scroll_to(vp, 0); };
+    if (event::is_end([bor]ev)) { return scroll_to(vp, max_offset([bor]vp)); };
+    return vp;
+};
+
+pro[exp] view(vp[bor]: Viewport, th[bor]: theme::Theme): str = {
+    var total: int = .len(vp.lines);
+    var max_y: int = max_offset(vp);
+    var inner_w: int = .max(4, vp.width - 4);
+    var num_digits: int = .max(3, .len(std::fmt::int_to_str(.max(1, total))));
+    var[mut] gutter_w: int = 0;
+    if (vp.show_line_numbers) { gutter_w = num_digits + 2; };
+    var[mut] sb_w: int = 0;
+    if (vp.show_scrollbar) { sb_w = 2; };
+    var text_w: int = .max(4, inner_w - gutter_w - sb_w);
+
+    var[mut] thumb_pos: int = 0;
+    var[mut] thumb_h: int = vp.height;
+    if (total > vp.height and vp.height > 0) {
+        thumb_h = .max(1, (vp.height * vp.height) / total);
+        if (max_y > 0) {
+            thumb_pos = (vp.y_offset * (vp.height - thumb_h)) / max_y;
+        };
+    };
+
+    var[mut] rows: vec[str] = {};
+    var[mut] r: int = 0;
+    while (r < vp.height) {
+        var idx: int = vp.y_offset + r;
+        var[mut] line: str = "";
+        if (vp.show_line_numbers) {
+            if (idx < total) {
+                line = theme::paint_muted(th, text::pad_left(std::fmt::int_to_str(idx + 1), num_digits))
+                + theme::paint_border(th, "│") + " ";
+            } else {
+                line = theme::paint_muted(th, text::repeat(" ", num_digits))
+                + theme::paint_border(th, "│") + " ";
+            };
+        };
+        var[mut] content_s: str = "";
+        if (idx < total) { content_s = vp.lines[idx]; };
+        line = line + text::fit(content_s, text_w, text::ALIGN_LEFT);
+        if (vp.show_scrollbar) {
+            if (max_y > 0 and r >= thumb_pos and r < thumb_pos + thumb_h) {
+                line = line + " " + theme::paint_accent(th, "┃");
+            } else {
+                line = line + " " + theme::paint_border(th, "│");
+            };
+        };
+        rows.push(line);
+        r = r + 1;
+    };
+
+    var[mut] opts: box::FrameOpts = box::frame_opts();
+    opts.title = vp.title;
+    opts.width = vp.width;
+    opts.focused = vp.focused;
+    opts.footer = std::fmt::int_to_str(scroll_percent(vp)) + "%";
+    return box::frame(text::join_lines([bor]rows), [bor]opts, th);
 };

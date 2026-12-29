@@ -1,0 +1,114 @@
+// HTTP phase & OpenTelemetry distributed trace span waterfall with nested spans, ms ruler, and error markers.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+use box: loc = {"../box"};
+
+typ[exp] TraceSpan: rec = {
+    name: str,
+    depth: int,
+    start_ms: flt,
+    dur_ms: flt,
+    tone_ansi: int,
+    is_err: bol,
+};
+
+typ[exp] Waterfall: rec = {
+    title: str,
+    spans: vec[TraceSpan],
+    total_ms: flt,
+    width: int,
+};
+
+fun[exp] span(name: str, depth: int, start_ms: flt, dur_ms: flt, tone_ansi: int, is_err: bol): TraceSpan = {
+    return {
+        name = name,
+        depth = .max(0, depth),
+        start_ms = libcolr::math::max_flt(0.0, start_ms),
+        dur_ms = libcolr::math::max_flt(0.1, dur_ms),
+        tone_ansi = tone_ansi,
+        is_err = is_err,
+    };
+};
+
+fun[exp] new(title: str, spans: vec[TraceSpan], total_ms: flt): Waterfall = {
+    return { title = title, spans = [mov]spans, total_ms = libcolr::math::max_flt(1.0, total_ms), width = 68 };
+};
+
+pro[exp] view(wf[bor]: Waterfall, th[bor]: theme::Theme): str = {
+    var ns: int = .len(wf.spans);
+    if (ns == 0) { return theme::paint_muted(th, "(no spans)"); };
+    var inner_w: int = .max(44, wf.width - 4);
+    var lbl_w: int = 18;
+    var dur_w: int = 6;
+    var bar_w: int = .max(12, inner_w - lbl_w - dur_w - 6);
+
+    // Millisecond ruler header
+    var t0: str = "0ms";
+    var tmid: str = std::fmt::float_to_str(wf.total_ms * 0.5, 0) + "ms";
+    var tmax: str = std::fmt::float_to_str(wf.total_ms, 0) + "ms";
+    var g1: int = .max(1, (bar_w / 2) - text::width(t0) - (text::width(tmid) / 2));
+    var g2: int = .max(1, bar_w - text::width(t0) - g1 - text::width(tmid) - text::width(tmax));
+    var ruler: str = theme::paint_title(th, text::fit("Span / Phase", lbl_w, text::ALIGN_LEFT))
+    + theme::paint_border(th, " │ ")
+    + theme::paint_muted(th, t0 + text::repeat(" ", g1) + tmid + text::repeat(" ", g2) + tmax)
+    + theme::paint_border(th, " │ ")
+    + theme::paint_muted(th, text::pad_left("Dur", dur_w));
+
+    var[mut] out: str = ruler + "\n" + theme::paint_border(th, text::repeat("─", lbl_w) + "─┼─" + text::repeat("─", bar_w) + "─┼─" + text::repeat("─", dur_w));
+
+    var[mut] i: int = 0;
+    while (i < ns) {
+        var sp: TraceSpan = [cln]wf.spans[i];
+        var[mut] pref: str = "▼ ";
+        if (sp.depth > 0) {
+            var is_last: bol = i + 1 >= ns or wf.spans[i + 1].depth < sp.depth;
+            var pad: str = text::repeat("  ", sp.depth - 1);
+            if (is_last) { pref = pad + "└─ "; } else { pref = pad + "├─ "; };
+        };
+        var name_fit: str = text::fit(pref + sp.name, lbl_w, text::ALIGN_LEFT);
+
+        var x0: int = libcolr::math::clamp_int(.flt_to_int(((sp.start_ms / wf.total_ms) * .int_to_flt(bar_w - 1)) + 0.5), 0, bar_w - 1);
+        var x1: int = libcolr::math::clamp_int(.flt_to_int((((sp.start_ms + sp.dur_ms) / wf.total_ms) * .int_to_flt(bar_w)) + 0.5), x0 + 1, bar_w);
+        var ansi_i: int = .max(1, sp.tone_ansi);
+
+        var[mut] bar: str = "";
+        var[mut] x: int = 0;
+        while (x < bar_w) {
+            if (x >= x0 and x < x1) {
+                if (sp.is_err and x == x1 - 1) {
+                    bar = bar + theme::paint_fg_bold(th, th.err, "✕");
+                } else if (sp.is_err) {
+                    bar = bar + theme::paint_fg(th, th.err, "█");
+                } else {
+                    var t: flt = .int_to_flt(x - x0) / .int_to_flt(.max(1, x1 - x0 - 1));
+                    var tv: int = 120 - .flt_to_int(t * 50.0);
+                    bar = bar + theme::paint_toned(th, ansi_i, tv, libcolr::TONE_MODE_OKLCH, false, "█");
+                };
+            } else if (x == bar_w / 2) {
+                bar = bar + theme::paint_border(th, "┆");
+            } else {
+                bar = bar + " ";
+            };
+            x = x + 1;
+        };
+
+        var dur_s: str = text::pad_left(std::fmt::float_to_str(sp.dur_ms, 0) + "ms", dur_w);
+        var[mut] dur_painted: str = theme::paint_muted(th, dur_s);
+        if (sp.is_err) { dur_painted = theme::paint_fg_bold(th, th.err, dur_s); };
+
+        out = out + "\n" + theme::paint_text(th, name_fit)
+        + theme::paint_border(th, " │ ") + bar
+        + theme::paint_border(th, " │ ") + dur_painted;
+        i = i + 1;
+    };
+
+    var[mut] opts: box::FrameOpts = box::frame_opts();
+    opts.title = wf.title;
+    opts.width = wf.width;
+    opts.gradient_title = true;
+    opts.footer = std::fmt::int_to_str(ns) + " spans • total " + std::fmt::float_to_str(wf.total_ms, 0) + "ms";
+    return box::frame(out, [bor]opts, th);
+};

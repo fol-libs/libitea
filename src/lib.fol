@@ -1,136 +1,112 @@
-// libitea -- a bubbletea-style terminal UI library for FOL.
-//
-// Programs follow the Elm architecture: a model record, an update step fed
-// by messages, and a view that renders one frame. FOL's processor pillar
-// supplies the event loop: spawn libitea-provided reader/ticker routines,
-// then select over their channels.
-//
-// Namespaces:
-//   libitea          core message vocabulary and program conventions
-//   libitea::key     decoded key input (arrows, function keys, ctrl combos)
-//   libitea::text    plain-text measurement and shaping
-//   libitea::style   colors and attributes (lipgloss-flavored decorators)
-//   libitea::layout  borders and box joining
-//   libitea::spin    spinner widget          libitea::progress  progress bar
-//   libitea::input   text input widget       libitea::list      pick list
-//   libitea::viewport scroll window          libitea::pager     page dots
-//   libitea::stopwatch / libitea::timer       time widgets
+// Top-level libitea widget library facade re-exporting foundations and all 90 widgets.
 
 use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
 
-// A message delivered to an update loop.
-typ[exp] Msg: rec = { kind: int, key: int, tick: int };
+// Foundations
+use[exp] event: loc = {"event"};
+use[exp] theme: loc = {"theme"};
+use[exp] text: loc = {"text"};
+use[exp] box: loc = {"box"};
 
-con[exp] MSG_NONE: int = 0;
-con[exp] MSG_KEY: int = 1;
-con[exp] MSG_TICK: int = 2;
+// Bubbles core widgets
+use[exp] spinner: loc = {"spinner"};
+use[exp] progress: loc = {"progress"};
+use[exp] loader: loc = {"loader"};
+use[exp] tasklist: loc = {"tasklist"};
+use[exp] multiprogress: loc = {"multiprogress"};
+use[exp] stepflow: loc = {"stepflow"};
+use[exp] banner: loc = {"banner"};
+use[exp] input: loc = {"input"};
+use[exp] textarea: loc = {"textarea"};
+use[exp] list: loc = {"list"};
+use[exp] table: loc = {"table"};
+use[exp] viewport: loc = {"viewport"};
+use[exp] paginator: loc = {"paginator"};
+use[exp] filepicker: loc = {"filepicker"};
+use[exp] help: loc = {"help"};
+use[exp] timer: loc = {"timer"};
+use[exp] stopwatch: loc = {"stopwatch"};
+use[exp] markdown: loc = {"markdown"};
 
-// What an update step asks the runner to do next.
-con[exp] CMD_NONE: int = 0;
-con[exp] CMD_QUIT: int = 1;
+// Form controls & interactive inputs
+use[exp] button: loc = {"button"};
+use[exp] checkbox: loc = {"checkbox"};
+use[exp] radio: loc = {"radio"};
+use[exp] toggle: loc = {"toggle"};
+use[exp] dropdown: loc = {"dropdown"};
+use[exp] slider: loc = {"slider"};
+use[exp] tabs: loc = {"tabs"};
+use[exp] rating: loc = {"rating"};
+use[exp] taginput: loc = {"taginput"};
+use[exp] spinbox: loc = {"spinbox"};
+use[exp] menu: loc = {"menu"};
+use[exp] wizard: loc = {"wizard"};
+use[exp] otpinput: loc = {"otpinput"};
+use[exp] rangeslider: loc = {"rangeslider"};
+use[exp] colorwheel: loc = {"colorwheel"};
+use[exp] cronview: loc = {"cronview"};
 
-// A raw-mode-safe line break (carriage return + newline).
-fun[exp] nl(): str = {
-    return "\r\n";
-};
+// Data visualization & telemetry widgets
+use[exp] gauge: loc = {"gauge"};
+use[exp] sparkline: loc = {"sparkline"};
+use[exp] barchart: loc = {"barchart"};
+use[exp] lineplot: loc = {"lineplot"};
+use[exp] heatmap: loc = {"heatmap"};
+use[exp] meter: loc = {"meter"};
+use[exp] donut: loc = {"donut"};
+use[exp] kpi: loc = {"kpi"};
+use[exp] flamegraph: loc = {"flamegraph"};
+use[exp] gantt: loc = {"gantt"};
+use[exp] funnel: loc = {"funnel"};
+use[exp] radar: loc = {"radar"};
+use[exp] scatter: loc = {"scatter"};
+use[exp] monitor: loc = {"monitor"};
+use[exp] candlestick: loc = {"candlestick"};
+use[exp] histogram: loc = {"histogram"};
+use[exp] boxplot: loc = {"boxplot"};
+use[exp] treemap: loc = {"treemap"};
+use[exp] bullet: loc = {"bullet"};
+use[exp] waterfall: loc = {"waterfall"};
+use[exp] spectrum: loc = {"spectrum"};
 
-// ------------------------------------------------------------ screen
+// Navigation, workflow & productivity widgets
+use[exp] breadcrumb: loc = {"breadcrumb"};
+use[exp] stepper: loc = {"stepper"};
+use[exp] accordion: loc = {"accordion"};
+use[exp] timeline: loc = {"timeline"};
+use[exp] kanban: loc = {"kanban"};
+use[exp] calendar: loc = {"calendar"};
 
-fun[exp] alt_screen(): str = {
-    return "\e[?1049h";
-};
+// Developer tools, AI, OSC 44xxx & rich chrome widgets
+use[exp] badge: loc = {"badge"};
+use[exp] card: loc = {"card"};
+use[exp] alert: loc = {"alert"};
+use[exp] toast: loc = {"toast"};
+use[exp] modal: loc = {"modal"};
+use[exp] tree: loc = {"tree"};
+use[exp] palette: loc = {"palette"};
+use[exp] diff: loc = {"diff"};
+use[exp] codeview: loc = {"codeview"};
+use[exp] logview: loc = {"logview"};
+use[exp] bigtext: loc = {"bigtext"};
+use[exp] digits: loc = {"digits"};
+use[exp] statusbar: loc = {"statusbar"};
+use[exp] skeleton: loc = {"skeleton"};
+use[exp] kv: loc = {"kv"};
+use[exp] toneramp: loc = {"toneramp"};
+use[exp] chat: loc = {"chat"};
+use[exp] hexdump: loc = {"hexdump"};
+use[exp] jsonview: loc = {"jsonview"};
+use[exp] gitgraph: loc = {"gitgraph"};
+use[exp] tokenbar: loc = {"tokenbar"};
+use[exp] approval: loc = {"approval"};
+use[exp] agenttree: loc = {"agenttree"};
+use[exp] whichkey: loc = {"whichkey"};
+use[exp] diagnostic: loc = {"diagnostic"};
+use[exp] flowchart: loc = {"flowchart"};
+use[exp] reqbar: loc = {"reqbar"};
+use[exp] qrcode: loc = {"qrcode"};
+use[exp] worldclock: loc = {"worldclock"};
 
-fun[exp] main_screen(): str = {
-    return "\e[?1049l";
-};
-
-fun[exp] clear(): str = {
-    return "\e[2J\e[H";
-};
-
-fun[exp] home(): str = {
-    return "\e[H";
-};
-
-fun[exp] hide_cursor(): str = {
-    return "\e[?25l";
-};
-
-fun[exp] show_cursor(): str = {
-    return "\e[?25h";
-};
-
-// Whether a key ends a program by convention: q, escape, ctrl-c, or end of
-// input.
-fun[exp] is_quit_key(key: int): bol = {
-    if (key == 113) {
-        return true;
-    }
-    if (key == 27) {
-        return true;
-    }
-    if (key == 3) {
-        return true;
-    }
-    if (key < 0) {
-        return true;
-    }
-    return false;
-};
-
-// Move the cursor to a 1-based row and column.
-fun[exp] cursor_to(row: int, col: int): str = {
-    return "\e[" + std::fmt::int_to_str(row) + ";" + std::fmt::int_to_str(col) + "H";
-};
-
-// Set the terminal window title.
-fun[exp] set_title(title: str): str = {
-    return "\e]2;" + title + "\e\\";
-};
-
-// Enable / disable SGR mouse reporting (button presses with coordinates).
-fun[exp] mouse_on(): str = {
-    return "\e[?1000h\e[?1006h";
-};
-
-fun[exp] mouse_off(): str = {
-    return "\e[?1006l\e[?1000l";
-};
-
-// Enable / disable bracketed paste (paste arrives between PASTE_START and
-// PASTE_END keys).
-fun[exp] paste_on(): str = {
-    return "\e[?2004h";
-};
-
-fun[exp] paste_off(): str = {
-    return "\e[?2004l";
-};
-
-// Enable / disable focus reporting (FOCUS / BLUR keys).
-fun[exp] focus_on(): str = {
-    return "\e[?1004h";
-};
-
-fun[exp] focus_off(): str = {
-    return "\e[?1004l";
-};
-
-// Cursor shapes (DECSCUSR): 1 blinking block, 2 steady block, 3 blinking
-// underline, 4 steady underline, 5 blinking bar, 6 steady bar.
-fun[exp] cursor_style(shape: int): str = {
-    return "\e[" + std::fmt::int_to_str(shape) + " q";
-};
-
-// Set the terminal's default foreground / background colors (OSC 10/11).
-fun[exp] set_fg_color(spec: str): str = {
-    return "\e]10;" + spec + "\e\\";
-};
-
-fun[exp] set_bg_color(spec: str): str = {
-    return "\e]11;" + spec + "\e\\";
-};
-
-fun[exp] reset_colors(): str = {
-    return "\e]110;\e\\\e]111;\e\\";
-};
+con[exp] VERSION: str = "0.7.0";

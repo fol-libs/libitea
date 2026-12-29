@@ -1,0 +1,85 @@
+// Ephemeral toast notification widget with TTL countdown bar and optional OSC 44101 translucent panel.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+use alert: loc = {"../alert"};
+use event: loc = {"../event"};
+
+typ[exp] Toast: rec = {
+    level: int,
+    title: str,
+    message: str,
+    ttl_ms: int,
+    remaining_ms: int,
+    width: int,
+    dismissed: bol,
+};
+
+fun[exp] new(level: int, title: str, message: str, ttl_ms: int): Toast = {
+    var ms: int = .max(100, ttl_ms);
+    return {
+        level = level,
+        title = title,
+        message = message,
+        ttl_ms = ms,
+        remaining_ms = ms,
+        width = 40,
+        dismissed = false,
+    };
+};
+
+fun[exp] is_visible(t[bor]: Toast): bol = {
+    return not t.dismissed and t.remaining_ms > 0;
+};
+
+fun[exp] tick(t: Toast, dt_ms: int): Toast = {
+    if (t.dismissed or t.remaining_ms <= 0) { return t; };
+    var[mut] out: Toast = t;
+    out.remaining_ms = .max(0, out.remaining_ms - .max(0, dt_ms));
+    return out;
+};
+
+fun[exp] dismiss(t: Toast): Toast = {
+    var[mut] out: Toast = t;
+    out.dismissed = true;
+    return out;
+};
+
+fun[exp] update(t: Toast, ev: event::Event): Toast = {
+    if (event::is_tick([bor]ev)) { return tick(t, ev.dt_ms); };
+    if (event::is_esc([bor]ev)) { return dismiss(t); };
+    return t;
+};
+
+pro[exp] view(t[bor]: Toast, th[bor]: theme::Theme): str = {
+    if (not is_visible(t)) { return ""; };
+    var[mut] col: libcolr::Color = th.info;
+    var[mut] icon: str = "◆";
+    if (t.level == alert::LEVEL_OK) { col = th.ok; icon = "✓"; }
+    else if (t.level == alert::LEVEL_WARN) { col = th.warn; icon = "▲"; }
+    else if (t.level == alert::LEVEL_ERR) { col = th.err; icon = "✗"; };
+
+    var inner_w: int = .max(20, t.width - 4);
+    var ratio: flt = .int_to_flt(t.remaining_ms) / .int_to_flt(.max(1, t.ttl_ms));
+    var fill_w: int = libcolr::math::clamp_int(.flt_to_int((ratio * .int_to_flt(inner_w)) + 0.5), 0, inner_w);
+    var ttl_bar: str = theme::paint_fg(th, col, text::repeat("━", fill_w))
+    + theme::paint_border(th, text::repeat("─", inner_w - fill_w));
+
+    var hdr: str = theme::paint_fg_bold(th, col, icon + " " + text::truncate(t.title, inner_w - 2, "…"));
+    var msg_line: str = theme::paint_text(th, text::truncate(t.message, inner_w, "…"));
+    var top: str = theme::paint_fg(th, col, "╭" + text::repeat("─", inner_w + 2) + "╮");
+    var bot: str = theme::paint_fg(th, col, "╰" + text::repeat("─", inner_w + 2) + "╯");
+    var s_l: str = theme::paint_fg_bold(th, col, "┃") + " ";
+    var s_r: str = " " + theme::paint_fg(th, col, "│");
+
+    var lines: vec[str] = {
+        top,
+        s_l + text::pad_right(hdr, inner_w) + s_r,
+        s_l + text::pad_right(msg_line, inner_w) + s_r,
+        s_l + ttl_bar + s_r,
+        bot,
+    };
+    return text::join_lines([bor]lines);
+};

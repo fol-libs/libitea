@@ -1,0 +1,59 @@
+// Pill toggle switch widget with OKLCH active track coloring.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+use event: loc = {"../event"};
+
+typ[exp] Toggle: rec = {
+    label: str,
+    active: bol,
+    on_label: str,
+    off_label: str,
+    focused: bol,
+};
+
+fun[exp] new(label: str, active: bol): Toggle = {
+    return {
+        label = label,
+        active = active,
+        on_label = "ON",
+        off_label = "OFF",
+        focused = false,
+    };
+};
+
+fun[exp] flip(t: Toggle): Toggle = {
+    var[mut] out: Toggle = t;
+    out.active = not out.active;
+    return out;
+};
+
+fun[exp] update(t: Toggle, ev: event::Event): Toggle = {
+    if (not t.focused) { return t; };
+    if (event::is_space([bor]ev) or event::is_enter([bor]ev)) { return flip(t); };
+    if (event::is_left([bor]ev)) { var[mut] out: Toggle = t; out.active = false; return out; };
+    if (event::is_right([bor]ev)) { var[mut] out: Toggle = t; out.active = true; return out; };
+    return t;
+};
+
+pro[exp] view(t[bor]: Toggle, th[bor]: theme::Theme): str = {
+    var st_w: int = .max(text::width(t.on_label), text::width(t.off_label));
+    var[mut] track: str = "";
+    var[mut] state_txt: str = "";
+    if (t.active) {
+        track = theme::paint_fg_bold(th, th.ok, "━━●");
+        state_txt = theme::paint_fg_bold(th, th.ok, text::pad_right(t.on_label, st_w));
+    } else {
+        track = theme::paint_muted(th, "●──");
+        state_txt = theme::paint_muted(th, text::pad_right(t.off_label, st_w));
+    };
+    var[mut] pfx: str = "  ";
+    var[mut] lbl_st: libcolr::Style = th.text;
+    if (t.focused) {
+        pfx = theme::paint_accent(th, "▸ ");
+        lbl_st = th.accent_style;
+    };
+    return pfx + track + " " + state_txt + "  " + theme::paint(th, [bor]lbl_st, t.label);
+};

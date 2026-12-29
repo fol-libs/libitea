@@ -1,70 +1,247 @@
-// Single-line text input: printable bytes insert at the cursor, backspace
-// deletes, and the arrow keys move.
+// Single-line text input with cursor, placeholder, masking, ghost suggestion, and curly error validation.
 
 use std: pkg = {"std"};
-use key: loc = {"../key"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+use event: loc = {"../event"};
 
-typ[exp] TextInput: rec = { value: str, cursor: int, prompt: str };
+con[exp] VAL_NONE: int = 0;
+con[exp] VAL_OK: int = 1;
+con[exp] VAL_WARN: int = 2;
+con[exp] VAL_ERR: int = 3;
 
-fun[exp] new(prompt: str): TextInput = {
-    return { value = "", cursor = 0, prompt = prompt };
+typ[exp] TextInput: rec = {
+    value: str,
+    cursor: int,
+    prompt: str,
+    placeholder: str,
+    suggestion: str,
+    width: int,
+    char_limit: int,
+    focused: bol,
+    password: bol,
+    validation: int,
+    validation_msg: str,
 };
 
-fun[exp] update(field: TextInput, pressed: int): TextInput = {
-    var value: str = [cln]field.value;
-    var cursor: int = [cpy]field.cursor;
-    var prompt: str = [cln]field.prompt;
-    var total: int = .len(value);
-    if (pressed == key::LEFT) {
-        if (cursor > 0) {
-            return { value = value, cursor = cursor - 1, prompt = prompt };
-        }
-        return { value = value, cursor = cursor, prompt = prompt };
-    }
-    if (pressed == key::RIGHT) {
-        if (cursor < total) {
-            return { value = value, cursor = cursor + 1, prompt = prompt };
-        }
-        return { value = value, cursor = cursor, prompt = prompt };
-    }
-    if (pressed == key::HOME) {
-        return { value = value, cursor = 0, prompt = prompt };
-    }
-    if (pressed == key::END) {
-        return { value = value, cursor = total, prompt = prompt };
-    }
-    if (pressed == key::BACKSPACE) {
-        if (cursor > 0) {
-            var kept: str = std::strn::sub(value, 0, cursor - 1)
-            + std::strn::sub(value, cursor, total - cursor);
-            return { value = kept, cursor = cursor - 1, prompt = prompt };
-        }
-        return { value = value, cursor = cursor, prompt = prompt };
-    }
-    if (pressed >= 32) {
-        if (pressed <= 126) {
-            var grown: str = std::strn::sub(value, 0, cursor)
-            + std::strn::from_byte(pressed)
-            + std::strn::sub(value, cursor, total - cursor);
-            return { value = grown, cursor = cursor + 1, prompt = prompt };
-        }
-    }
-    return { value = value, cursor = cursor, prompt = prompt };
+fun[exp] new(placeholder: str): TextInput = {
+    return {
+        value = "",
+        cursor = 0,
+        prompt = "❯ ",
+        placeholder = placeholder,
+        suggestion = "",
+        width = 32,
+        char_limit = 0,
+        focused = true,
+        password = false,
+        validation = VAL_NONE,
+        validation_msg = "",
+    };
 };
 
-// Render prompt + value with a block cursor.
-fun[exp] view(field[bor]: TextInput): str = {
-    var value: str = [cln]field.value;
-    var cursor: int = field.cursor;
-    var total: int = .len(value);
-    var before: str = std::strn::sub(value, 0, cursor);
-    var glyph: str = std::strn::sub(value, cursor, 1);
-    var after: str = "";
-    if (cursor < total) {
-        after = std::strn::sub(value, cursor + 1, total - cursor - 1);
-    }
-    if (cursor >= total) {
-        return [cln]field.prompt + before + "\e[7m \e[0m";
-    }
-    return [cln]field.prompt + before + "\e[7m" + glyph + "\e[0m" + after;
+fun[exp] set_value(inp: TextInput, v: str): TextInput = {
+    var[mut] out: TextInput = inp;
+    out.value = v;
+    out.cursor = .len(v);
+    return out;
+};
+
+fun[exp] set_validation(inp: TextInput, state: int, msg: str): TextInput = {
+    var[mut] out: TextInput = inp;
+    out.validation = state;
+    out.validation_msg = msg;
+    return out;
+};
+
+fun[exp] with_suggestion(inp: TextInput, s: str): TextInput = {
+    var[mut] out: TextInput = inp;
+    out.suggestion = s;
+    return out;
+};
+
+fun[exp] with_password(inp: TextInput, enabled: bol): TextInput = {
+    var[mut] out: TextInput = inp;
+    out.password = enabled;
+    return out;
+};
+
+fun[exp] update(inp: TextInput, ev: event::Event): TextInput = {
+    if (not inp.focused) { return inp; };
+    var[mut] out: TextInput = inp;
+    var n: int = .len(out.value);
+    if (out.cursor < 0) { out.cursor = 0; };
+    if (out.cursor > n) { out.cursor = n; };
+
+    if (event::is_key([bor]ev, event::KEY_LEFT)) {
+        if (out.cursor > 0) { out.cursor = out.cursor - 1; };
+        return out;
+    };
+    if (event::is_key([bor]ev, event::KEY_RIGHT)) {
+        if (out.cursor < n) {
+            out.cursor = out.cursor + 1;
+        } else if (.len(out.suggestion) > 0 and std::strn::starts_with(out.suggestion, out.value)) {
+            out.value = out.suggestion;
+            out.cursor = .len(out.value);
+        };
+        return out;
+    };
+    if (event::is_home([bor]ev)) { out.cursor = 0; return out; };
+    if (event::is_end([bor]ev)) { out.cursor = n; return out; };
+    if (event::is_key([bor]ev, event::KEY_CTRL_U)) {
+        out.value = std::strn::sub(out.value, out.cursor, n - out.cursor);
+        out.cursor = 0;
+        return out;
+    };
+    if (event::is_key([bor]ev, event::KEY_CTRL_K)) {
+        out.value = std::strn::sub(out.value, 0, out.cursor);
+        return out;
+    };
+    if (event::is_backspace([bor]ev)) {
+        if (out.cursor > 0) {
+            var left: str = std::strn::sub(out.value, 0, out.cursor - 1);
+            var right: str = std::strn::sub(out.value, out.cursor, n - out.cursor);
+            out.value = left + right;
+            out.cursor = out.cursor - 1;
+        };
+        return out;
+    };
+    if (event::is_delete([bor]ev)) {
+        if (out.cursor < n) {
+            var left: str = std::strn::sub(out.value, 0, out.cursor);
+            var right: str = std::strn::sub(out.value, out.cursor + 1, n - out.cursor - 1);
+            out.value = left + right;
+        };
+        return out;
+    };
+    if (event::is_char([bor]ev) or event::is_paste([bor]ev)) {
+        var ins: str = ev.ch;
+        if (out.char_limit > 0 and n + .len(ins) > out.char_limit) {
+            var room: int = .max(0, out.char_limit - n);
+            if (room == 0) { return out; };
+            var clipped: str = std::strn::sub(ins, 0, room);
+            var left: str = std::strn::sub(out.value, 0, out.cursor);
+            var right: str = std::strn::sub(out.value, out.cursor, n - out.cursor);
+            out.value = left + clipped + right;
+            out.cursor = out.cursor + .len(clipped);
+            return out;
+        };
+        var left: str = std::strn::sub(out.value, 0, out.cursor);
+        var right: str = std::strn::sub(out.value, out.cursor, n - out.cursor);
+        out.value = left + ins + right;
+        out.cursor = out.cursor + .len(ins);
+        return out;
+    };
+    return out;
+};
+
+pro[exp] view(inp[bor]: TextInput, th[bor]: theme::Theme): str = {
+    var[mut] prompt_st: libcolr::Style = th.muted;
+    if (inp.focused) { prompt_st = th.accent_style; };
+    if (inp.validation == VAL_ERR) { prompt_st = th.err_style; }
+    else if (inp.validation == VAL_OK) { prompt_st = th.ok_style; }
+    else if (inp.validation == VAL_WARN) { prompt_st = th.warn_style; };
+
+    var pfx: str = theme::paint(th, [bor]prompt_st, inp.prompt);
+    var view_w: int = .max(6, inp.width - text::width(inp.prompt));
+    var[mut] shown_chars: vec[str] = {};
+    var[mut] cur_char_idx: int = 0;
+    var vn: int = .len(inp.value);
+    var[mut] vi: int = 0;
+    while (vi < vn) {
+        if (vi < inp.cursor) { cur_char_idx = cur_char_idx + 1; };
+        var b0: int = std::strn::byte_at(inp.value, vi);
+        var[mut] slen: int = 1;
+        if (b0 >= 0xC2 and b0 <= 0xDF and vi + 1 < vn) { slen = 2; }
+        else if (b0 >= 0xE0 and b0 <= 0xEF and vi + 2 < vn) { slen = 3; }
+        else if (b0 >= 0xF0 and b0 <= 0xF4 and vi + 3 < vn) { slen = 4; };
+        if (inp.password) {
+            shown_chars.push("•");
+        } else {
+            shown_chars.push(std::strn::sub(inp.value, vi, slen));
+        };
+        vi = vi + slen;
+    };
+    var n_chars: int = .len(shown_chars);
+
+    var[mut] body: str = "";
+    if (n_chars == 0) {
+        var ph: str = text::truncate(inp.placeholder, .max(1, view_w), "…");
+        if (inp.focused and .len(ph) > 0) {
+            body = theme::paint_accent_solid(th, std::strn::sub(ph, 0, 1))
+            + theme::paint_muted(th, std::strn::sub(ph, 1, .len(ph) - 1));
+        } else if (inp.focused) {
+            body = theme::paint_accent_solid(th, " ");
+        } else {
+            body = theme::paint_muted(th, ph);
+        };
+    } else if (inp.focused) {
+        var cur: int = libcolr::math::clamp_int(cur_char_idx, 0, n_chars);
+        var[mut] win_start: int = 0;
+        if (cur >= view_w) { win_start = cur - view_w + 1; };
+        var win_end: int = .min(n_chars, win_start + view_w);
+        var[mut] left: str = "";
+        var[mut] ch_at: str = " ";
+        var[mut] right: str = "";
+        var[mut] ci: int = win_start;
+        while (ci < win_end) {
+            if (ci < cur) { left = left + shown_chars[ci]; }
+            else if (ci == cur) { ch_at = shown_chars[ci]; }
+            else { right = right + shown_chars[ci]; };
+            ci = ci + 1;
+        };
+        var has_ghost: bol = not inp.password and win_start == 0 and .len(inp.suggestion) > .len(inp.value) and std::strn::starts_with(inp.suggestion, inp.value);
+        var[mut] ghost: str = "";
+        if (has_ghost) {
+            var room_g: int = .max(0, view_w - n_chars);
+            var raw_g: str = std::strn::sub(inp.suggestion, .len(inp.value), .len(inp.suggestion) - .len(inp.value));
+            ghost = std::strn::sub(raw_g, 0, .min(.len(raw_g), room_g));
+        };
+        if (cur >= n_chars and has_ghost and .len(ghost) > 0) {
+            ch_at = std::strn::sub(ghost, 0, 1);
+            ghost = std::strn::sub(ghost, 1, .len(ghost) - 1);
+        };
+        if (inp.validation == VAL_ERR) {
+            body = theme::paint_curly_err(th, left)
+            + theme::paint_accent_solid(th, ch_at)
+            + theme::paint_curly_err(th, right);
+        } else if (inp.validation == VAL_WARN) {
+            var w_st: libcolr::Style = libcolr::style_fg(th.warn).underline_dashed().with_ul(th.warn);
+            body = theme::paint(th, [bor]w_st, left)
+            + theme::paint_accent_solid(th, ch_at)
+            + theme::paint(th, [bor]w_st, right);
+        } else {
+            body = theme::paint_text(th, left)
+            + theme::paint_accent_solid(th, ch_at)
+            + theme::paint_text(th, right);
+        };
+        if (.len(ghost) > 0) {
+            body = body + theme::paint_muted(th, ghost);
+        };
+    } else {
+        var[mut] joined: str = "";
+        var[mut] ci: int = 0;
+        while (ci < n_chars) { joined = joined + shown_chars[ci]; ci = ci + 1; };
+        var clipped: str = text::truncate(joined, view_w, "…");
+        if (inp.validation == VAL_ERR) {
+            body = theme::paint_curly_err(th, clipped);
+        } else if (inp.validation == VAL_WARN) {
+            var w_st: libcolr::Style = libcolr::style_fg(th.warn).underline_dashed().with_ul(th.warn);
+            body = theme::paint(th, [bor]w_st, clipped);
+        } else {
+            body = theme::paint_text(th, clipped);
+        };
+    };
+
+    var line: str = pfx + body;
+    if (.len(inp.validation_msg) > 0 and inp.validation != VAL_NONE) {
+        var[mut] v_st: libcolr::Style = th.muted;
+        var[mut] icon: str = "• ";
+        if (inp.validation == VAL_OK) { v_st = th.ok_style; icon = "✓ "; }
+        else if (inp.validation == VAL_WARN) { v_st = th.warn_style; icon = "▲ "; }
+        else if (inp.validation == VAL_ERR) { v_st = th.err_style; icon = "✗ "; };
+        return line + "\n  " + theme::paint(th, [bor]v_st, icon + inp.validation_msg);
+    };
+    return line;
 };

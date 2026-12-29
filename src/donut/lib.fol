@@ -1,0 +1,228 @@
+// Braille radial donut and pie chart widget with OKLCH slice colors and side legend.
+
+use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
+use theme: loc = {"../theme"};
+use text: loc = {"../text"};
+use box: loc = {"../box"};
+
+typ[exp] Wedge: rec = {
+    label: str,
+    value: flt,
+    has_color: bol,
+    color: libcolr::Color,
+};
+
+typ[exp] Donut: rec = {
+    title: str,
+    wedges: vec[Wedge],
+    radius: int,
+    inner_ratio: flt,
+    center_label: str,
+    show_legend: bol,
+};
+
+fun[exp] wedge(label: str, value: flt): Wedge = {
+    return { label = label, value = libcolr::math::max_flt(0.0, value), has_color = false, color = libcolr::color_default() };
+};
+
+fun[exp] wedge_colored(label: str, value: flt, col: libcolr::Color): Wedge = {
+    return { label = label, value = libcolr::math::max_flt(0.0, value), has_color = true, color = col };
+};
+
+fun[exp] new(title: str, wedges: vec[Wedge]): Donut = {
+    return {
+        title = title,
+        wedges = [mov]wedges,
+        radius = 4,
+        inner_ratio = 0.52,
+        center_label = "",
+        show_legend = true,
+    };
+};
+
+fun braille_dot(sx: int, sy: int): int = {
+    if (sx == 0) {
+        if (sy == 0) { return 0x01; };
+        if (sy == 1) { return 0x02; };
+        if (sy == 2) { return 0x04; };
+        return 0x40;
+    };
+    if (sy == 0) { return 0x08; };
+    if (sy == 1) { return 0x10; };
+    if (sy == 2) { return 0x20; };
+    return 0x80;
+};
+
+fun braille_str(mask: int): str = {
+    if (mask <= 0) { return " "; };
+    var cp: int = 0x2800 + .bit_and(mask, 0xFF);
+    var bs: vec[u8] = {
+        libcolr::math::to_u8(0xE0 + .shr(cp, 12)),
+        libcolr::math::to_u8(0x80 + .bit_and(.shr(cp, 6), 0x3F)),
+        libcolr::math::to_u8(0x80 + .bit_and(cp, 0x3F)),
+    };
+    return .str_from_bytes(bs);
+};
+
+// Fast pure-math atan2 accurate to <0.0015 rad.
+fun atan2_fast(y: flt, x: flt): flt = {
+    var pi: flt = libcolr::math::PI;
+    var half_pi: flt = pi / 2.0;
+    if (x == 0.0) {
+        if (y > 0.0) { return half_pi; };
+        if (y < 0.0) { return 0.0 - half_pi; };
+        return 0.0;
+    };
+    var ax: flt = libcolr::math::abs_flt(x);
+    var ay: flt = libcolr::math::abs_flt(y);
+    var[mut] a: flt = 0.0;
+    if (ax >= ay) {
+        var z: flt = ay / ax;
+        a = z * (0.97239411 - (0.19194795 * z * z));
+    } else {
+        var z: flt = ax / ay;
+        a = half_pi - (z * (0.97239411 - (0.19194795 * z * z)));
+    };
+    if (x < 0.0) { a = pi - a; };
+    if (y < 0.0) { a = 0.0 - a; };
+    return a;
+};
+
+// Normalized clockwise angle in [0, 1) starting from 12 o'clock.
+fun clock_frac(dx: flt, dy: flt): flt = {
+    var rad: flt = atan2_fast(dy, dx);
+    var shifted: flt = rad + (libcolr::math::PI / 2.0);
+    var[mut] norm: flt = shifted / (2.0 * libcolr::math::PI);
+    while (norm < 0.0) { norm = norm + 1.0; };
+    while (norm >= 1.0) { norm = norm - 1.0; };
+    return norm;
+};
+
+pro[exp] view(d[bor]: Donut, th[bor]: theme::Theme): str = {
+    var n: int = .len(d.wedges);
+    if (n == 0) { return theme::paint_muted(th, "(empty donut)"); };
+
+    var[mut] total: flt = 0.0;
+    var[mut] i: int = 0;
+    while (i < n) {
+        total = total + d.wedges[i].value;
+        i = i + 1;
+    };
+    if (total <= 0.000001) { total = 1.0; };
+
+    var[mut] cuts: vec[flt] = {};
+    var[mut] acc: flt = 0.0;
+    i = 0;
+    while (i < n) {
+        acc = acc + (d.wedges[i].value / total);
+        cuts.push(acc);
+        i = i + 1;
+    };
+
+    var pal: vec[libcolr::Color] = theme::distinct_palette(n, th);
+    var[mut] cols: vec[libcolr::Color] = {};
+    i = 0;
+    while (i < n) {
+        if (d.wedges[i].has_color) { cols.push(d.wedges[i].color); }
+        else if (i == 0) { cols.push(th.accent); }
+        else if (i == 1) { cols.push(th.ok); }
+        else if (i == 2) { cols.push(th.warn); }
+        else if (i == 3) { cols.push(th.secondary); }
+        else if (i < .len(pal)) { cols.push(pal[i]); }
+        else { cols.push(th.info); };
+        i = i + 1;
+    };
+
+    var ch: int = .max(4, d.radius * 2);
+    var cw: int = ch * 2;
+    var pw: int = cw * 2;
+    var ph: int = ch * 4;
+    var cx: flt = .int_to_flt(pw - 1) / 2.0;
+    var cy: flt = .int_to_flt(ph - 1) / 2.0;
+    var r_out: flt = (.int_to_flt(ph) / 2.0) - 0.6;
+    var r_in: flt = r_out * libcolr::math::clamp01(d.inner_ratio);
+
+    var mid_row: int = ch / 2;
+    var lbl_len: int = text::width(d.center_label);
+    var lbl_start: int = (cw - lbl_len) / 2;
+
+    var[mut] chart_lines: vec[str] = {};
+    var[mut] r: int = 0;
+    while (r < ch) {
+        var[mut] row_s: str = "";
+        var[mut] c: int = 0;
+        while (c < cw) {
+            if (r == mid_row and lbl_len > 0 and c >= lbl_start and c < lbl_start + lbl_len and d.inner_ratio >= 0.4) {
+                if (c == lbl_start) {
+                    row_s = row_s + theme::paint_bold(th, d.center_label);
+                };
+            } else {
+                var[mut] mask: int = 0;
+                var[mut] owner: int = 0 - 1;
+                var[mut] sy: int = 0;
+                while (sy < 4) {
+                    var[mut] sx: int = 0;
+                    while (sx < 2) {
+                        var dx: flt = .int_to_flt((c * 2) + sx) - cx;
+                        var dy: flt = .int_to_flt((r * 4) + sy) - cy;
+                        var dist: flt = libcolr::math::hypot2(dx, dy);
+                        if (dist <= r_out and dist >= r_in) {
+                            var frac: flt = clock_frac(dx, dy);
+                            var[mut] wi: int = 0;
+                            while (wi < n - 1 and frac > cuts[wi]) { wi = wi + 1; };
+                            mask = .bit_or(mask, braille_dot(sx, sy));
+                            owner = wi;
+                        };
+                        sx = sx + 1;
+                    };
+                    sy = sy + 1;
+                };
+                if (mask == 0 or owner < 0) {
+                    row_s = row_s + " ";
+                } else {
+                    row_s = row_s + theme::paint_fg(th, cols[owner], braille_str(mask));
+                };
+            };
+            c = c + 1;
+        };
+        chart_lines.push(row_s);
+        r = r + 1;
+    };
+
+    var chart_blk: str = text::join_lines([bor]chart_lines);
+    var[mut] body: str = chart_blk;
+    if (d.show_legend) {
+        var[mut] max_lbl: int = 4;
+        i = 0;
+        while (i < n) {
+            var w: int = text::width(d.wedges[i].label);
+            if (w > max_lbl) { max_lbl = w; };
+            i = i + 1;
+        };
+        var[mut] leg_lines: vec[str] = {};
+        if (ch > n) {
+            var top_pad: int = (ch - n) / 2;
+            var[mut] tp: int = 0;
+            while (tp < top_pad) { leg_lines.push(""); tp = tp + 1; };
+        };
+        i = 0;
+        while (i < n) {
+            var pct: flt = (d.wedges[i].value / total) * 100.0;
+            var pct_s: str = text::pad_left(std::fmt::float_to_str(pct, 1) + "%", 5);
+            leg_lines.push(
+                theme::paint_fg_bold(th, cols[i], "●") + " "
+                + theme::paint_text(th, text::pad_right(d.wedges[i].label, max_lbl)) + "  "
+                + theme::paint_muted(th, pct_s)
+            );
+            i = i + 1;
+        };
+        var pair: vec[str] = { chart_blk, text::join_lines([bor]leg_lines) };
+        body = box::join_horizontal(3, [bor]pair);
+    };
+
+    var[mut] opts: box::FrameOpts = box::frame_opts();
+    opts.title = d.title;
+    opts.gradient_title = true;
+    return box::frame(body, [bor]opts, th);
+};

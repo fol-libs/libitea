@@ -1,266 +1,446 @@
-// Plain-text measurement and shaping. All routines are ANSI-aware where it
-// matters: display width skips escape sequences and counts UTF-8 characters
-// rather than bytes.
+// ANSI-aware text layout, truncation, wrapping, fuzzy highlighting, and OKLCH gradient text.
 
 use std: pkg = {"std"};
+use libcolr: pkg = {"libcolr"};
 
-// The display width of a string: characters, not bytes, with ANSI escape
-// sequences skipped.
-fun[exp] width(text: str): int = {
-    var total: int = .len(text);
-    var[mut] index: int = 0;
-    var[mut] seen: int = 0;
-    loop (index < total) {
-        var byte: int = std::strn::byte_at(text, index);
-        if (byte == 27) {
-            index = skip_ansi(text, index);
-        } else {
-            if (byte < 128) {
-                seen = seen + 1;
-                index = index + 1;
-            } else {
-                if (byte > 191) {
-                    seen = seen + cell_width(codepoint_at(text, index));
-                }
-                index = index + 1;
-            }
-        }
-    }
-    return seen;
+con[exp] ALIGN_LEFT: int = 0;
+con[exp] ALIGN_CENTER: int = 1;
+con[exp] ALIGN_RIGHT: int = 2;
+
+fun[exp] width(s: str): int = {
+    return libcolr::visible_len(s);
 };
 
-// Decode the UTF-8 codepoint starting at `index` (must be a lead byte).
-fun[] codepoint_at(text: str, index: int): int = {
-    var lead: int = std::strn::byte_at(text, index);
-    if (lead < 194) {
-        return lead;
-    }
-    var second: int = std::strn::byte_at(text, index + 1) - 128;
-    if (lead < 224) {
-        return (lead - 192) * 64 + second;
-    }
-    var third: int = std::strn::byte_at(text, index + 2) - 128;
-    if (lead < 240) {
-        return (lead - 224) * 4096 + second * 64 + third;
-    }
-    var fourth: int = std::strn::byte_at(text, index + 3) - 128;
-    return (lead - 240) * 262144 + second * 4096 + third * 64 + fourth;
+fun[exp] strip(s: str): str = {
+    return libcolr::strip_ansi(s);
 };
 
-// Terminal cell width of a codepoint: 2 for East-Asian wide ranges, else 1.
-fun[] cell_width(code: int): int = {
-    if (code >= 4352) {
-        if (code <= 4447) {
-            return 2;
-        }
-    }
-    if (code >= 11904) {
-        if (code <= 42191) {
-            return 2;
-        }
-    }
-    if (code >= 44032) {
-        if (code <= 55215) {
-            return 2;
-        }
-    }
-    if (code >= 63744) {
-        if (code <= 64255) {
-            return 2;
-        }
-    }
-    if (code >= 65280) {
-        if (code <= 65376) {
-            return 2;
-        }
-    }
-    if (code >= 126976) {
-        if (code <= 129791) {
-            return 2;
-        }
-    }
+fun[exp] repeat(s: str, count: int): str = {
+    if (count <= 0 or .len(s) == 0) { return ""; };
+    var[mut] out: str = "";
+    var[mut] i: int = 0;
+    while (i < count) {
+        out = out + s;
+        i = i + 1;
+    };
+    return out;
+};
+
+fun[exp] pad_right(s: str, target_w: int): str = {
+    var w: int = width(s);
+    if (w >= target_w) { return s; };
+    return s + repeat(" ", target_w - w);
+};
+
+fun[exp] pad_left(s: str, target_w: int): str = {
+    var w: int = width(s);
+    if (w >= target_w) { return s; };
+    return repeat(" ", target_w - w) + s;
+};
+
+fun[exp] center(s: str, target_w: int): str = {
+    var w: int = width(s);
+    if (w >= target_w) { return s; };
+    var diff: int = target_w - w;
+    var left: int = diff / 2;
+    return repeat(" ", left) + s + repeat(" ", diff - left);
+};
+
+fun[exp] align(s: str, target_w: int, mode: int): str = {
+    if (mode == ALIGN_CENTER) { return center(s, target_w); };
+    if (mode == ALIGN_RIGHT) { return pad_left(s, target_w); };
+    return pad_right(s, target_w);
+};
+
+fun[exp] split_lines(s: str): vec[str] = {
+    var[mut] out: vec[str] = {};
+    var n: int = .len(s);
+    if (n == 0) {
+        out.push("");
+        return out;
+    };
+    var[mut] start: int = 0;
+    var[mut] i: int = 0;
+    while (i < n) {
+        var b: int = std::strn::byte_at(s, i);
+        if (b == 10) {
+            var[mut] end_i: int = i;
+            if (end_i > start and std::strn::byte_at(s, end_i - 1) == 13) {
+                end_i = end_i - 1;
+            };
+            out.push(std::strn::sub(s, start, end_i - start));
+            start = i + 1;
+        };
+        i = i + 1;
+    };
+    if (start <= n) {
+        var[mut] end_i: int = n;
+        if (end_i > start and std::strn::byte_at(s, end_i - 1) == 13) {
+            end_i = end_i - 1;
+        };
+        out.push(std::strn::sub(s, start, end_i - start));
+    };
+    return out;
+};
+
+fun[exp] join_lines(lines[bor]: vec[str]): str = {
+    var n: int = .len(lines);
+    if (n == 0) { return ""; };
+    var[mut] out: str = lines[0];
+    var[mut] i: int = 1;
+    while (i < n) {
+        out = out + "\n" + lines[i];
+        i = i + 1;
+    };
+    return out;
+};
+
+fun[exp] max_line_width(lines[bor]: vec[str]): int = {
+    var n: int = .len(lines);
+    var[mut] best: int = 0;
+    var[mut] i: int = 0;
+    while (i < n) {
+        var w: int = width(lines[i]);
+        if (w > best) { best = w; };
+        i = i + 1;
+    };
+    return best;
+};
+
+fun utf8_step(s: str, i: int, n: int): int = {
+    var b0: int = std::strn::byte_at(s, i);
+    if (b0 < 0x80) { return 1; };
+    if (b0 >= 0xC2 and b0 <= 0xDF and i + 1 < n) { return 2; };
+    if (b0 >= 0xE0 and b0 <= 0xEF and i + 2 < n) { return 3; };
+    if (b0 >= 0xF0 and b0 <= 0xF4 and i + 3 < n) { return 4; };
     return 1;
 };
 
-// Word-wrap plain text to a display width; existing newlines are kept.
-fun[exp] wrap(source: str, limit: int): str = {
-    var total: int = .len(source);
-    var[mut] built: str = "";
-    var[mut] line_width: int = 0;
-    var[mut] word: str = "";
-    var[mut] index: int = 0;
-    loop (index <= total) {
-        var byte: int = std::strn::byte_at(source, index);
-        var word_break: bol = false;
-        if (byte == 32) {
-            word_break = true;
-        }
-        if (byte == 10) {
-            word_break = true;
-        }
-        if (index == total) {
-            word_break = true;
-        }
-        if (word_break) {
-            var word_width: int = width(word);
-            if (line_width > 0) {
-                if (line_width + 1 + word_width > limit) {
-                    built = built + "\n" + word;
-                    line_width = word_width;
-                } else {
-                    built = built + " " + word;
-                    line_width = line_width + 1 + word_width;
-                }
+fun utf8_cp(s: str, i: int, slen: int): int = {
+    var b0: int = std::strn::byte_at(s, i);
+    if (slen == 1) { return b0; };
+    if (slen == 2) {
+        var b1: int = std::strn::byte_at(s, i + 1);
+        return .bit_or(.shl(.bit_and(b0, 0x1F), 6), .bit_and(b1, 0x3F));
+    };
+    if (slen == 3) {
+        var b1: int = std::strn::byte_at(s, i + 1);
+        var b2: int = std::strn::byte_at(s, i + 2);
+        return .bit_or(.shl(.bit_and(b0, 0x0F), 12), .bit_or(.shl(.bit_and(b1, 0x3F), 6), .bit_and(b2, 0x3F)));
+    };
+    var b1: int = std::strn::byte_at(s, i + 1);
+    var b2: int = std::strn::byte_at(s, i + 2);
+    var b3: int = std::strn::byte_at(s, i + 3);
+    return .bit_or(
+        .shl(.bit_and(b0, 0x07), 18),
+        .bit_or(.shl(.bit_and(b1, 0x3F), 12), .bit_or(.shl(.bit_and(b2, 0x3F), 6), .bit_and(b3, 0x3F))),
+    );
+};
+
+// ANSI-aware truncation preserving escape prefixes and closing open styles/links if cut.
+fun[exp] truncate(s: str, max_w: int, ellipsis: str): str = {
+    if (max_w <= 0) { return ""; };
+    if (width(s) <= max_w) { return s; };
+    var ell_w: int = width(ellipsis);
+    var limit: int = max_w - ell_w;
+    if (limit <= 0) {
+        if (ell_w <= max_w) { return ellipsis; };
+        return repeat(".", max_w);
+    };
+    var n: int = .len(s);
+    var[mut] out: str = "";
+    var[mut] cols: int = 0;
+    var[mut] has_esc: bol = false;
+    var[mut] has_osc8: bol = false;
+    var[mut] i: int = 0;
+    while (i < n) {
+        var b: int = std::strn::byte_at(s, i);
+        if (b == 27 and i + 1 < n) {
+            has_esc = true;
+            var nxt: int = std::strn::byte_at(s, i + 1);
+            var start: int = i;
+            if (nxt == 91) {
+                i = i + 2;
+                while (i < n) {
+                    var c: int = std::strn::byte_at(s, i);
+                    i = i + 1;
+                    if (c >= 64 and c <= 126) { break; };
+                };
+            } else if (nxt == 93) {
+                if (i + 3 < n and std::strn::byte_at(s, i + 2) == 56 and std::strn::byte_at(s, i + 3) == 59) {
+                    has_osc8 = true;
+                };
+                i = i + 2;
+                while (i < n) {
+                    var c: int = std::strn::byte_at(s, i);
+                    if (c == 7) { i = i + 1; break; };
+                    if (c == 27 and i + 1 < n and std::strn::byte_at(s, i + 1) == 92) { i = i + 2; break; };
+                    i = i + 1;
+                };
             } else {
-                built = built + word;
-                line_width = word_width;
-            }
-            word = "";
-            if (byte == 10) {
-                built = built + "\n";
-                line_width = 0;
-            }
+                i = i + 2;
+            };
+            out = out + std::strn::sub(s, start, i - start);
         } else {
-            word = word + std::strn::sub(source, index, 1);
-        }
-        index = index + 1;
-    }
-    return built;
+            var slen: int = utf8_step(s, i, n);
+            var cw: int = libcolr::utf8_char_width(utf8_cp(s, i, slen));
+            if (cols + cw > limit) { break; };
+            out = out + std::strn::sub(s, i, slen);
+            cols = cols + cw;
+            i = i + slen;
+        };
+    };
+    if (has_osc8) { out = out + "\e]8;;\e\\"; };
+    if (has_esc) { return out + "\e[0m" + ellipsis; };
+    return out + ellipsis;
 };
 
-// The byte index just past an ANSI escape sequence starting at `index`.
-fun[] skip_ansi(text: str, index: int): int = {
-    var total: int = .len(text);
-    var second: int = std::strn::byte_at(text, index + 1);
-    if (second != 91) {
-        return index + 2;
-    }
-    var[mut] scan: int = index + 2;
-    var[mut] scanning: bol = true;
-    loop (scanning) {
-        if (scan >= total) {
-            scanning = false;
+fun[exp] fit(s: str, target_w: int, mode: int): str = {
+    var t: str = truncate(s, target_w, "…");
+    return align(t, target_w, mode);
+};
+
+// Word-wrap plain text into lines bounded by max_w columns.
+fun[exp] wrap(s: str, max_w: int): vec[str] = {
+    var[mut] out: vec[str] = {};
+    if (max_w <= 0) {
+        out.push(s);
+        return out;
+    };
+    var hard: vec[str] = split_lines(s);
+    var[mut] hi: int = 0;
+    while (hi < .len(hard)) {
+        var line: str = hard[hi];
+        if (width(line) <= max_w) {
+            out.push(line);
         } else {
-            var byte: int = std::strn::byte_at(text, scan);
-            if (byte >= 64) {
-                if (byte <= 126) {
-                    scanning = false;
-                }
-            }
-            scan = scan + 1;
-        }
-    }
-    return scan;
+            var words: vec[str] = std::strn::split(line, " ");
+            var[mut] cur: str = "";
+            var[mut] wi: int = 0;
+            while (wi < .len(words)) {
+                var w: str = words[wi];
+                if (.len(cur) == 0) {
+                    cur = w;
+                } else if (width(cur) + 1 + width(w) <= max_w) {
+                    cur = cur + " " + w;
+                } else {
+                    out.push(cur);
+                    cur = w;
+                };
+                wi = wi + 1;
+            };
+            out.push(cur);
+        };
+        hi = hi + 1;
+    };
+    return out;
 };
 
-// `count` copies of `piece` joined together.
-fun[exp] repeat(piece: str, count: int): str = {
-    var[mut] built: str = "";
-    var[mut] index: int = 0;
-    loop (index < count) {
-        built = built + piece;
-        index = index + 1;
-    }
-    return built;
+// Per-character OKLCH gradient text rendering.
+pro[exp] gradient_text_styled(
+    s: str,
+    grad[bor]: libcolr::Gradient,
+    bold: bol,
+    pol[bor]: libcolr::ColorPolicy,
+): str = {
+    var clean: str = strip(s);
+    var n: int = .len(clean);
+    if (n == 0) { return ""; };
+    var[mut] chunks: vec[str] = {};
+    var[mut] i: int = 0;
+    while (i < n) {
+        var slen: int = utf8_step(clean, i, n);
+        chunks.push(std::strn::sub(clean, i, slen));
+        i = i + slen;
+    };
+    var count: int = .len(chunks);
+    var colors: vec[libcolr::Color] = libcolr::gradient_sample_n(grad, count);
+    var[mut] out: str = "";
+    var[mut] ci: int = 0;
+    while (ci < count) {
+        var[mut] st: libcolr::Style = libcolr::style_fg(colors[ci]);
+        if (bold) {
+            st = libcolr::style_with_attr([bor]st, libcolr::ATTR_BOLD, true);
+        };
+        out = out + libcolr::style_paint_with([bor]st, chunks[ci], pol);
+        ci = ci + 1;
+    };
+    return out;
 };
 
-// Pad with spaces on the right to `target` display width.
-fun[exp] pad_right(text: str, target: int): str = {
-    var missing: int = target - width(text);
-    if (missing <= 0) {
-        return text;
-    }
-    return text + repeat(" ", missing);
+pro[exp] gradient_text(s: str, grad[bor]: libcolr::Gradient, pol[bor]: libcolr::ColorPolicy): str = {
+    return gradient_text_styled(s, grad, false, pol);
 };
 
-// Pad with spaces on the left to `target` display width.
-fun[exp] pad_left(text: str, target: int): str = {
-    var missing: int = target - width(text);
-    if (missing <= 0) {
-        return text;
-    }
-    return repeat(" ", missing) + text;
+pro[exp] gradient_text_bold(s: str, grad[bor]: libcolr::Gradient, pol[bor]: libcolr::ColorPolicy): str = {
+    return gradient_text_styled(s, grad, true, pol);
 };
 
-// Center within `target` display width.
-fun[exp] center(text: str, target: int): str = {
-    var missing: int = target - width(text);
-    if (missing <= 0) {
-        return text;
-    }
-    var left: int = missing / 2;
-    return repeat(" ", left) + text + repeat(" ", missing - left);
+// Per-character OSC 44105 dynamic tone gradient sweeping tone_start..tone_end on any ANSI palette index.
+pro[exp] tone_gradient_text(
+    s: str,
+    ansi_idx: int,
+    tone_start: int,
+    tone_end: int,
+    mode: u8,
+    bold: bol,
+    pol[bor]: libcolr::ColorPolicy,
+): str = {
+    var clean: str = strip(s);
+    var n: int = .len(clean);
+    if (n == 0) { return ""; };
+    var[mut] chunks: vec[str] = {};
+    var[mut] i: int = 0;
+    while (i < n) {
+        var slen: int = utf8_step(clean, i, n);
+        chunks.push(std::strn::sub(clean, i, slen));
+        i = i + slen;
+    };
+    var count: int = .len(chunks);
+    var idx: int = libcolr::math::clamp_int(ansi_idx, 0, 255);
+    var[mut] out: str = "";
+    var[mut] ci: int = 0;
+    while (ci < count) {
+        var[mut] t_val: int = tone_start;
+        if (count > 1) {
+            t_val = tone_start + (((tone_end - tone_start) * ci) / (count - 1));
+        };
+        var c: libcolr::Color = libcolr::color_index(idx).with_tone_mode(libcolr::math::clamp_int(t_val, 0, 255), mode);
+        var base: libcolr::Style = libcolr::style_fg(c);
+        var[mut] st: libcolr::Style = base;
+        if (bold) { st = libcolr::style_with_attr([bor]base, libcolr::ATTR_BOLD, true); };
+        out = out + libcolr::style_paint_with([bor]st, chunks[ci], pol);
+        ci = ci + 1;
+    };
+    return out;
 };
 
-// How many lines a block of text spans (a trailing newline does not open a
-// new line).
-fun[exp] count_lines(text: str): int = {
-    var total: int = .len(text);
-    if (total == 0) {
-        return 1;
-    }
-    var[mut] index: int = 0;
-    var[mut] lines: int = 1;
-    loop (index < total) {
-        var byte: int = std::strn::byte_at(text, index);
-        if (byte == 10) {
-            if (index < total - 1) {
-                lines = lines + 1;
-            }
-        }
-        index = index + 1;
-    }
-    return lines;
+// Dual-ANSI OSC 44105 tone gradient sweeping from colorA/toneA through midpoint to colorB/toneB.
+pro[exp] dual_tone_gradient(
+    s: str,
+    idx_a: int,
+    idx_b: int,
+    tone_a: int,
+    tone_b: int,
+    mode: u8,
+    bold: bol,
+    pol[bor]: libcolr::ColorPolicy,
+): str = {
+    var clean: str = strip(s);
+    var n: int = .len(clean);
+    if (n == 0) { return ""; };
+    var[mut] chunks: vec[str] = {};
+    var[mut] i: int = 0;
+    while (i < n) {
+        var slen: int = utf8_step(clean, i, n);
+        chunks.push(std::strn::sub(clean, i, slen));
+        i = i + slen;
+    };
+    var count: int = .len(chunks);
+    var half: int = .max(1, count / 2);
+    var[mut] out: str = "";
+    var[mut] ci: int = 0;
+    while (ci < count) {
+        var[mut] use_idx: int = idx_a;
+        var[mut] t_val: int = tone_a;
+        if (ci < half) {
+            use_idx = idx_a;
+            t_val = tone_a + (((128 - tone_a) * ci) / half);
+        } else {
+            use_idx = idx_b;
+            var rem_n: int = .max(1, count - 1 - half);
+            t_val = 128 + (((tone_b - 128) * (ci - half)) / rem_n);
+        };
+        var c: libcolr::Color = libcolr::color_index(libcolr::math::clamp_int(use_idx, 0, 255)).with_tone_mode(libcolr::math::clamp_int(t_val, 0, 255), mode);
+        var base: libcolr::Style = libcolr::style_fg(c);
+        var[mut] st: libcolr::Style = base;
+        if (bold) { st = libcolr::style_with_attr([bor]base, libcolr::ATTR_BOLD, true); };
+        out = out + libcolr::style_paint_with([bor]st, chunks[ci], pol);
+        ci = ci + 1;
+    };
+    return out;
 };
 
-// The `wanted` line (0-based) of a newline-separated block, without the
-// newline itself. Carriage returns are trimmed.
-fun[exp] line_at(text: str, wanted: int): str = {
-    var total: int = .len(text);
-    var[mut] index: int = 0;
-    var[mut] line: int = 0;
-    var[mut] start: int = 0;
-    loop (index <= total) {
-        var byte: int = std::strn::byte_at(text, index);
-        if (byte == 10) {
-            if (line == wanted) {
-                return trim_cr(std::strn::sub(text, start, index - start));
-            }
-            line = line + 1;
-            start = index + 1;
-        }
-        if (index == total) {
-            if (line == wanted) {
-                return trim_cr(std::strn::sub(text, start, total - start));
-            }
-        }
-        index = index + 1;
-    }
-    return "";
+// Case-insensitive subsequence fuzzy scorer (-1 on mismatch).
+fun[exp] fuzzy_score(text: str, query: str): int = {
+    var q: str = std::strn::to_lower(std::strn::trim(query));
+    if (.len(q) == 0) { return 0; };
+    var t: str = std::strn::to_lower(text);
+    var tn: int = .len(t);
+    var qn: int = .len(q);
+    if (qn > tn) { return 0 - 1; };
+    var sub_idx: int = std::strn::find(t, q);
+    if (sub_idx >= 0) {
+        var bonus: int = 100 - .min(sub_idx, 50);
+        if (sub_idx == 0) { return bonus + 40; };
+        return bonus;
+    };
+    var[mut] ti: int = 0;
+    var[mut] qi: int = 0;
+    var[mut] score: int = 0;
+    var[mut] streak: int = 0;
+    while (ti < tn and qi < qn) {
+        if (std::strn::byte_at(t, ti) == std::strn::byte_at(q, qi)) {
+            streak = streak + 1;
+            score = score + 10 + (streak * 5);
+            if (ti == 0) { score = score + 15; };
+            qi = qi + 1;
+        } else {
+            streak = 0;
+        };
+        ti = ti + 1;
+    };
+    if (qi < qn) { return 0 - 1; };
+    return score;
 };
 
-fun[] trim_cr(line: str): str = {
-    var total: int = .len(line);
-    if (total == 0) {
-        return line;
-    }
-    if (std::strn::byte_at(line, total - 1) == 13) {
-        return std::strn::sub(line, 0, total - 1);
-    }
-    return line;
-};
-
-// The widest line of a block, by display width.
-fun[exp] block_width(text: str): int = {
-    var lines: int = count_lines(text);
-    var[mut] index: int = 0;
-    var[mut] widest: int = 0;
-    loop (index < lines) {
-        var line_width: int = width(line_at(text, index));
-        if (line_width > widest) {
-            widest = line_width;
-        }
-        index = index + 1;
-    }
-    return widest;
+// Highlight matching characters of query inside text using libcolr styles.
+pro[exp] highlight_query(
+    s: str,
+    query: str,
+    base_st[bor]: libcolr::Style,
+    match_st[bor]: libcolr::Style,
+    pol[bor]: libcolr::ColorPolicy,
+): str = {
+    var q: str = std::strn::to_lower(std::strn::trim(query));
+    if (.len(q) == 0) {
+        return libcolr::style_paint_with(base_st, s, pol);
+    };
+    var low: str = std::strn::to_lower(s);
+    var sn: int = .len(s);
+    var qn: int = .len(q);
+    var sub_idx: int = std::strn::find(low, q);
+    if (sub_idx >= 0) {
+        var before: str = std::strn::sub(s, 0, sub_idx);
+        var mid: str = std::strn::sub(s, sub_idx, qn);
+        var after: str = std::strn::sub(s, sub_idx + qn, sn - sub_idx - qn);
+        var[mut] out: str = "";
+        if (.len(before) > 0) { out = out + libcolr::style_paint_with(base_st, before, pol); };
+        out = out + libcolr::style_paint_with(match_st, mid, pol);
+        if (.len(after) > 0) { out = out + libcolr::style_paint_with(base_st, after, pol); };
+        return out;
+    };
+    var[mut] qi: int = 0;
+    var[mut] i: int = 0;
+    var[mut] out: str = "";
+    var[mut] run_plain: str = "";
+    while (i < sn) {
+        var slen: int = utf8_step(s, i, sn);
+        var ch: str = std::strn::sub(s, i, slen);
+        if (slen == 1 and qi < qn and std::strn::byte_at(low, i) == std::strn::byte_at(q, qi)) {
+            if (.len(run_plain) > 0) {
+                out = out + libcolr::style_paint_with(base_st, run_plain, pol);
+                run_plain = "";
+            };
+            out = out + libcolr::style_paint_with(match_st, ch, pol);
+            qi = qi + 1;
+        } else {
+            run_plain = run_plain + ch;
+        };
+        i = i + slen;
+    };
+    if (.len(run_plain) > 0) {
+        out = out + libcolr::style_paint_with(base_st, run_plain, pol);
+    };
+    return out;
 };

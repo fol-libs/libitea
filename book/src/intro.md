@@ -1,6 +1,6 @@
 # Introduction
 
-**`libitea`** (`v0.7.0`) is a pure-FOL styled ANSI widget library powered by [`libcolr`](https://github.com/fol-libs/libcolr). It provides **4 foundational modules** and **90 composable widgets**—94 exported namespaces in total—covering everything from text inputs, tables, and form pickers to 48 spinners, Braille telemetry plots, AI agent orchestration trees, developer inspectors, audio DSP meters, and world clocks.
+**`libitea`** (`v0.8.0`) is a pure-FOL styled ANSI widget library powered by [`libcolr`](https://github.com/fol-libs/libcolr). It provides **4 foundational modules** and **90 composable widgets**—94 exported namespaces in total—covering everything from text inputs, tables, and form pickers to 48 spinners, Braille telemetry plots, AI agent orchestration trees, developer inspectors, audio DSP meters, and world clocks.
 
 ## Design Philosophy
 
@@ -31,7 +31,7 @@ Because every widget renders through a `libitea::theme::Theme`, switching themes
 
 ## Library Architecture (94 Modules)
 
-`src/lib.fol` re-exports `VERSION` (`"0.7.0"`) along with every module under `libitea::<module>`:
+`src/lib.fol` re-exports `VERSION` (`"0.8.0"`) along with every module under `libitea::<module>`:
 
 | Category | Count | Modules |
 | --- | --- | --- |

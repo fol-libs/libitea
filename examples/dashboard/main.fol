@@ -42,7 +42,7 @@ pro[] main(): int = {
     var rows: vec[vec[str]] = {
         { "libcolr", "0.1.0", "Color & OSC 44xxx" },
         { "libftui", "0.1.0", "Layout & Terminal Engine" },
-        { "libitea", "0.7.0", "Pure ANSI Widgets" },
+        { "libitea", "0.8.0", "Pure ANSI Widgets" },
     };
     var[mut] tbl: libitea::table::Table = libitea::table::new([mov]cols, [mov]rows);
     tbl.title = "fol-libs Stack";

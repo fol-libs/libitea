@@ -2,7 +2,7 @@ pro[] build(): non = {
     var build = .build();
     build.meta({
         name = "libitea",
-        version = "0.7.0",
+        version = "0.8.0",
         kind = "lib",
         description = "Pure-FOL styled ANSI widget library powered by libcolr",
         license = "MIT",
@@ -18,7 +18,7 @@ pro[] build(): non = {
         alias = "libftui",
         source = "git",
         target = "git+https://github.com/fol-libs/libftui.git",
-        version = "tag:v0.1.0",
+        version = "tag:v0.3.0",
     });
     var graph = build.graph();
     var target = graph.standard_target();

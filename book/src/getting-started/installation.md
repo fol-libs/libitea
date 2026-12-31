@@ -25,7 +25,7 @@ pro[] build(): non = {
         alias = "libitea",
         source = "git",
         target = "git+https://github.com/fol-libs/libitea.git",
-        version = "tag:v0.7.0",
+        version = "tag:v0.8.0",
     });
 
     var graph = build.graph();
@@ -77,7 +77,7 @@ If you use `direnv`, allow the repository's `.envrc` / flake environment automat
 | --- | --- | --- | --- |
 | `std` | `internal` | `standard` | Standard library (`io`, `strn`, `fmt`, `fs`, `os`) |
 | `libcolr` | `git` | `git+https://github.com/fol-libs/libcolr.git` (`tag:v0.1.0`) | Runtime dependency for color math, styling, gradients, OSC 44xxx |
-| `libftui` | `git` | `git+https://github.com/fol-libs/libftui.git` (`tag:v0.1.0`) | Used only by `examples/gallery/main.fol` for full-screen interactive hosting |
+| `libftui` | `git` | `git+https://github.com/fol-libs/libftui.git` (`tag:v0.3.0`) | Used only by `examples/gallery/main.fol` for full-screen interactive hosting |
 
 `libitea` exports:
 - Module `root` (`src/lib.fol`)

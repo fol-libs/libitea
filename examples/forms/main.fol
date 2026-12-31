@@ -70,7 +70,7 @@ pro[] main(): int = {
     std::io::echo_str("");
     var mod: libitea::modal::Modal = libitea::modal::with_danger(
         libitea::modal::with_labels(
-            libitea::modal::confirm("Deploy v0.7.0?", "Publish the revamped libitea widget library to fol-libs?"),
+            libitea::modal::confirm("Deploy v0.8.0?", "Publish the revamped libitea widget library to fol-libs?"),
             "Publish",
             "Cancel"
         ),

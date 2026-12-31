@@ -12,7 +12,7 @@ pro[] main(): int = {
 
     var badges_row: str = libitea::badge::solid("OKLCH", libitea::badge::TONE_ACCENT, [bor]th)
     + " " + libitea::badge::soft("OSC 44xxx", libitea::badge::TONE_SECONDARY, [bor]th)
-    + " " + libitea::badge::outline("v0.7.0", libitea::badge::TONE_INFO, [bor]th)
+    + " " + libitea::badge::outline("v0.8.0", libitea::badge::TONE_INFO, [bor]th)
     + "  " + libitea::badge::status_dot("Build Passing", libitea::badge::TONE_OK, [bor]th)
     + "  " + libitea::badge::status_dot("3 Warnings", libitea::badge::TONE_WARN, [bor]th);
     std::io::echo_str(badges_row);

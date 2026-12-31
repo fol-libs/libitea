@@ -490,7 +490,7 @@ pro draw_static_pages_8_to_15(
             libitea::gantt::task("Foundations", 0, 5, 1.0, libitea::gantt::STATE_DONE),
             libitea::gantt::task("OSC 44105", 4, 7, 0.85, libitea::gantt::STATE_ACTIVE),
             libitea::gantt::task("Visual QA", 10, 4, 0.4, libitea::gantt::STATE_RISK),
-            libitea::gantt::milestone("v0.7.0 Tag", 15, libitea::gantt::STATE_QUEUED),
+            libitea::gantt::milestone("v0.8.0 Tag", 15, libitea::gantt::STATE_QUEUED),
         };
         var[mut] gantt_v: libitea::gantt::Gantt = libitea::gantt::new("Release Gantt", [mov]gt_tasks, 16, 10);
         gantt_v.width = inner_w_r;
@@ -618,7 +618,7 @@ pro draw_static_pages_8_to_15(
             libitea::gitgraph::commit("◉  ", 0, "a4f9c1", "main", "feat: 90 pure-FOL widgets", "2m"),
             libitea::gitgraph::commit("├─╮", 1, "8b2e0d", "osc44", "feat: osc 44105 tone bars", "9m"),
             libitea::gitgraph::commit("│ ●", 1, "5c71a4", "", "feat: 48 echo + cli spinners", "14m"),
-            libitea::gitgraph::commit("├─╯", 0, "1e90f3", "v0.7.0", "release: 10-agent scout wave", "1h"),
+            libitea::gitgraph::commit("├─╯", 0, "1e90f3", "v0.8.0", "release: 10-agent scout wave", "1h"),
         };
         var[mut] gg_v: libitea::gitgraph::GitGraph = libitea::gitgraph::new_graph("Git Commit Graph", [mov]gg_cs);
         gg_v.width = inner_w_r;
@@ -759,7 +759,7 @@ pro draw_static_pages_8_to_15(
         var bc: libitea::qrcode::Barcode = libitea::qrcode::new_barcode("Code 128", "07429018");
         var emb: vec[str] = { "  ▄▄██▄▄  ", "▄████████▄", "██  ██  ██", "▀████████▀", "  ▀▀██▀▀  " };
         var sps: vec[libitea::qrcode::SpecRow] = {
-            libitea::qrcode::spec("Pkg", "libitea v0.7.0"),
+            libitea::qrcode::spec("Pkg", "libitea v0.8.0"),
             libitea::qrcode::spec("Mods", "94 (90 widgets)"),
         };
         var[mut] sft: libitea::qrcode::SysFetch = libitea::qrcode::new_fetch("bresilla@fol", [mov]emb, [mov]sps);
@@ -824,7 +824,7 @@ pro[] main(): int = {
     var wiz_steps: vec[str] = { "Meta", "Theme", "Ship" };
     var wiz_fields: vec[libitea::wizard::WizardField] = {
         libitea::wizard::field("Package", "libitea", "90 pure-FOL widgets", "", true),
-        libitea::wizard::field("Version", "0.7.0", "SemVer tag", "", false),
+        libitea::wizard::field("Version", "0.8.0", "SemVer tag", "", false),
     };
     var[mut] wiz: libitea::wizard::Wizard = libitea::wizard::new("Release Wizard", [mov]wiz_steps, 1, [mov]wiz_fields);
 
@@ -845,7 +845,7 @@ pro[] main(): int = {
     rs_v.unit = "°";
     var[mut] sp_box: libitea::spinbox::SpinBox = libitea::spinbox::with_unit(libitea::spinbox::new("Scale", 2, 1, 8, 1), "x");
     var[mut] rt: libitea::rating::Rating = libitea::rating::new("Rating", 4, 5);
-    var[mut] mod: libitea::modal::Modal = libitea::modal::with_labels(libitea::modal::confirm("Tag v0.7.0?", "Publish all 90 libitea widgets?"), "Publish", "Cancel");
+    var[mut] mod: libitea::modal::Modal = libitea::modal::with_labels(libitea::modal::confirm("Tag v0.8.0?", "Publish all 90 libitea widgets?"), "Publish", "Cancel");
     var ctx_items: vec[libitea::menu::MenuItem] = {
         libitea::menu::action("✎", "Rename", "F2"),
         libitea::menu::toggle_item("OSC 44105", true, "Alt+T"),
@@ -859,7 +859,7 @@ pro[] main(): int = {
     var l_items: vec[libitea::list::ListItem] = {
         libitea::list::item_badged("libcolr", "Color science & OSC 44xxx", "v0.1.0"),
         libitea::list::item_badged("libftui", "Layout & terminal engine", "v0.1.0"),
-        libitea::list::item_badged("libitea", "90 pure-FOL ANSI widgets", "v0.7.0"),
+        libitea::list::item_badged("libitea", "90 pure-FOL ANSI widgets", "v0.8.0"),
         libitea::list::item_badged("libluna", "Lua 5.4 VM & evaluator", "v0.8.0"),
     };
     var[mut] lst: libitea::list::List = libitea::list::new("fol-libs Catalog", [mov]l_items);
@@ -878,7 +878,7 @@ pro[] main(): int = {
     var tbl_rows: vec[vec[str]] = {
         { "libcolr", "v0.1.0", "Color & OSC 44xxx" },
         { "libftui", "v0.1.0", "Layout & Engine" },
-        { "libitea", "v0.7.0", "90 ANSI Widgets" },
+        { "libitea", "v0.8.0", "90 ANSI Widgets" },
         { "libluna", "v0.8.0", "Lua 5.4 Runtime" },
         { "libregx", "v0.1.0", "Regex Engine" },
     };
@@ -937,7 +937,7 @@ pro[] main(): int = {
 
     var jv_nodes: vec[libitea::jsonview::JsonNode] = {
         libitea::jsonview::obj("libitea", "3 keys", 0, true),
-        libitea::jsonview::leaf("version", libitea::jsonview::TYPE_STR, "0.7.0", 1),
+        libitea::jsonview::leaf("version", libitea::jsonview::TYPE_STR, "0.8.0", 1),
         libitea::jsonview::leaf("widgets", libitea::jsonview::TYPE_NUM, "90", 1),
         libitea::jsonview::arr("osc44", "3 items", 1, true),
         libitea::jsonview::leaf("0", libitea::jsonview::TYPE_STR, "44100", 2),
@@ -1152,7 +1152,7 @@ pro[] main(): int = {
 
                 var[mut] card_ex: libitea::card::Card = libitea::card::new("Pure-FOL Architecture", "Every widget renders pure ANSI via libcolr.\nZero layout engine coupling in src/**.");
                 card_ex.width = inner_w_r;
-                card_ex.badge_text = "v0.7.0";
+                card_ex.badge_text = "v0.8.0";
                 card_ex.gradient_title = true;
                 var p1_txt: str = libitea::banner::banner("LIBITEA • 90 WIDGETS", "Tab / Shift+Tab flips all 15 pages", libitea::banner::STYLE_HEAVY, inner_w_r, [bor]tea_th)
                 + "\n" + libitea::banner::separator("ECHO CHROME", "═", inner_w_r, [bor]tea_th)

@@ -24,7 +24,7 @@ Framed item list with optional descriptions, secondary badges, fuzzy search high
 ```fol
 var items: vec[libitea::list::ListItem] = {
     libitea::list::item_badged("libcolr", "Color science & OSC 44xxx", "v0.1.0"),
-    libitea::list::item_badged("libitea", "Pure-FOL ANSI widgets", "v0.7.0"),
+    libitea::list::item_badged("libitea", "Pure-FOL ANSI widgets", "v0.8.0"),
 };
 var[mut] lst: libitea::list::List = libitea::list::new("Packages", [mov]items);
 lst = libitea::list::update(lst, libitea::event::key(libitea::event::KEY_DOWN));
@@ -54,7 +54,7 @@ var cols: vec[libitea::table::Column] = {
     libitea::table::col("Library", 12, libitea::text::ALIGN_LEFT),
     libitea::table::col("Version", 8, libitea::text::ALIGN_CENTER),
 };
-var rows: vec[vec[str]] = { { "libitea", "0.7.0" }, { "libcolr", "0.1.0" } };
+var rows: vec[vec[str]] = { { "libitea", "0.8.0" }, { "libcolr", "0.1.0" } };
 var tbl: libitea::table::Table = libitea::table::sort_by(
     libitea::table::new([mov]cols, [mov]rows),
     0,

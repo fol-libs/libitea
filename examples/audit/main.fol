@@ -28,7 +28,7 @@ pro sheet_1(th[bor]: libitea::theme::Theme): non = {
     std::io::echo_str(
         libitea::badge::solid("OKLCH", libitea::badge::TONE_ACCENT, th)
         + " " + libitea::badge::soft("OSC 44xxx", libitea::badge::TONE_SECONDARY, th)
-        + " " + libitea::badge::outline("v0.7.0", libitea::badge::TONE_INFO, th)
+        + " " + libitea::badge::outline("v0.8.0", libitea::badge::TONE_INFO, th)
         + " " + libitea::badge::keycap("Ctrl+K", th)
         + "  " + libitea::badge::status_dot("Healthy", libitea::badge::TONE_OK, th)
         + "  " + libitea::badge::status_dot("Degraded", libitea::badge::TONE_WARN, th)
@@ -79,7 +79,7 @@ pro sheet_2(th[bor]: libitea::theme::Theme): non = {
     var l_items: vec[libitea::list::ListItem] = {
         libitea::list::item_badged("libcolr", "Color science & OSC 44xxx", "v0.1.0"),
         libitea::list::item_badged("libftui", "Layout & terminal engine", "v0.1.0"),
-        libitea::list::item_badged("libitea", "Pure-FOL ANSI widgets", "v0.7.0"),
+        libitea::list::item_badged("libitea", "Pure-FOL ANSI widgets", "v0.8.0"),
         libitea::list::item_badged("libluna", "Lua 5.4 VM & evaluator", "v0.8.0"),
     };
     var[mut] lst: libitea::list::List = libitea::list::new("fol-libs Catalog", [mov]l_items);
@@ -190,7 +190,7 @@ pro sheet_3(th[bor]: libitea::theme::Theme): non = {
     dd = libitea::dropdown::update(dd, libitea::event::key(libitea::event::KEY_DOWN));
 
     var mod: libitea::modal::Modal = libitea::modal::with_labels(
-        libitea::modal::confirm("Publish v0.7.0?", "Tag and release all 49 widgets?"),
+        libitea::modal::confirm("Publish v0.8.0?", "Tag and release all 49 widgets?"),
         "Publish",
         "Cancel"
     );
@@ -306,7 +306,7 @@ pro sheet_5(th[bor]: libitea::theme::Theme): non = {
         libitea::timeline::item("14:02", "Fixed 30 widgets", "ANSI resets, zebra, glyphs", "done", libitea::timeline::STATUS_DONE),
         libitea::timeline::item("14:18", "Added 19 widgets", "Braille, diff, codeview", "done", libitea::timeline::STATUS_DONE),
         libitea::timeline::item("14:25", "Visual audit", "HiDPI screenshot pass", "live", libitea::timeline::STATUS_ACTIVE),
-        libitea::timeline::item("14:30", "Tag v0.7.0", "Publish to fol-libs", "next", libitea::timeline::STATUS_PENDING),
+        libitea::timeline::item("14:30", "Tag v0.8.0", "Publish to fol-libs", "next", libitea::timeline::STATUS_PENDING),
     };
     var[mut] tl: libitea::timeline::Timeline = libitea::timeline::new("Release Pipeline", [mov]tl_evs);
     tl.width = 48;
@@ -377,7 +377,7 @@ pro sheet_6(th[bor]: libitea::theme::Theme): non = {
     lv.width = 58;
 
     var kv_rows: vec[libitea::kv::KvRow] = {
-        libitea::kv::row_toned("Package", "libitea v0.7.0", libitea::badge::TONE_ACCENT),
+        libitea::kv::row_toned("Package", "libitea v0.8.0", libitea::badge::TONE_ACCENT),
         libitea::kv::row_toned("Widgets", "49 pure-FOL modules", libitea::badge::TONE_OK),
         libitea::kv::row("Deps", "std + libcolr only"),
         libitea::kv::row_link("Repo", "fol-libs/libitea", "https://github.com/fol-libs/libitea"),
@@ -566,7 +566,7 @@ pro sheet_9(th[bor]: libitea::theme::Theme): non = {
 
     var j_nodes: vec[libitea::jsonview::JsonNode] = {
         libitea::jsonview::obj("libitea", "5 keys", 0, true),
-        libitea::jsonview::leaf("version", libitea::jsonview::TYPE_STR, "0.7.0", 1),
+        libitea::jsonview::leaf("version", libitea::jsonview::TYPE_STR, "0.8.0", 1),
         libitea::jsonview::leaf("widgets", libitea::jsonview::TYPE_NUM, "65", 1),
         libitea::jsonview::leaf("osc44xxx", libitea::jsonview::TYPE_BOOL, "true", 1),
         libitea::jsonview::arr("deps", "2 items", 1, false),
@@ -593,7 +593,7 @@ pro sheet_9(th[bor]: libitea::theme::Theme): non = {
         libitea::gitgraph::commit("◉  ", 0, "a91f4c2", "main", "feat: add 16 advanced widgets & OSC 44105", "2m"),
         libitea::gitgraph::commit("├─╮", 1, "8e3c10b", "viz", "feat: Braille radar, scatter, flamegraph", "18m"),
         libitea::gitgraph::commit("│ ●", 1, "5d02a8f", "", "feat: hexyl hexdump & jless jsonview", "42m"),
-        libitea::gitgraph::commit("├─╯", 0, "1c77e3d", "v0.7.0", "fix: visual polish across 30 core widgets", "1h"),
+        libitea::gitgraph::commit("├─╯", 0, "1c77e3d", "v0.8.0", "fix: visual polish across 30 core widgets", "1h"),
     };
     var[mut] gg: libitea::gitgraph::GitGraph = libitea::gitgraph::new_graph("Git Commit Graph", [mov]g_commits);
     gg.width = 56;
@@ -811,7 +811,7 @@ pro sheet_12(th[bor]: libitea::theme::Theme): non = {
     var bot_row: vec[str] = { libitea::tasklist::view([bor]tl, th), libitea::stepflow::view([bor]sf, th) };
     std::io::echo_str(libitea::box::join_horizontal(2, [bor]bot_row));
     std::io::echo_str("");
-    std::io::echo_str(libitea::banner::banner("LIBITEA v0.7.0 • 70 PURE-FOL WIDGETS", "echo banners • 48 spinners • OSC 44105 tones • OKLCH", libitea::banner::STYLE_HEAVY, 106, th));
+    std::io::echo_str(libitea::banner::banner("LIBITEA v0.8.0 • 70 PURE-FOL WIDGETS", "echo banners • 48 spinners • OSC 44105 tones • OKLCH", libitea::banner::STYLE_HEAVY, 106, th));
     return;
 };
 
@@ -1052,7 +1052,7 @@ pro sheet_17(th[bor]: libitea::theme::Theme): non = {
         "   ▀▀██▀▀   ",
     };
     var sps: vec[libitea::qrcode::SpecRow] = {
-        libitea::qrcode::spec("Package", "libitea v0.7.0"),
+        libitea::qrcode::spec("Package", "libitea v0.8.0"),
         libitea::qrcode::spec("Modules", "94 pure-FOL (90 widgets)"),
         libitea::qrcode::spec("Colors", "libcolr OKLCH + OSC 44xxx"),
         libitea::qrcode::spec("Shell", "oslo + hexe"),

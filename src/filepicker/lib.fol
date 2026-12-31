@@ -33,7 +33,8 @@ fun parse_dir_entries(raw: str): vec[str] = {
 };
 
 pro[exp] new(cwd: str): FilePicker = {
-    var raw: str = std::fs::dir_list(cwd);
+    // A folder that cannot be read shows as empty.
+    var raw: str = std::fs::dir_list(cwd) || "";
     return {
         cwd = cwd,
         entries = parse_dir_entries(raw),

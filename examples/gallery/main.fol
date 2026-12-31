@@ -51,9 +51,9 @@ fun utf8_decode_cp(s: str, i: int, slen: int): int = {
     );
 };
 
-fun apply_sgr_params(cur[bor]: libftui::core::cell::Style, params_s: str): libftui::core::cell::Style = {
+fun apply_sgr_params(cur[bor]: libcolr::Style, params_s: str): libcolr::Style = {
     if (.len(params_s) == 0) { return libftui::core::cell::style_default(); };
-    var[mut] st: libftui::core::cell::Style = [cln]cur;
+    var[mut] st: libcolr::Style = [cln]cur;
     var parts: vec[str] = std::strn::split(params_s, ";");
     var n: int = .len(parts);
     var[mut] i: int = 0;
@@ -73,7 +73,7 @@ fun apply_sgr_params(cur[bor]: libftui::core::cell::Style, params_s: str): libft
                 else if (us == 5) { st.ul_style = libftui::core::cell::UL_DASHED; };
             } else if ((c0 == 38 or c0 == 48 or c0 == 58) and sn >= 3) {
                 var mode: int = parse_dec(sub[1]);
-                var[mut] col: libftui::core::cell::Color = libftui::core::cell::color_default();
+                var[mut] col: libcolr::Color = libftui::core::cell::color_default();
                 if (mode == 5) {
                     var idx: int = parse_dec(sub[2]);
                     if (idx >= 0 and idx <= 255) { col = libftui::core::cell::color_index(idx); };
@@ -128,7 +128,7 @@ fun apply_sgr_params(cur[bor]: libftui::core::cell::Style, params_s: str): libft
             else if ((code == 38 or code == 48 or code == 58) and i + 2 < n and parse_dec(parts[i + 1]) == 5) {
                 var idx: int = parse_dec(parts[i + 2]);
                 if (idx >= 0 and idx <= 255) {
-                    var col: libftui::core::cell::Color = libftui::core::cell::color_index(idx);
+                    var col: libcolr::Color = libftui::core::cell::color_index(idx);
                     if (code == 38) { st.fg = col; }
                     else if (code == 48) { st.bg = col; }
                     else { st.ul = col; };
@@ -139,7 +139,7 @@ fun apply_sgr_params(cur[bor]: libftui::core::cell::Style, params_s: str): libft
                 var g: int = parse_dec(parts[i + 3]);
                 var b: int = parse_dec(parts[i + 4]);
                 if (r >= 0 and g >= 0 and b >= 0) {
-                    var col: libftui::core::cell::Color = libftui::core::cell::color_rgb(r, g, b);
+                    var col: libcolr::Color = libftui::core::cell::color_rgb(r, g, b);
                     if (code == 38) { st.fg = col; }
                     else if (code == 48) { st.bg = col; }
                     else { st.ul = col; };
@@ -167,7 +167,7 @@ pro blit_ansi(
         if (row >= 0) {
             var line: str = lines[li];
             var n: int = .len(line);
-            var[mut] st: libftui::core::cell::Style = libftui::core::cell::style_default();
+            var[mut] st: libcolr::Style = libftui::core::cell::style_default();
             var[mut] link_uri: str = "";
             var[mut] col: int = 0;
             var[mut] i: int = 0;
@@ -1401,7 +1401,7 @@ pro[] main(): int = {
             };
 
             // Bottom status bar
-            var panel_st: libftui::core::cell::Style = [cln]ftui_th.panel;
+            var panel_st: libcolr::Style = [cln]ftui_th.panel;
             var _bbz: libftui::ui::layout::BarZonesLayout = libftui::ui::layout::bar_zones_draw(
                 [bor]root_w,
                 [mut, bor]sess.vx.screen,

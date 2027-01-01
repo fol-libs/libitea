@@ -1,5 +1,6 @@
 pro[] build(): non = {
     var build = .build();
+    build.require_fol({ minimum = "0.11.1" });
     build.meta({
         name = "libitea",
         version = "0.8.0",

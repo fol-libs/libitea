@@ -22,7 +22,7 @@ pro[] test_foundations(): int = {
     var th_glass: libitea::theme::Theme = libitea::theme::theme_glass(libitea::theme::theme_dark(), 80);
     var th_ns: libitea::theme::Theme = libitea::theme::theme_with_ns(libitea::theme::theme_dark(), 4);
 
-    bad = bad + expect("version constant", libitea::VERSION == "0.8.0");
+    bad = bad + expect("version constant", libitea::VERSION == "0.8.1");
     bad = bad + expect("seed theme enforces readable WCAG contrast", libcolr::color_contrast_ratio(th_seed.surface_bg, th_seed.accent) >= 4.5);
     bad = bad + expect("plain policy emits zero escape codes", not std::strn::contains(libitea::theme::paint_accent([bor]th_plain, "hi"), "\e"));
     bad = bad + expect("ansi toned theme emits OSC 44105 inline tone", std::strn::contains(libitea::theme::paint_accent([bor]th_toned, "hi"), "35:82"));

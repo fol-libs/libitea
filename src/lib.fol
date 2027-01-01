@@ -109,4 +109,4 @@ use[exp] reqbar: loc = {"reqbar"};
 use[exp] qrcode: loc = {"qrcode"};
 use[exp] worldclock: loc = {"worldclock"};
 
-con[exp] VERSION: str = "0.8.0";
+con[exp] VERSION: str = "0.8.1";

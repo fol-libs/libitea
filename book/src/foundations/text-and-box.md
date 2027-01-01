@@ -115,7 +115,7 @@ typ[exp] FrameOpts: rec = {
 ```fol
 var[mut] opts: libitea::box::FrameOpts = libitea::box::frame_opts();
 opts.title = "Engine";
-opts.subtitle = "v0.8.0";
+opts.subtitle = "v0.8.1";
 opts.footer = "OKLCH • OSC 44xxx";
 opts.width = 36;
 opts.gradient_title = true;

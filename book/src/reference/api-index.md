@@ -1,10 +1,10 @@
 # Complete API Index
 
-Complete exported symbol reference across `libitea` (`v0.8.0`): the top-level facade (`src/lib.fol`), **4 foundation modules**, and **90 widget modules** (**94 namespaces total**). Every symbol below corresponds directly to a `con[exp]`, `typ[exp]`, `fun[exp]`, or `pro[exp]` declaration in `src/*/lib.fol`.
+Complete exported symbol reference across `libitea` (`v0.8.1`): the top-level facade (`src/lib.fol`), **4 foundation modules**, and **90 widget modules** (**94 namespaces total**). Every symbol below corresponds directly to a `con[exp]`, `typ[exp]`, `fun[exp]`, or `pro[exp]` declaration in `src/*/lib.fol`.
 
 ## Top-Level Facade (`libitea`)
 
-- `con[exp] VERSION: str = "0.8.0"`
+- `con[exp] VERSION: str = "0.8.1"`
 - Re-exports all 94 modules under `libitea::<module>` via `use[exp]`.
 
 ---

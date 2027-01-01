@@ -9,6 +9,7 @@ Declare `libitea` (and `libcolr` when constructing custom colors, gradients, or 
 ```fol
 pro[] build(): non = {
     var build = .build();
+    build.require_fol({ minimum = "0.11.1" });
     build.meta({
         name = "my-cli",
         version = "0.1.0",
@@ -19,13 +20,13 @@ pro[] build(): non = {
         alias = "libcolr",
         source = "git",
         target = "git+https://github.com/fol-libs/libcolr.git",
-        version = "tag:v0.1.0",
+        version = "tag:v0.1.1",
     });
     build.add_dep({
         alias = "libitea",
         source = "git",
         target = "git+https://github.com/fol-libs/libitea.git",
-        version = "tag:v0.8.0",
+        version = "tag:v0.8.1",
     });
 
     var graph = build.graph();
@@ -76,8 +77,8 @@ If you use `direnv`, allow the repository's `.envrc` / flake environment automat
 | Alias | Source | Target | Purpose |
 | --- | --- | --- | --- |
 | `std` | `internal` | `standard` | Standard library (`io`, `strn`, `fmt`, `fs`, `os`) |
-| `libcolr` | `git` | `git+https://github.com/fol-libs/libcolr.git` (`tag:v0.1.0`) | Runtime dependency for color math, styling, gradients, OSC 44xxx |
-| `libftui` | `git` | `git+https://github.com/fol-libs/libftui.git` (`tag:v0.3.0`) | Used only by `examples/gallery/main.fol` for full-screen interactive hosting |
+| `libcolr` | `git` | `git+https://github.com/fol-libs/libcolr.git` (`tag:v0.1.1`) | Runtime dependency for color math, styling, gradients, OSC 44xxx |
+| `libftui` | `git` | `git+https://github.com/fol-libs/libftui.git` (`tag:v0.3.1`) | Used only by `examples/gallery/main.fol` for full-screen interactive hosting |
 
 `libitea` exports:
 - Module `root` (`src/lib.fol`)
